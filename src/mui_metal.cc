@@ -314,6 +314,34 @@ void muiDrawTextKey(const MuiRect& rect, float dp, const MuiKeyState& state, flo
     drawKeyWithGlass(rect, dp, state, 2.8f * dp, offset);
 }
 
+void muiDrawRoundGlassKey(float x, float y, float radius, float dp, bool lit, Uint8 alpha)
+{
+    // Side of the pictures.
+    constexpr float kPictureSize = 384.0f;
+
+    // Without ends the whole picture stretches.
+    MuiNinePatch picture = { lit ? "art\\intrface\\pip_round_lit.png" : "art\\intrface\\pip_round.png", 0.0f, 0.0f, 0.0f, 0.0f };
+    MuiRect rect = { x - radius, y - radius, radius * 2.0f, radius * 2.0f };
+    if (muiDrawNinePatch(picture, rect, rect.w / kPictureSize, muiRgb(0xFFFFFF, alpha))) {
+        return;
+    }
+
+    auto disc = [&](float size, MuiColor top, MuiColor bottom) {
+        muiFillRoundRectVertical({ x - size, y - size, size * 2.0f, size * 2.0f }, size, top, bottom);
+    };
+    float edge = std::max(1.2f * dp, 1.0f);
+    float glass = radius - std::max(radius * 0.17f, 3.0f * dp);
+    // Dark outline, the ring's bevel and body, the hollow around the glass.
+    disc(radius, muiRgb(0x12110C, alpha), muiRgb(0x12110C, alpha));
+    disc(radius - edge, muiRgb(0x9C967C, alpha), muiRgb(0x26231A, alpha));
+    disc(radius - edge * 2.0f, muiRgb(0x5E584A, alpha), muiRgb(0x38342B, alpha));
+    disc(glass + edge, muiRgb(0x14130D, alpha), muiRgb(0x8C876F, alpha));
+    disc(glass, lit ? muiRgb(0x12401F, alpha) : muiRgb(0x07160C, alpha), lit ? muiRgb(0x0C2C15, alpha) : muiRgb(0x0B2112, alpha));
+    if (lit) {
+        muiStrokeCircle(x, y, glass, std::max(1.5f * dp, 1.0f), muiRgb(0x5CE070, alpha));
+    }
+}
+
 // PNG of the icon, nullptr - there's none.
 static const char* iconPicturePath(MuiIcon icon)
 {
@@ -404,6 +432,16 @@ static const char* iconPicturePath(MuiIcon icon)
         return "art\\intrface\\pip_icon_auto_loot.png";
     case MuiIcon::Reload:
         return "art\\intrface\\pip_icon_reload.png";
+    case MuiIcon::Look:
+        return "art\\intrface\\pip_icon_look.png";
+    case MuiIcon::Rotate:
+        return "art\\intrface\\pip_icon_rotate.png";
+    case MuiIcon::Drop:
+        return "art\\intrface\\pip_icon_drop.png";
+    case MuiIcon::Unload:
+        return "art\\intrface\\pip_icon_unload.png";
+    case MuiIcon::Push:
+        return "art\\intrface\\pip_icon_push.png";
     default:
         return nullptr;
     }

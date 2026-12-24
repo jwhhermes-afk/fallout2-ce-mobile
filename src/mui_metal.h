@@ -83,6 +83,10 @@ void muiDrawGlassKey(const MuiRect& rect, float dp, const MuiKeyState& state, fl
 // buttons').
 void muiDrawTextKey(const MuiRect& rect, float dp, const MuiKeyState& state, float* offset = nullptr);
 
+// The round one: a metal ring around a green glass, lit while the finger is
+// on it.
+void muiDrawRoundGlassKey(float x, float y, float radius, float dp, bool lit, Uint8 alpha = 255);
+
 // The icon's drawn picture (green, for dark glass only; cut by
 // tools/pipboy/slice_icons.py), centered at [x], [y]. false - this icon has
 // none, nothing is drawn: `muiDrawIcon`. [alpha] dims it on a key that can't

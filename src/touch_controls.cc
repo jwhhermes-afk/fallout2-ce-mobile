@@ -22,6 +22,7 @@
 #include "mouse.h"
 #include "mui.h"
 #include "mui_icons.h"
+#include "mui_metal.h"
 #include "object.h"
 #include "party_member.h"
 #include "player_commands.h"
@@ -1310,13 +1311,13 @@ void RadialMenuScreen::build(MuiContext& ui)
         float y = centerY + (gRadialMenu.itemY[index] * scale - centerY) * spread;
         float buttonRadius = highlighted ? radius * 1.1f : radius;
 
-        MuiColor fill = highlighted ? theme.buttonPressed : theme.button;
-        muiFillCircle(x, y, buttonRadius, fill.withAlpha(static_cast<Uint8>(fill.a * alpha / 255)));
-        muiStrokeCircle(x, y, buttonRadius, ui.dp(highlighted ? 2.5f : theme.borderWidth), (highlighted ? theme.accent : theme.buttonBorder).withAlpha(alpha));
+        muiDrawRoundGlassKey(x, y, buttonRadius, ui.dp(1.0f), highlighted, alpha);
         ui.mark("radial." + std::to_string(gRadialMenu.items[index]), { x - buttonRadius, y - buttonRadius, buttonRadius * 2.0f, buttonRadius * 2.0f });
 
-        MuiColor iconColor = highlighted ? theme.buttonText : theme.accent;
-        muiDrawIcon(radialMenuIcon(gRadialMenu.items[index]), x, y, buttonRadius * 0.9f, iconColor.withAlpha(alpha));
+        MuiIcon icon = radialMenuIcon(gRadialMenu.items[index]);
+        if (!muiDrawIconPicture(icon, x, y, buttonRadius * 1.3f, alpha)) {
+            muiDrawIcon(icon, x, y, buttonRadius * 0.9f, theme.accent.withAlpha(alpha));
+        }
 
         if (highlighted) {
             highlightedX = x;
@@ -1341,8 +1342,7 @@ void RadialMenuScreen::build(MuiContext& ui)
         }
         float x = std::clamp(highlightedX - width / 2.0f, 0.0f, ui.screenRect().w - width);
         MuiRect label = { x, y, width, height };
-        muiFillRoundRect(label, ui.dp(6.0f), theme.panel.withAlpha(alpha));
-        muiStrokeRoundRect(label, ui.dp(6.0f), ui.dp(1.0f), theme.accent.withAlpha(alpha));
+        muiDrawGlass(label, ui.dp(1.0f), ui.dp(5.0f), false, alpha);
         muiDrawTextAligned(name, label, size, theme.text.withAlpha(alpha), MuiAlign::Center, MuiAlign::Center);
     }
 }
