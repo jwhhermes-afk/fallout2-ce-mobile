@@ -12,6 +12,7 @@
 #include "item.h"
 #include "kb.h"
 #include "mui_icons.h"
+#include "mui_metal.h"
 #include "object.h"
 #include "proto.h"
 #include "proto_types.h"
@@ -73,6 +74,22 @@ namespace {
         }
     }
 
+    // Green screen of the list, the figure and the info. Its frame is thin and
+    // goes into the gaps around, so what's on it is as large as without one.
+    void drawThinScreen(MuiContext& ui, const MuiRect& rect)
+    {
+        muiDrawScreen(rect.inset(-ui.dp(3.0f)), ui.dp(0.5f));
+    }
+
+    // The icon on dark glass: its drawn picture, a little larger for its
+    // details, or the line one.
+    void drawIcon(MuiIcon icon, float x, float y, float size, MuiColor color)
+    {
+        if (!muiDrawIconPicture(icon, x, y, size * 1.3f)) {
+            muiDrawIcon(icon, x, y, size, color);
+        }
+    }
+
     // Texts in `game\ce.msg`.
     constexpr int kTextDrop = 147;
     constexpr int kTextDropAll = 156;
@@ -82,8 +99,7 @@ namespace {
     constexpr unsigned int kConfirmMs = 3000;
 
     const MuiColor kBackground = muiRgb(0x07100A);
-    const MuiColor kListBackground = muiRgb(0x0B120D);
-    const MuiColor kDropZone = muiRgb(0x1A2A10);
+    const MuiColor kDropZone = muiRgb(0xFFB000, 34);
     const MuiColor kWarning = muiRgb(0xFFB000);
     const MuiColor kEncumbered = kMuiOverLimit;
     // An empty magazine's count, red as on the HUD.
@@ -220,7 +236,7 @@ namespace {
         void buildCharacter(MuiContext& ui, const InventoryView& view, const MuiRect& rect);
         void buildCharacterTall(MuiContext& ui, const InventoryView& view, const MuiRect& rect);
         void buildFigure(MuiContext& ui, const InventoryView& view, const MuiRect& figure);
-        void buildStats(MuiContext& ui, const InventoryView& view, float x, float y, float width, float bottom, float lineHeight, float iconSize, float textSize, float iconGap);
+        void buildStats(MuiContext& ui, const InventoryView& view, const MuiRect& rect, float lineHeight, float iconSize, float textSize, float iconGap);
         void buildSlot(MuiContext& ui, const InventoryView& view, InventorySlot slot, Object* item, const MuiRect& rect, bool active);
         void buildInfo(MuiContext& ui, const InventoryView& view, const MuiRect& rect);
         void buildSummary(MuiContext& ui, const MuiRect& content, float* y, bool draw);
@@ -271,6 +287,8 @@ namespace {
             return;
         }
 
+        ui.metal = true;
+        ui.glassTabs = true;
         now = ui.now;
 
         // Look from the action menu shows the item here.
@@ -358,7 +376,6 @@ namespace {
     // Filters, or the open container with a way back.
     void InventoryScreen::buildHeader(MuiContext& ui, const InventoryView& view, const MuiRect& rect)
     {
-        const MuiTheme& theme = muiTheme();
         crumbRect = MuiRect();
 
         if (view.container == nullptr) {
@@ -378,18 +395,21 @@ namespace {
             inventoryQueueAction(action);
         }
 
-        muiFillRoundRect(rect, ui.dp(5.0f), pressed || target ? theme.buttonPressed : theme.button);
-        muiStrokeRoundRect(rect, ui.dp(5.0f), ui.dp(target ? 2.0f : 1.0f), target || pressed ? theme.accent : theme.buttonBorder);
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.lit = target;
+        float offset;
+        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
         drawFlash(ui, rect, flash.target == FlashTarget::Header);
 
         float iconSize = rect.h * 0.5f;
-        muiDrawIcon(MuiIcon::Back, rect.x + ui.dp(8.0f) + iconSize / 2.0f, rect.centerY(), iconSize, theme.accent);
+        muiDrawIcon(MuiIcon::Back, rect.x + ui.dp(8.0f) + iconSize / 2.0f, rect.centerY() + offset, iconSize, color);
 
         // Container name, while dragging - where the item goes.
         Object* owner = target ? view.critter : view.container;
-        MuiRect label = { rect.x + iconSize + ui.dp(16.0f), rect.y, rect.w - iconSize - ui.dp(20.0f), rect.h };
+        MuiRect label = { rect.x + iconSize + ui.dp(16.0f), rect.y + offset, rect.w - iconSize - ui.dp(20.0f), rect.h };
         muiPushClip(label);
-        muiDrawTextAligned(muiDecodeGameText(objectGetName(owner)), label, ui.dp(tall ? 16.0f : 14.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
+        muiDrawTextAligned(muiDecodeGameText(objectGetName(owner)), label, ui.dp(tall ? 16.0f : 14.0f), color, MuiAlign::Start, MuiAlign::Center);
         muiPopClip();
     }
 
@@ -408,8 +428,10 @@ namespace {
             dragged = items[dragPayload].item;
         }
 
-        muiFillRoundRect(rect, ui.dp(6.0f), kListBackground);
-        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(target ? 2.0f : 1.0f), target ? theme.accent : theme.panelBorder);
+        drawThinScreen(ui, rect);
+        if (target) {
+            muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(2.0f), theme.accent);
+        }
 
         float gap = ui.dp(tall ? 6.0f : 4.0f);
         MuiRect area = rect.inset(gap);
@@ -479,13 +501,15 @@ namespace {
 
         // Every filter, "All" too: the bottom always tells what the shown
         // items weigh (the total with what is worn and held is on the right).
+        MuiRect button = { rect.right() - rect.w * 0.55f, rect.y, rect.w * 0.55f, rect.h };
+        MuiRect gauge = { rect.x, rect.y, button.x - ui.dp(8.0f) - rect.x, rect.h };
+        muiDrawGlass(gauge.inset(0.0f, ui.dp(2.0f)), ui.dp(1.0f), ui.dp(5.0f));
         float iconSize = ui.dp(tall ? 20.0f : 15.0f);
-        muiDrawIcon(MuiIcon::Weight, rect.x + iconSize / 2.0f + ui.dp(2.0f), rect.centerY(), iconSize, theme.textDim);
-        MuiRect weightRect = { rect.x + iconSize + ui.dp(8.0f), rect.y, rect.w * 0.4f, rect.h };
-        muiDrawTextAligned(number(muiItemsWeight(items)), weightRect, ui.dp(tall ? 17.0f : 14.0f), theme.textDim, MuiAlign::Start, MuiAlign::Center);
+        drawIcon(MuiIcon::Weight, gauge.x + iconSize / 2.0f + ui.dp(8.0f), gauge.centerY(), iconSize, theme.accent);
+        MuiRect weightRect = { gauge.x + iconSize + ui.dp(14.0f), gauge.y, gauge.w - iconSize - ui.dp(18.0f), gauge.h };
+        muiDrawTextAligned(number(muiItemsWeight(items)), weightRect, ui.dp(tall ? 17.0f : 14.0f), theme.text, MuiAlign::Start, MuiAlign::Center);
 
         bool confirming = dropAllTime != 0 && ui.now - dropAllTime < kConfirmMs;
-        MuiRect button = { rect.right() - rect.w * 0.55f, rect.y, rect.w * 0.55f, rect.h };
         bool pressed;
         if (ui.touchable("inventory.drop_all", button, &pressed) && !items.empty()) {
             if (confirming) {
@@ -503,14 +527,18 @@ namespace {
             }
         }
 
-        MuiColor fill = confirming ? kWarning : (pressed ? theme.buttonPressed : theme.button);
-        MuiColor color = confirming ? muiRgb(0x2A1A00) : theme.accent;
-        muiFillRoundRect(button, ui.dp(6.0f), fill);
-        muiStrokeRoundRect(button, ui.dp(6.0f), ui.dp(1.0f), confirming ? kWarning : theme.buttonBorder);
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.disabled = items.empty();
+        float offset;
+        MuiColor color = muiDrawKey(button, ui.dp(1.0f), confirming ? MuiKeyKind::Amber : MuiKeyKind::Dark, state, &offset);
         const char* label = confirming ? muiText(kTextSure, "SURE?") : muiText(kTextDropAll, "DROP ALL");
-        MuiRect labelRect = button.inset(ui.dp(4.0f), 0.0f);
+        MuiRect labelRect = button.inset(ui.dp(8.0f), 0.0f);
+        labelRect.y += offset;
+        std::u32string labelText = muiDecodeGameText(label);
+        float labelSize = muiFitTextSize(labelText, labelRect.w, ui.dp(tall ? 15.0f : 13.0f), ui.dp(10.0f));
         muiPushClip(labelRect);
-        muiDrawTextAligned(muiDecodeGameText(label), labelRect, ui.dp(tall ? 15.0f : 13.0f), color, MuiAlign::Center, MuiAlign::Center);
+        muiDrawTextAligned(labelText, labelRect, labelSize, color, MuiAlign::Center, MuiAlign::Center);
         muiPopClip();
     }
 
@@ -526,7 +554,8 @@ namespace {
         float armorSize = rect.right() - figure.right() - gap;
         MuiRect armor = { figure.right() + gap, rect.y, armorSize, armorSize };
         buildSlot(ui, view, InventorySlot::Armor, view.armor, armor, false);
-        buildStats(ui, view, armor.x, armor.bottom() + ui.dp(10.0f), armor.w, figure.bottom(), ui.dp(22.0f), ui.dp(14.0f), ui.dp(13.0f), ui.dp(6.0f));
+        MuiRect stats = { armor.x, armor.bottom() + gap, armor.w, figure.bottom() - armor.bottom() - gap };
+        buildStats(ui, view, stats, ui.dp(22.0f), ui.dp(14.0f), ui.dp(13.0f), ui.dp(5.0f));
 
         // Hands, the active one is marked.
         float handsY = figure.bottom() + gap;
@@ -553,8 +582,8 @@ namespace {
         buildSlot(ui, view, InventorySlot::Armor, view.armor, armor, false);
 
         float lineHeight = std::min(ui.dp(32.0f), (armor.h - ui.dp(4.0f)) / 3.0f);
-        float statsX = armor.right() + gap + ui.dp(6.0f);
-        buildStats(ui, view, statsX, armor.centerY() - lineHeight * 1.5f, grid.right() - statsX, armor.bottom(), lineHeight, ui.dp(20.0f), ui.dp(17.0f), ui.dp(10.0f));
+        MuiRect stats = { armor.right() + gap, armor.y, cellWidth, cellHeight };
+        buildStats(ui, view, stats, lineHeight, ui.dp(20.0f), ui.dp(17.0f), ui.dp(10.0f));
 
         MuiRect leftHand = { grid.x, armor.bottom() + gap, cellWidth, cellHeight };
         MuiRect rightHand = { grid.right() - cellWidth, leftHand.y, cellWidth, cellHeight };
@@ -568,8 +597,7 @@ namespace {
     {
         const MuiTheme& theme = muiTheme();
         figureRect = figure;
-        muiFillRoundRect(figure, ui.dp(6.0f), kListBackground);
-        muiStrokeRoundRect(figure, ui.dp(6.0f), ui.dp(1.0f), theme.panelBorder);
+        drawThinScreen(ui, figure);
 
         // Horizontal swipe turns the character the same way, tap shows the
         // character summary again.
@@ -648,9 +676,9 @@ namespace {
         drawFlash(ui, figure, flash.target == FlashTarget::Figure);
     }
 
-    // Hit points, armor class, weight: lines from [y] while they fit above
-    // [bottom].
-    void InventoryScreen::buildStats(MuiContext& ui, const InventoryView& view, float x, float y, float width, float bottom, float lineHeight, float iconSize, float textSize, float iconGap)
+    // Hit points, armor class, weight on a glass over [rect]: the lines that
+    // fit, in its middle.
+    void InventoryScreen::buildStats(MuiContext& ui, const InventoryView& view, const MuiRect& rect, float lineHeight, float iconSize, float textSize, float iconGap)
     {
         const MuiTheme& theme = muiTheme();
         InventorySummary summary;
@@ -668,12 +696,25 @@ namespace {
             { MuiIcon::FilterArmor, trimmed(summary.defense[1].value), theme.text },
             { MuiIcon::Weight, number(view.weight) + U"/" + number(view.carryWeight), summary.encumbered ? kEncumbered : theme.text },
         };
-        for (const Stat& stat : stats) {
-            if (y + lineHeight > bottom) {
-                break;
-            }
-            muiDrawIcon(stat.icon, x + iconSize / 2.0f, y + lineHeight / 2.0f, iconSize, theme.accent);
-            muiDrawTextAligned(stat.value, { x + iconSize + iconGap, y, width, lineHeight }, textSize, stat.color, MuiAlign::Start, MuiAlign::Center);
+        int lines = std::clamp(static_cast<int>(rect.h / lineHeight), 0, 3);
+        if (lines == 0) {
+            return;
+        }
+
+        muiDrawGlass(rect, ui.dp(1.0f), ui.dp(5.0f));
+        float x = rect.x + ui.dp(tall ? 12.0f : 6.0f);
+        if (rect.w < ui.dp(72.0f)) {
+            // Small phones: the weight takes the whole width.
+            iconSize *= 0.75f;
+            iconGap = ui.dp(3.0f);
+            x = rect.x + ui.dp(5.0f);
+        }
+        float y = rect.centerY() - lineHeight * lines / 2.0f;
+        float width = rect.right() - ui.dp(5.0f) - x - iconSize - iconGap;
+        for (int index = 0; index < lines; index++) {
+            const Stat& stat = stats[index];
+            drawIcon(stat.icon, x + iconSize / 2.0f, y + lineHeight / 2.0f, iconSize, theme.accent);
+            muiDrawTextAligned(stat.value, { x + iconSize + iconGap, y, width, lineHeight }, muiFitTextSize(stat.value, width, textSize, ui.dp(7.5f)), stat.color, MuiAlign::Start, MuiAlign::Center);
             y += lineHeight;
         }
     }
@@ -707,13 +748,24 @@ namespace {
             ui.mark(id, rect);
         }
 
+        // The hands as on the HUD: the active one is lit.
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.lit = active;
+        muiDrawGlassKey(rect, ui.dp(1.0f), state);
+
         if (isDragged || item == nullptr) {
-            muiFillRoundRect(rect, ui.dp(5.0f), theme.button);
-            muiStrokeRoundRect(rect, ui.dp(5.0f), ui.dp(1.0f), theme.buttonBorder);
             MuiIcon icon = slot == InventorySlot::Armor ? MuiIcon::FilterArmor : MuiIcon::Use;
-            muiDrawIcon(icon, rect.centerX(), rect.centerY(), rect.w * 0.34f, theme.buttonBorder);
+            // Dim: nothing is there.
+            if (!muiDrawIconPicture(icon, rect.centerX(), rect.centerY(), std::min(rect.w, rect.h) * 0.5f, kMuiIconDisabledAlpha)) {
+                muiDrawIcon(icon, rect.centerX(), rect.centerY(), rect.w * 0.34f, theme.buttonBorder);
+            }
         } else {
-            muiDrawItemCell(ui, rect, item, 1, pressed || item == selected);
+            muiDrawItemArt(ui, rect, item);
+            muiDrawItemAmount(ui, rect.inset(ui.dp(4.0f)), item, 1);
+            if (item == selected) {
+                muiStrokeRoundRect(rect.inset(ui.dp(6.0f)), ui.dp(3.5f), ui.dp(2.0f), theme.text);
+            }
 
             // Loaded rounds over the art at the bottom right (it keeps its
             // size), in a row: the loaded ammo's art, the count (empty red)
@@ -728,8 +780,8 @@ namespace {
                 float countWidth = muiTextWidth(count, countSize);
                 float sizeWidth = muiTextWidth(size, sizeSize);
                 float lineHeight = muiLineHeight(countSize);
-                float right = rect.right() - ui.dp(6.0f);
-                float top = rect.bottom() - ui.dp(4.0f) - lineHeight;
+                float right = rect.right() - ui.dp(10.0f);
+                float top = rect.bottom() - ui.dp(7.0f) - lineHeight;
                 MuiRect sizeRect = { right - sizeWidth, top + ui.dp(3.0f), sizeWidth, lineHeight };
                 MuiRect countRect = { sizeRect.x - countWidth, top, countWidth, lineHeight };
 
@@ -764,9 +816,8 @@ namespace {
         // it goes in: the badge as on list items, over the active dot.
         bool onto = target && item != nullptr && inventoryCanDropOnto(dragged, item);
         if (active) {
-            muiStrokeRoundRect(rect, ui.dp(5.0f), ui.dp(2.0f), theme.accent);
             if (!onto) {
-                muiFillCircle(rect.x + ui.dp(8.0f), rect.y + ui.dp(8.0f), ui.dp(3.0f), theme.accent);
+                muiDrawLamp(rect.x + ui.dp(13.0f), rect.y + ui.dp(13.0f), ui.dp(3.0f), true);
             }
         }
 
@@ -798,6 +849,7 @@ namespace {
         infoRect = rect;
 
         if (ui.dragging(nullptr)) {
+            drawThinScreen(ui, rect);
             muiFillRoundRect(rect, ui.dp(6.0f), kDropZone);
             muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(2.0f), kWarning);
             float iconSize = ui.dp(34.0f);
@@ -807,7 +859,8 @@ namespace {
             return;
         }
 
-        ui.panel(rect);
+        ui.region(rect);
+        drawThinScreen(ui, rect);
         ui.mark("inventory.info", rect);
 
         // Examining runs scripts, only when the item or its state changes.

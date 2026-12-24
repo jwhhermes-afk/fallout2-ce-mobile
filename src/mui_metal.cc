@@ -339,6 +339,26 @@ static const char* iconPicturePath(MuiIcon icon)
         return "art\\intrface\\pip_icon_fist.png";
     case MuiIcon::Kick:
         return "art\\intrface\\pip_icon_kick.png";
+    case MuiIcon::FilterAll:
+        return "art\\intrface\\pip_icon_all.png";
+    case MuiIcon::FilterWeapons:
+        return "art\\intrface\\pip_icon_weapons.png";
+    case MuiIcon::FilterWeaponsAndAmmo:
+        return "art\\intrface\\pip_icon_weapons_ammo.png";
+    case MuiIcon::FilterArmor:
+        return "art\\intrface\\pip_icon_armor.png";
+    case MuiIcon::Doctor:
+        return "art\\intrface\\pip_icon_medkit.png";
+    case MuiIcon::FilterAmmo:
+        return "art\\intrface\\pip_icon_ammo.png";
+    case MuiIcon::FilterMisc:
+        return "art\\intrface\\pip_icon_misc.png";
+    case MuiIcon::Back:
+        return "art\\intrface\\pip_icon_back.png";
+    case MuiIcon::Use:
+        return "art\\intrface\\pip_icon_hand.png";
+    case MuiIcon::Weight:
+        return "art\\intrface\\pip_icon_weight.png";
     default:
         return nullptr;
     }

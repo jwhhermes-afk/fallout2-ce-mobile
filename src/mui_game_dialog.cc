@@ -1245,8 +1245,16 @@ bool muiTabButton(MuiContext& ui, const std::string& id, const MuiRect& rect, Mu
         state.pressed = pressed;
         state.lit = active;
         float offset;
-        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
-        muiDrawIcon(icon, rect.centerX(), rect.centerY() + offset, rect.w * 0.46f, color);
+        if (ui.glassTabs) {
+            // The same pictures as on the HUD.
+            muiDrawGlassKey(rect, ui.dp(1.0f), state, &offset);
+            if (!muiDrawIconPicture(icon, rect.centerX(), rect.centerY() + offset, rect.w * 0.72f)) {
+                muiDrawIcon(icon, rect.centerX(), rect.centerY() + offset, rect.w * 0.46f, theme.accent);
+            }
+        } else {
+            MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
+            muiDrawIcon(icon, rect.centerX(), rect.centerY() + offset, rect.w * 0.46f, color);
+        }
     } else {
         MuiColor fill = pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button);
         MuiColor iconColor = active && !pressed ? theme.buttonPrimaryText : theme.accent;

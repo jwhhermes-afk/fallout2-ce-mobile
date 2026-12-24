@@ -9,6 +9,7 @@
 #include "inventory.h"
 #include "item.h"
 #include "mui_icons.h"
+#include "mui_metal.h"
 #include "mui_notify.h"
 #include "object.h"
 #include "proto_types.h"
@@ -83,12 +84,28 @@ void muiItemFilterRow(MuiContext& ui, const std::string& id, const MuiRect& rect
         }
 
         bool active = state->filter == filter;
+        float size = std::min(button.w, button.h) * 0.6f;
+        if (ui.metal) {
+            MuiKeyState key;
+            key.pressed = pressed;
+            key.lit = active;
+            float offset;
+            muiDrawGlassKey(button, ui.dp(1.0f), key, &offset);
+            MuiColor color = active ? theme.text : theme.accent;
+            if (!muiDrawIconPicture(kFilterIcons[index], button.centerX(), button.centerY() + offset, std::min(button.w, button.h) * 0.68f)) {
+                muiDrawIcon(kFilterIcons[index], button.centerX(), button.centerY() + offset, size, color);
+            }
+            if (active && filter == MuiItemFilter::Weapons && state->gunsOnly) {
+                muiFillCircle(button.right() - ui.dp(7.0f), button.y + ui.dp(7.0f) + offset, ui.dp(2.5f), color);
+            }
+            continue;
+        }
+
         MuiColor fill = pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button);
         MuiColor color = active && !pressed ? theme.buttonPrimaryText : theme.accent;
         muiFillRoundRect(button, ui.dp(5.0f), fill);
         muiStrokeRoundRect(button, ui.dp(5.0f), ui.dp(1.0f), active ? theme.accent : theme.buttonBorder);
 
-        float size = std::min(button.w, button.h) * 0.6f;
         muiDrawIcon(kFilterIcons[index], button.centerX(), button.centerY(), size, color);
 
         // Firearms only: a dot in the corner.
@@ -224,9 +241,17 @@ float muiDrawTextParts(const std::vector<InventoryTextPart>& parts, float x, flo
 void muiDrawItemImage(MuiContext& ui, const MuiRect& rect, Object* item, bool pressed)
 {
     const MuiTheme& theme = muiTheme();
-    muiFillRoundRect(rect, ui.dp(5.0f), pressed ? theme.buttonPressed : theme.button);
-    muiStrokeRoundRect(rect, ui.dp(5.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
+    if (ui.metal) {
+        muiDrawGlass(rect, ui.dp(1.0f), ui.dp(5.0f), pressed);
+    } else {
+        muiFillRoundRect(rect, ui.dp(5.0f), pressed ? theme.buttonPressed : theme.button);
+        muiStrokeRoundRect(rect, ui.dp(5.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
+    }
+    muiDrawItemArt(ui, rect, item);
+}
 
+void muiDrawItemArt(MuiContext& ui, const MuiRect& rect, Object* item)
+{
     int width;
     int height;
     SDL_Texture* texture = muiArtTexture(itemGetInventoryFrmId(item), 0, &width, &height);
@@ -255,6 +280,12 @@ void muiDrawItemCell(MuiContext& ui, const MuiRect& rect, Object* item, int quan
         muiDrawTextAligned(muiDecodeUtf8(label.c_str()), labelRect, size, theme.textDim, MuiAlign::End, MuiAlign::Start);
     }
 
+    muiDrawItemAmount(ui, rect, item, quantity);
+}
+
+void muiDrawItemAmount(MuiContext& ui, const MuiRect& rect, Object* item, int quantity)
+{
+    const MuiTheme& theme = muiTheme();
     bool money = ProtoId(item) == ItemProtoTypeId::Money;
     int amount = itemStackAmount(item, quantity);
     if (money || amount > 1 || itemGetType(item) == ITEM_TYPE_AMMO) {

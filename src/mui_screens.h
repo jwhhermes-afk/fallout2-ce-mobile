@@ -250,6 +250,11 @@ float muiDrawTextParts(const std::vector<InventoryTextPart>& parts, float x, flo
 // Item cell without the count: frame and inventory art (crisp pixels).
 void muiDrawItemImage(MuiContext& ui, const MuiRect& rect, Object* item, bool pressed);
 
+// Its parts, for cells with a frame of their own: the art alone, and the
+// count at the bottom right as `muiDrawItemCell` shows it.
+void muiDrawItemArt(MuiContext& ui, const MuiRect& rect, Object* item);
+void muiDrawItemAmount(MuiContext& ui, const MuiRect& rect, Object* item, int quantity);
+
 // Item cell: `muiDrawItemImage` and how many of it [quantity] of its stack
 // are (`itemStackAmount`: ammo in rounds, always, as the game shows), at the
 // top right [price] (barter: of one in the deal; < 0: not shown).

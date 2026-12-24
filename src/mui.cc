@@ -1249,6 +1249,7 @@ void muiRender(SDL_Renderer* renderer)
         context.pixelsPerDp = gPixelsPerDp;
         context.isInteractive = screen == top && screen->closeTime == 0;
         context.metal = false;
+        context.glassTabs = false;
         // A window fading in or out as a whole.
         if (screen->animated) {
             muiSetLayerAlpha(context.appear());
@@ -1263,6 +1264,7 @@ void muiRender(SDL_Renderer* renderer)
     context.pixelsPerDp = gPixelsPerDp;
     context.isInteractive = false;
     context.metal = false;
+    context.glassTabs = false;
     muiNotifyRender(context);
 
     muiDrawEnd();

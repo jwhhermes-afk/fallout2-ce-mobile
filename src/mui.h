@@ -251,6 +251,8 @@ public:
     // the start of its `build`, the widgets here and the shared parts of the
     // game screens (frame, tabs, section list) follow it.
     bool metal = false;
+    // Its tab column on glass keys with the drawn pictures (with [metal]).
+    bool glassTabs = false;
     MuiScreen* current = nullptr;
     unsigned int now = 0;
 };
