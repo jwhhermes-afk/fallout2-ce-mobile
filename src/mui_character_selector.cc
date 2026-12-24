@@ -1,4 +1,5 @@
 #include "mui.h"
+#include "mui_metal.h"
 #include "mui_screens.h"
 
 #include <stdio.h>
@@ -169,6 +170,8 @@ namespace {
         float swipeStartX = 0.0f;
         float swipeX = 0.0f;
 
+        MuiRect greenScreen(MuiContext& ui, const MuiRect& rect);
+        void buildTabs(MuiContext& ui, const MuiRect& rect);
         void buildPicture(MuiContext& ui, const MuiRect& rect);
         void buildBio(MuiContext& ui, const MuiRect& rect);
         void buildStats(MuiContext& ui, const MuiRect& rect);
@@ -283,8 +286,44 @@ namespace {
         }
     }
 
+    // Green screen sunk into the metal, its frame in the gaps around it;
+    // the room for the text on it is returned.
+    MuiRect CharacterSelectorScreen::greenScreen(MuiContext& ui, const MuiRect& rect)
+    {
+        ui.region(rect);
+        muiDrawThinScreen(rect, ui.dp(1.0f));
+        return tall ? rect.inset(ui.dp(14.0f), ui.dp(10.0f)) : rect.inset(ui.dp(9.0f), ui.dp(6.0f));
+    }
+
+    // The characters: keys side by side, the shown one lit.
+    void CharacterSelectorScreen::buildTabs(MuiContext& ui, const MuiRect& rect)
+    {
+        MuiTabRow row = muiLayoutTabRow(rect, names, 0.0f, ui.dp(16.0f), ui.dp(muiTheme().buttonTextSize) * 0.9f, ui.dp(10.0f));
+        int selected = current;
+        for (size_t index = 0; index < names.size(); index++) {
+            const MuiRect& cell = row.cells[index];
+            MuiKeyState state;
+            if (ui.touchable("selector.tabs." + std::to_string(index), cell, &state.pressed)) {
+                selected = static_cast<int>(index);
+            }
+            state.lit = static_cast<int>(index) == current;
+            float offset = 0.0f;
+            MuiColor color = muiDrawKey(cell, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
+            float size = muiFitTextSize(names[index], cell.w - ui.dp(12.0f), row.textSize, ui.dp(8.0f));
+            muiDrawTextAligned(names[index], { cell.x, cell.y + offset, cell.w, cell.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+        }
+
+        if (selected != current) {
+            _gsound_red_butt_press(-1, 0);
+            show(selected);
+        }
+    }
+
     void CharacterSelectorScreen::build(MuiContext& ui)
     {
+        ui.metal = true;
+        ui.glassTabs = true;
+
         // Opaque, or a window over the title menu's picture.
         MuiScreenFrame frame = muiScreenFrame(ui, kBackground, true);
         const MuiRect& content = frame.content;
@@ -313,18 +352,14 @@ namespace {
             MuiRect bioRect = { content.x, picture.bottom() + tallGap, leftWidth, content.bottom() - picture.bottom() - tallGap };
             MuiRect right = { picture.right() + ui.dp(14.0f), bodyY, content.right() - picture.right() - ui.dp(14.0f), content.bottom() - bodyY };
 
-            int selected = current;
-            if (ui.segmented("selector.tabs", tabRect, names, &selected)) {
-                _gsound_red_butt_press(-1, 0);
-                show(selected);
-            }
+            buildTabs(ui, tabRect);
 
             buildPicture(ui, picture);
-            buildBio(ui, bioRect);
+            buildBio(ui, greenScreen(ui, bioRect));
 
             float buttonHeight = ui.dp(52.0f);
             MuiRect buttons = { right.x, right.bottom() - buttonHeight, right.w, buttonHeight };
-            buildStatsTall(ui, { right.x, right.y, right.w, buttons.y - tallGap - right.y });
+            buildStatsTall(ui, greenScreen(ui, { right.x, right.y, right.w, buttons.y - tallGap - right.y }));
             buildButtons(ui, buttons);
             return;
         }
@@ -337,24 +372,21 @@ namespace {
         MuiRect bioRect = { content.x, picture.bottom() + gap, leftWidth, content.bottom() - picture.bottom() - gap };
         MuiRect right = { tabs.right() + gap * 1.5f, content.y, content.right() - tabs.right() - gap * 1.5f, content.h };
 
-        int selected = current;
-        if (ui.segmented("selector.tabs", tabs, names, &selected)) {
-            _gsound_red_butt_press(-1, 0);
-            show(selected);
-        }
+        buildTabs(ui, tabs);
 
         buildPicture(ui, picture);
-        buildBio(ui, bioRect);
+        buildBio(ui, greenScreen(ui, bioRect));
 
         float buttonHeight = ui.dp(44.0f);
         MuiRect buttons = { right.x, right.bottom() - buttonHeight, right.w, buttonHeight };
-        buildStats(ui, { right.x, right.y, right.w, buttons.y - gap - right.y });
+        buildStats(ui, greenScreen(ui, { right.x, right.y, right.w, buttons.y - gap - right.y }));
         buildButtons(ui, buttons);
     }
 
     void CharacterSelectorScreen::buildPicture(MuiContext& ui, const MuiRect& rect)
     {
-        muiFillRoundRect(rect, ui.dp(6.0f), kPanel);
+        muiDrawThinScreen(rect, ui.dp(1.0f));
+        muiFillRoundRect(rect, ui.dp(3.0f), kPanel);
 
         if (isCustom()) {
             if (!splash.empty()) {
@@ -452,7 +484,9 @@ namespace {
             MuiRect line = { x, y, columnWidth, rowHeight };
             float labelSize = muiFitTextSize(label, columnWidth * 0.7f, size, ui.dp(9.0f));
             muiDrawTextAligned(label, line, labelSize, theme.text, MuiAlign::Start, MuiAlign::Center);
-            muiDrawTextAligned(value, line, size, valueColor, MuiAlign::End, MuiAlign::Center);
+            // The long words ("Below average") get smaller next to their label.
+            float valueRoom = columnWidth - muiTextWidth(label, labelSize) - ui.dp(6.0f);
+            muiDrawTextAligned(value, line, muiFitTextSize(value, valueRoom, size, ui.dp(7.0f)), valueColor, MuiAlign::End, MuiAlign::Center);
         };
 
         auto header = [&](float x, float y, const std::u32string& text) {

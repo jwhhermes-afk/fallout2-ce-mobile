@@ -1,4 +1,5 @@
 #include "mui.h"
+#include "mui_metal.h"
 #include "mui_screens.h"
 
 #include <algorithm>
@@ -28,8 +29,8 @@ namespace {
     constexpr int kTextRace = 446;
     constexpr int kTextStyle = 447;
 
-    // The creation screen's selected row.
-    const MuiColor kSelected = muiRgb(0x16301D);
+    // The creation screen's selected row, over the green screen.
+    const MuiColor kSelected = muiRgb(0x4CC45C, 56);
 
     // sfall's hero_select_win (Hero Appearance): the races of the dude's
     // gender, or the styles of his race, in a window over the dimmed map, as
@@ -69,6 +70,8 @@ namespace {
 
     void HeroSelectScreen::build(MuiContext& ui)
     {
+        ui.metal = true;
+        ui.glassTabs = true;
         ui.dim();
 
         MuiScreenFrame frame = muiScreenFrameLayout(ui);
@@ -92,8 +95,7 @@ namespace {
             return;
         }
 
-        muiFillRoundRect(window, ui.dp(theme.radius), theme.panel);
-        muiStrokeRoundRect(window, ui.dp(theme.radius), ui.dp(1.5f), theme.accent);
+        ui.panel(window);
 
         int gender = critterGetStat(gDude, STAT_GENDER);
         int race = heroAppearanceRace();
@@ -103,10 +105,12 @@ namespace {
         MuiRect inner = window.inset(padding);
         MuiRect header = { inner.x, inner.y, inner.w, headerHeight };
         std::u32string titleText = style ? muiDecodeGameText(muiText(kTextStyle, "Style")) : muiDecodeGameText(muiText(kTextRace, "Race"));
-        muiDrawTextAligned(titleText, { header.x + ui.dp(4.0f), header.y, header.w, header.h }, ui.dp(16.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
-
         float doneWidth = ui.dp(120.0f);
         MuiRect done = { header.right() - doneWidth, header.y, doneWidth, header.h };
+        MuiRect titleGlass = { header.x, header.y, done.x - gap - header.x, header.h };
+        muiDrawGlass(titleGlass, ui.dp(1.0f), ui.dp(5.0f));
+        MuiRect titleRect = titleGlass.inset(ui.dp(10.0f), 0.0f);
+        muiDrawTextAligned(titleText, titleRect, muiFitTextSize(titleText, titleRect.w, ui.dp(16.0f), ui.dp(10.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
         if (ui.button("heroselect.done", done, muiDecodeGameText(muiText(kTextDone, "DONE")), MuiButtonStyle::Primary)) {
             _gsound_red_butt_press(-1, 0);
             chosen = true;
@@ -120,7 +124,8 @@ namespace {
         MuiRect cardRect = { listPanel.right() + gap, body.y, body.w - listWidth - gap, body.h };
 
         // The rows as creation's (traits, appearance).
-        ui.panel(listPanel);
+        ui.region(listPanel);
+        muiDrawThinScreen(listPanel, ui.dp(1.0f));
         MuiRect list = listPanel.inset(ui.dp(6.0f));
         float rowHeight = ui.dp(42.0f);
         float offset = ui.scroll("heroselect.list", list, rowHeight * count);
@@ -152,7 +157,7 @@ namespace {
                 }
             }
             if (pressed || selected) {
-                muiFillRoundRect(row, ui.dp(5.0f), pressed ? theme.buttonPressed : kSelected);
+                muiFillRoundRect(row, ui.dp(5.0f), pressed ? theme.buttonPressed.withAlpha(160) : kSelected);
             }
 
             float padding = ui.dp(6.0f);
@@ -172,7 +177,8 @@ namespace {
 
         // The card as creation's: the hero turning, the chosen one's title
         // and description (scrolls when long).
-        ui.panel(cardRect);
+        ui.region(cardRect);
+        muiDrawThinScreen(cardRect, ui.dp(1.0f));
         MuiRect card = cardRect.inset(ui.dp(12.0f), ui.dp(10.0f));
         std::string currentTitle;
         std::string currentDescription;

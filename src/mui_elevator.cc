@@ -1,4 +1,5 @@
 #include "mui.h"
+#include "mui_metal.h"
 #include "mui_screens.h"
 
 #include <ctype.h>
@@ -140,6 +141,8 @@ namespace {
 
     void ElevatorScreen::build(MuiContext& ui)
     {
+        ui.metal = true;
+        ui.glassTabs = true;
         ui.dim();
 
         // Phones: the card in the safe area, Back at the screen's edge.
@@ -174,11 +177,12 @@ namespace {
             back();
         }
 
-        muiFillRoundRect(card, ui.dp(theme.radius), theme.panel);
-        muiStrokeRoundRect(card, ui.dp(theme.radius), ui.dp(1.5f), theme.accent);
+        ui.panel(card);
 
-        MuiRect title = { card.x + padding * 1.5f, card.y + padding, card.w - padding * 3.0f, titleHeight };
-        muiDrawTextAligned(muiDecodeGameText(muiText(kTextTitle, "Elevator")), title, ui.dp(14.0f), theme.text, MuiAlign::Start, MuiAlign::Center);
+        MuiRect titleGlass = { card.x + padding, card.y + padding, card.w - padding * 2.0f, titleHeight };
+        muiDrawGlass(titleGlass, ui.dp(1.0f), ui.dp(5.0f));
+        MuiRect title = titleGlass.inset(ui.dp(8.0f), 0.0f);
+        muiDrawTextAligned(muiDecodeGameText(muiText(kTextTitle, "Elevator")), title, ui.dp(14.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
         if (view.level >= 0 && view.level < 4 && view.keys[view.level] != '\0') {
             char name[2] = { view.keys[view.level], '\0' };
             char text[64];
@@ -192,6 +196,9 @@ namespace {
             return MuiRect { panel.x + x * scale, panel.y + y * scale, w * scale, h * scale };
         };
 
+        // The game's own panel (its buttons and levels' names are painted on
+        // it) in the frame of a screen.
+        muiDrawThinScreen(panel, ui.dp(1.0f));
         muiDrawTexture(background, panel);
 
         if (view.panel != InterfaceFrameId::Invalid) {
