@@ -6,8 +6,12 @@
 namespace fallout {
 
 // The mobile UI's worn metal look: plates with screws, raised keys in dark
-// sockets, green glass screens. Drawn from shapes and a generated grain, no
-// art of the game. [dp] is output pixels per dp everywhere.
+// sockets, green glass screens. Keys and plates are the pictures below, or
+// shapes with a generated grain where there are none. No art of the game.
+// [dp] is output pixels per dp everywhere.
+
+// dp per pixel of the pictures' ends.
+inline constexpr float kMuiPatchScale = 0.145f;
 
 // The drawn parts (`muiDrawNinePatch`), cut from their sheets by
 // tools/pipboy/slice_ui.py. Keys in a thin dark socket:

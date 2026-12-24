@@ -133,9 +133,57 @@ namespace {
 
 } // namespace
 
+// The drawn picture of the key; false - there's none.
+static bool drawKeyPicture(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKeyState& state, bool pressed)
+{
+    // Pictures there are none of are the closest one, darker.
+    MuiColor whole = muiRgb(0xFFFFFF);
+    MuiColor darker = muiRgb(0xB4B4B4);
+    const MuiNinePatch* patch = &kMuiKeyCream;
+    MuiColor tint = whole;
+    if (state.lit) {
+        patch = &kMuiKeyCreamLit;
+        tint = pressed || state.disabled ? darker : whole;
+    } else if (kind == MuiKeyKind::Cream) {
+        patch = state.disabled ? &kMuiKeyCreamOff : (pressed ? &kMuiKeyCreamDown : &kMuiKeyCream);
+    } else if (kind == MuiKeyKind::Dark) {
+        patch = pressed ? &kMuiKeyDarkDown : &kMuiKeyDark;
+        tint = state.disabled ? darker : whole;
+    } else {
+        patch = kind == MuiKeyKind::Amber ? &kMuiKeyDarkAmber : &kMuiKeyDarkRed;
+        tint = pressed || state.disabled ? darker : whole;
+    }
+    return muiDrawNinePatch(*patch, rect, kMuiPatchScale * dp, tint);
+}
+
 MuiColor muiDrawKey(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKeyState& state, float* offset)
 {
     bool pressed = state.pressed && !state.disabled;
+    float down = pressed ? 1.2f * dp : 0.0f;
+    if (offset != nullptr) {
+        *offset = down;
+    }
+
+    // What stands on the key.
+    MuiColor content;
+    if (state.lit) {
+        content = muiRgb(0x06210B);
+    } else if (kind == MuiKeyKind::Cream) {
+        content = muiRgb(0x1B1810);
+    } else {
+        content = kind == MuiKeyKind::Amber ? muiRgb(0xF2B23E) : (kind == MuiKeyKind::Danger ? muiRgb(0xFF8E72) : muiRgb(0xE2DABA));
+        if (pressed) {
+            content = scaled(content, 0.8f);
+        }
+    }
+    if (state.disabled) {
+        content = content.withAlpha(120);
+    }
+
+    if (drawKeyPicture(rect, dp, kind, state, pressed)) {
+        return content;
+    }
+
     float radius = std::min(4.0f * dp, std::min(rect.w, rect.h) * 0.18f);
     float socket = std::clamp(std::min(rect.w, rect.h) * 0.06f, 1.5f * dp, 3.0f * dp);
 
@@ -152,19 +200,15 @@ MuiColor muiDrawKey(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKey
 
     MuiColor top;
     MuiColor bottom;
-    MuiColor content;
     if (state.lit) {
         top = muiRgb(0x8DF598);
         bottom = muiRgb(0x4CC45C);
-        content = muiRgb(0x06210B);
     } else if (kind == MuiKeyKind::Cream) {
         top = muiRgb(0xCFC7AA);
         bottom = muiRgb(0x958D73);
-        content = muiRgb(0x1B1810);
     } else {
         top = muiRgb(0x5E584A);
         bottom = muiRgb(0x38342B);
-        content = kind == MuiKeyKind::Amber ? muiRgb(0xF2B23E) : (kind == MuiKeyKind::Danger ? muiRgb(0xFF8E72) : muiRgb(0xE2DABA));
     }
 
     float factor = state.disabled ? 0.62f : (pressed ? 0.8f : 1.0f);
@@ -172,11 +216,6 @@ MuiColor muiDrawKey(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKey
     bottom = scaled(bottom, factor);
     if (pressed) {
         std::swap(top, bottom);
-    }
-
-    float down = pressed ? 1.2f * dp : 0.0f;
-    if (offset != nullptr) {
-        *offset = down;
     }
 
     MuiRect face = rect.inset(socket);
@@ -194,11 +233,16 @@ MuiColor muiDrawKey(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKey
         muiStrokeRoundRect(face, radius, edge, content.withAlpha(state.disabled ? 90 : 190));
     }
 
-    return state.disabled ? content.withAlpha(120) : content;
+    return content;
 }
 
 void muiDrawPlate(const MuiRect& rect, float dp, bool screws, Uint8 alpha)
 {
+    // The picture has its screws.
+    if (screws && muiDrawNinePatch(kMuiPanel, rect, kMuiPatchScale * dp, muiRgb(0xFFFFFF, alpha))) {
+        return;
+    }
+
     float radius = 7.0f * dp;
     float edge = std::max(1.5f * dp, 1.0f);
     muiFillRoundRect(rect, radius, muiRgb(0x0E0D09, alpha));

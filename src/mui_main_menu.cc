@@ -16,6 +16,7 @@
 #include "mainmenu.h"
 #include "message.h"
 #include "mui_draw.h"
+#include "mui_metal.h"
 #include "mui_update.h"
 #include "platform_compat.h"
 #include "settings.h"
@@ -46,6 +47,22 @@ namespace {
     // one is missing) has its button plates drawn at the left: the part
     // right of them is shown.
     constexpr int kVanillaArtLeft = 215;
+
+    // The metal plate around the buttons.
+    constexpr float kPlatePadding = 16.0f;
+
+    // Key of the metal look (mui_metal.h) with a label.
+    bool metalButton(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, MuiKeyKind kind)
+    {
+        MuiKeyState state;
+        bool clicked = ui.touchable(id, rect, &state.pressed);
+        float offset;
+        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), kind, state, &offset);
+        // Long labels (other languages, narrow buttons) get smaller.
+        float size = muiFitTextSize(label, rect.w - ui.dp(muiTheme().padding), ui.dp(muiTheme().buttonTextSize), ui.dp(10.0f));
+        muiDrawTextAligned(label, { rect.x, rect.y + offset, rect.w, rect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+        return clicked;
+    }
 
     // Title menu: the game's picture fit to the screen height at the right
     // edge (a wider picture shows more of itself on wider screens), buttons at
@@ -156,14 +173,20 @@ namespace {
         height *= scale;
         float y = column.y + std::max((column.h - height) / 2.0f, 0.0f);
 
+        float padding = ui.dp(kPlatePadding);
+        muiDrawPlate({ column.x - padding, y - padding, column.w + padding * 2.0f, height + padding * 2.0f }, ui.dp(1.0f), true);
+
         if (continueSlot != -1) {
             MuiRect rect = { column.x, y, column.w, continueHeight };
-            bool pressed = false;
-            if (ui.touchable("mainmenu.continue", rect, &pressed)) {
+            // The main one, lit.
+            MuiKeyState state;
+            state.lit = true;
+            if (ui.touchable("mainmenu.continue", rect, &state.pressed)) {
                 choice = MainMenuOption::Continue;
             }
-            muiFillRoundRect(rect, ui.dp(theme.radius), pressed ? theme.buttonPressed : theme.buttonPrimary);
-            MuiColor text = pressed ? theme.buttonText : theme.buttonPrimaryText;
+            float offset;
+            MuiColor text = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
+            rect.y += offset;
             MuiRect title = { rect.x + ui.dp(12.0f), rect.y + ui.dp(6.0f), rect.w - ui.dp(24.0f), rect.h * 0.55f - ui.dp(6.0f) };
             MuiRect place = { title.x, title.bottom(), title.w, rect.bottom() - title.bottom() - ui.dp(6.0f) };
             std::u32string label = muiDecodeGameText(muiText(kTextContinue, "Continue"));
@@ -189,7 +212,7 @@ namespace {
             if (button.choice == MainMenuOption::LoadGame && !hasSaves) {
                 continue;
             }
-            if (ui.button(button.id, { column.x, y, column.w, buttonHeight }, muiDecodeGameText(muiText(button.textId, button.fallback)))) {
+            if (metalButton(ui, button.id, { column.x, y, column.w, buttonHeight }, muiDecodeGameText(muiText(button.textId, button.fallback)), MuiKeyKind::Cream)) {
                 choice = button.choice;
             }
             y += buttonHeight + gap;
@@ -200,7 +223,7 @@ namespace {
                                                                                                                                       : 405,
                 appUpdateReady() ? "Update ready" : appUpdateState() == AppUpdateState::Downloading ? "Downloading update…"
                                                                                                     : "Update available"));
-            if (ui.button("mainmenu.update", { column.x, y, column.w, buttonHeight }, label, MuiButtonStyle::AccentBorder)) pendingUpdate = true;
+            if (metalButton(ui, "mainmenu.update", { column.x, y, column.w, buttonHeight }, label, MuiKeyKind::Amber)) pendingUpdate = true;
             y += buttonHeight + gap;
         }
 
@@ -213,7 +236,7 @@ namespace {
         float smallWidth = (column.w - gap * 2.0f) / 3.0f;
         for (int index = 0; index < 3; index++) {
             MuiRect rect = { column.x + (smallWidth + gap) * index, y, smallWidth, smallHeight };
-            if (ui.button(small[index].id, rect, muiDecodeGameText(muiText(small[index].textId, small[index].fallback)))) {
+            if (metalButton(ui, small[index].id, rect, muiDecodeGameText(muiText(small[index].textId, small[index].fallback)), MuiKeyKind::Dark)) {
                 choice = small[index].choice;
             }
         }
@@ -240,11 +263,11 @@ namespace {
         float x = safe.right() - margin - size * 3.0f - gap * 2.0f;
         for (const Link& link : links) {
             MuiRect rect = { x, safe.y + margin, size, size };
-            bool pressed;
-            if (ui.touchable(link.id, rect, &pressed)) SDL_OpenURL(link.url);
-            muiFillRoundRect(rect, size / 2.0f, pressed ? theme.buttonPressed : theme.button);
-            muiStrokeRoundRect(rect, size / 2.0f, ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
-            muiDrawIcon(link.icon, rect.centerX(), rect.centerY(), size * 0.5f, theme.accent);
+            MuiKeyState state;
+            if (ui.touchable(link.id, rect, &state.pressed)) SDL_OpenURL(link.url);
+            float offset;
+            MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
+            muiDrawIcon(link.icon, rect.centerX(), rect.centerY() + offset, size * 0.5f, color);
             x += size + gap;
         }
         // Whose pages they are: the port's author, not Fallout's.
@@ -278,16 +301,17 @@ namespace {
         float width = gameWidth + separatorWidth + actionWidth + padding * 2.0f;
         MuiRect rect = { safe.right() - margin - width, safe.bottom() - margin - height, width, height };
 
-        bool pressed = false;
-        if (ui.touchable("mainmenu.games", rect, &pressed)) {
+        MuiKeyState state;
+        if (ui.touchable("mainmenu.games", rect, &state.pressed)) {
             gameCardOpenGames();
         }
-        muiFillRoundRect(rect, ui.dp(theme.radius), pressed ? theme.buttonPressed : theme.panel.withAlpha(235));
-        muiStrokeRoundRect(rect, ui.dp(theme.radius), ui.dp(1.0f), pressed ? theme.accent : theme.panelBorder);
+        float offset;
+        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
+        rect.y += offset;
         float x = rect.x + padding;
-        muiDrawTextAligned(game, { x, rect.y, gameWidth, rect.h }, size, theme.buttonText, MuiAlign::Start, MuiAlign::Center);
+        muiDrawTextAligned(game, { x, rect.y, gameWidth, rect.h }, size, color, MuiAlign::Start, MuiAlign::Center);
         x += gameWidth;
-        muiDrawTextAligned(separator, { x, rect.y, separatorWidth, rect.h }, size, theme.textDim, MuiAlign::Start, MuiAlign::Center);
+        muiDrawTextAligned(separator, { x, rect.y, separatorWidth, rect.h }, size, color.withAlpha(140), MuiAlign::Start, MuiAlign::Center);
         x += separatorWidth;
         muiDrawTextAligned(action, { x, rect.y, actionWidth, rect.h }, size, theme.accent, MuiAlign::Start, MuiAlign::Center);
     }
