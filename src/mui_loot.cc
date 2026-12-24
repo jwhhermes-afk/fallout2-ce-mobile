@@ -10,6 +10,7 @@
 #include "item.h"
 #include "kb.h"
 #include "mui_icons.h"
+#include "mui_metal.h"
 #include "object.h"
 
 namespace fallout {
@@ -21,7 +22,6 @@ namespace {
     constexpr int kTextGiveAll = 159;
 
     const MuiColor kBackground = muiRgb(0x07100A);
-    const MuiColor kListBackground = muiRgb(0x0B120D);
 
     enum Side {
         SIDE_LEFT,
@@ -40,6 +40,14 @@ namespace {
     std::u32string number(int value)
     {
         return muiDecodeUtf8(std::to_string(value).c_str());
+    }
+
+    // Glass for a line of text on the metal; what the text gets of it is
+    // returned. A little lower than [rect], as the keys beside it.
+    MuiRect drawGauge(MuiContext& ui, const MuiRect& rect)
+    {
+        muiDrawGlass(rect.inset(0.0f, ui.dp(1.0f)), ui.dp(1.0f), ui.dp(5.0f));
+        return rect.inset(ui.dp(8.0f), 0.0f);
     }
 
     // Loot screen: player side (party tabs, filters, grid, "Give all") and
@@ -115,7 +123,8 @@ namespace {
             return;
         }
 
-        const MuiTheme& theme = muiTheme();
+        ui.metal = true;
+        ui.glassTabs = true;
 
         // Opaque over the map, or a window over it.
         MuiScreenFrame frame = muiScreenFrame(ui, kBackground);
@@ -123,13 +132,9 @@ namespace {
         const MuiRect& tabs = frame.tabs;
 
         MuiRect back = { tabs.x, tabs.y, tabs.w, tabs.w };
-        bool backPressed;
-        if (ui.touchable("loot.back", back, &backPressed) || frame.tappedOutside) {
+        if (muiTabButton(ui, "loot.back", back, MuiIcon::Back, false, false) || frame.tappedOutside) {
             lootRequestClose();
         }
-        muiFillRoundRect(back, ui.dp(theme.radius), backPressed ? theme.buttonPressed : theme.button);
-        muiStrokeRoundRect(back, ui.dp(theme.radius), ui.dp(theme.borderWidth), backPressed ? theme.accent : theme.buttonBorder);
-        muiDrawIcon(MuiIcon::Back, back.centerX(), back.centerY(), back.w * 0.46f, theme.accent);
 
         lists[SIDE_LEFT] = muiInventoryItems(view.leftOwner, filters[SIDE_LEFT]);
         lists[SIDE_RIGHT] = muiInventoryItems(view.rightOwner, filters[SIDE_RIGHT]);
@@ -176,7 +181,9 @@ namespace {
         if (tabsHere) {
             buildPartyTabs(ui, view, rect);
         } else if (side == SIDE_LEFT) {
-            muiDrawTextAligned(muiDecodeGameText(objectGetName(view.looter)), rect, ui.dp(tall ? 16.0f : 14.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
+            std::u32string name = muiDecodeGameText(objectGetName(view.looter));
+            MuiRect label = drawGauge(ui, rect);
+            muiDrawTextAligned(name, label, muiFitTextSize(name, label.w, ui.dp(tall ? 16.0f : 14.0f), ui.dp(9.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
         } else {
             buildTargetName(ui, view, rect);
         }
@@ -206,18 +213,22 @@ namespace {
 
             bool reachable = inventoryPartyMemberIsReachable(view.party[index]);
             bool target = dragFromLeft && !active && reachable;
-            MuiColor fill = pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button);
-            MuiColor color = active && !pressed ? theme.buttonPrimaryText : theme.accent;
-            muiFillRoundRect(tab, ui.dp(5.0f), fill);
-            muiStrokeRoundRect(tab, ui.dp(5.0f), ui.dp(target ? 2.0f : 1.0f), target || active ? theme.accent : theme.buttonBorder);
-
-            MuiRect label = tab.inset(ui.dp(4.0f), 0.0f);
-            muiPushClip(label);
-            muiDrawTextAligned(muiDecodeGameText(objectGetName(view.party[index])), label, ui.dp(tall ? 14.0f : 12.0f), color, MuiAlign::Center, MuiAlign::Center);
-            muiPopClip();
-            if (!reachable) {
-                muiDrawUnavailableOverlay(ui, tab, 5.0f);
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.lit = active;
+            state.disabled = !reachable;
+            float offset;
+            MuiColor color = muiDrawKey(tab, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
+            if (target) {
+                muiStrokeRoundRect(tab, ui.dp(5.0f), ui.dp(2.0f), theme.accent);
             }
+
+            MuiRect label = tab.inset(ui.dp(7.0f), 0.0f);
+            label.y += offset;
+            std::u32string name = muiDecodeGameText(objectGetName(view.party[index]));
+            muiPushClip(label);
+            muiDrawTextAligned(name, label, muiFitTextSize(name, label.w, ui.dp(tall ? 14.0f : 12.0f), ui.dp(9.0f)), color, MuiAlign::Center, MuiAlign::Center);
+            muiPopClip();
 
             if (tapped && !active) {
                 if (reachable) {
@@ -245,29 +256,34 @@ namespace {
             if (ui.button("loot.target.next", next, U"›")) {
                 queue(LootActionType::SwitchTarget, nullptr, true, 1);
             }
-            label = { previous.right() + ui.dp(8.0f), rect.y, next.x - previous.right() - ui.dp(16.0f), rect.h };
+            label = { previous.right() + ui.dp(4.0f), rect.y, next.x - previous.right() - ui.dp(8.0f), rect.h };
         }
 
+        std::u32string name = muiDecodeGameText(objectGetName(view.target));
+        label = drawGauge(ui, label);
         muiPushClip(label);
-        muiDrawTextAligned(muiDecodeGameText(objectGetName(view.target)), label, ui.dp(tall ? 16.0f : 14.0f), theme.accent, view.targetCount > 1 ? MuiAlign::Center : MuiAlign::Start, MuiAlign::Center);
+        muiDrawTextAligned(name, label, muiFitTextSize(name, label.w, ui.dp(tall ? 16.0f : 14.0f), ui.dp(9.0f)), theme.accent, view.targetCount > 1 ? MuiAlign::Center : MuiAlign::Start, MuiAlign::Center);
         muiPopClip();
     }
 
     void LootScreen::buildContainer(MuiContext& ui, Side side, Object* container, const MuiRect& rect)
     {
-        const MuiTheme& theme = muiTheme();
         bool pressed;
         if (ui.touchable(side == SIDE_LEFT ? "loot.container.left" : "loot.container.right", rect, &pressed)) {
             queue(LootActionType::CloseContainer, nullptr, side == SIDE_RIGHT);
         }
 
-        muiFillRoundRect(rect, ui.dp(5.0f), pressed ? theme.buttonPressed : theme.button);
-        muiStrokeRoundRect(rect, ui.dp(5.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
+        MuiKeyState state;
+        state.pressed = pressed;
+        float offset;
+        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
+
         float iconSize = rect.h * 0.5f;
-        muiDrawIcon(MuiIcon::Back, rect.x + ui.dp(8.0f) + iconSize / 2.0f, rect.centerY(), iconSize, theme.accent);
-        MuiRect label = { rect.x + iconSize + ui.dp(16.0f), rect.y, rect.w - iconSize - ui.dp(20.0f), rect.h };
+        muiDrawIcon(MuiIcon::Back, rect.x + ui.dp(8.0f) + iconSize / 2.0f, rect.centerY() + offset, iconSize, color);
+        MuiRect label = { rect.x + iconSize + ui.dp(16.0f), rect.y + offset, rect.w - iconSize - ui.dp(24.0f), rect.h };
+        std::u32string name = muiDecodeGameText(objectGetName(container));
         muiPushClip(label);
-        muiDrawTextAligned(muiDecodeGameText(objectGetName(container)), label, ui.dp(14.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
+        muiDrawTextAligned(name, label, muiFitTextSize(name, label.w, ui.dp(14.0f), ui.dp(9.0f)), color, MuiAlign::Start, MuiAlign::Center);
         muiPopClip();
     }
 
@@ -280,8 +296,10 @@ namespace {
         int dragPayload;
         bool target = ui.dragging(&dragPayload) && dragPayload / kPayloadSideStride != side;
 
-        muiFillRoundRect(rect, ui.dp(6.0f), kListBackground);
-        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(target ? 2.0f : 1.0f), target ? theme.accent : theme.panelBorder);
+        muiDrawThinScreen(rect, ui.dp(1.0f));
+        if (target) {
+            muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(2.0f), theme.accent);
+        }
 
         float gap = ui.dp(tall ? 6.0f : 4.0f);
         MuiRect area = rect.inset(gap);
@@ -359,21 +377,43 @@ namespace {
             volume = number(used) + U"/" + number(capacity);
         }
 
-        float iconSize = ui.dp(tall ? 20.0f : 15.0f);
-        float textSize = ui.dp(tall ? 17.0f : 14.0f);
-        float edge = ui.dp(2.0f);
-        float iconGap = ui.dp(6.0f);
-        float weightWidth = iconSize + iconGap + muiTextWidth(weight, textSize);
-        float volumeWidth = volume.empty() ? 0.0f : iconSize + iconGap + muiTextWidth(volume, textSize);
-        float partsGap = volume.empty() ? 0.0f : ui.dp(14.0f);
-        float weightX = side == SIDE_LEFT ? rect.x + edge : rect.right() - edge - volumeWidth - partsGap - weightWidth;
-        muiDrawIcon(MuiIcon::Weight, weightX + iconSize / 2.0f, rect.centerY(), iconSize, theme.textDim);
-        MuiRect weightRect = { weightX + iconSize + iconGap, rect.y, weightWidth, rect.h };
-        muiDrawTextAligned(weight, weightRect, textSize, over ? kMuiOverLimit : theme.textDim, MuiAlign::Start, MuiAlign::Center);
+        // The button's part of the row, the glass takes the rest.
+        float buttonWidth = rect.w * 0.55f;
+        MuiRect gauge = rect;
+        if (!view.steal) {
+            gauge.w -= buttonWidth + ui.dp(4.0f);
+            if (side == SIDE_RIGHT) {
+                gauge.x = rect.right() - gauge.w;
+            }
+        }
+        gauge = drawGauge(ui, gauge);
+
+        // Long numbers get smaller together with their icons.
+        float unit = ui.dp(1.0f);
+        auto partWidth = [&](const std::u32string& text) {
+            return text.empty() ? 0.0f : (tall ? 28.0f : 23.0f) * unit + muiTextWidth(text, (tall ? 17.0f : 14.0f) * unit);
+        };
+        auto fullWidth = [&]() {
+            return partWidth(weight) + partWidth(volume) + (volume.empty() ? 0.0f : 14.0f * unit);
+        };
+        float full = fullWidth();
+        if (full > gauge.w) {
+            unit *= gauge.w / full;
+            full = fullWidth();
+        }
+
+        float iconSize = (tall ? 23.0f : 18.0f) * unit;
+        float textSize = (tall ? 17.0f : 14.0f) * unit;
+        auto drawPart = [&](MuiIcon icon, const std::u32string& text, float x, bool overLimit) {
+            if (!muiDrawIconPicture(icon, x + iconSize / 2.0f, gauge.centerY(), iconSize)) {
+                muiDrawIcon(icon, x + iconSize / 2.0f, gauge.centerY(), iconSize * 0.8f, theme.text);
+            }
+            MuiRect textRect = { x + iconSize + 5.0f * unit, gauge.y, partWidth(text), gauge.h };
+            muiDrawTextAligned(text, textRect, textSize, overLimit ? kMuiOverLimit : theme.text, MuiAlign::Start, MuiAlign::Center);
+        };
+        drawPart(MuiIcon::Weight, weight, side == SIDE_LEFT ? gauge.x : gauge.right() - full, over);
         if (!volume.empty()) {
-            float volumeX = rect.right() - edge - volumeWidth;
-            muiDrawIcon(MuiIcon::Inventory, volumeX + iconSize / 2.0f, rect.centerY(), iconSize, theme.textDim);
-            muiDrawTextAligned(volume, { volumeX + iconSize + iconGap, rect.y, volumeWidth, rect.h }, textSize, used > capacity ? kMuiOverLimit : theme.textDim, MuiAlign::Start, MuiAlign::Center);
+            drawPart(MuiIcon::Inventory, volume, gauge.right() - partWidth(volume), used > capacity);
         }
 
         if (view.steal) {
@@ -381,7 +421,6 @@ namespace {
         }
 
         const std::vector<MuiListItem>& items = lists[side];
-        float buttonWidth = rect.w * 0.55f;
         MuiRect button = { side == SIDE_LEFT ? rect.right() - buttonWidth : rect.x, rect.y, buttonWidth, rect.h };
         bool pressed;
         if (ui.touchable(side == SIDE_LEFT ? "loot.give_all" : "loot.take_all", button, &pressed) && !items.empty()) {
@@ -394,23 +433,25 @@ namespace {
         }
 
         bool primary = side == SIDE_RIGHT;
-        MuiColor fill = pressed ? theme.buttonPressed : (primary ? theme.buttonPrimary : theme.button);
-        MuiColor color = primary && !pressed ? theme.buttonPrimaryText : theme.accent;
-        muiFillRoundRect(button, ui.dp(6.0f), fill);
-        muiStrokeRoundRect(button, ui.dp(6.0f), ui.dp(1.0f), primary || pressed ? theme.accent : theme.buttonBorder);
+        MuiKeyState state;
+        state.pressed = pressed;
+        float offset;
+        MuiColor color = muiDrawKey(button, ui.dp(1.0f), primary ? MuiKeyKind::Amber : MuiKeyKind::Dark, state, &offset);
+        button.y += offset;
 
         // Arrow towards where the items go.
         std::u32string label = muiDecodeGameText(primary ? muiText(kTextTakeAll, "TAKE ALL") : muiText(kTextGiveAll, "GIVE ALL"));
-        textSize = ui.dp(tall ? 15.0f : 13.0f);
         float arrowSize = ui.dp(tall ? 16.0f : 14.0f);
         float arrowGap = ui.dp(6.0f);
-        float textWidth = std::min(muiTextWidth(label, textSize), button.w - arrowSize - arrowGap - ui.dp(12.0f));
+        float labelWidth = button.w - arrowSize - arrowGap - ui.dp(18.0f);
+        float labelSize = muiFitTextSize(label, labelWidth, ui.dp(tall ? 15.0f : 13.0f), ui.dp(9.0f));
+        float textWidth = std::min(muiTextWidth(label, labelSize), labelWidth);
         float start = button.centerX() - (textWidth + arrowGap + arrowSize) / 2.0f;
         float arrowX = primary ? start + arrowSize / 2.0f : start + textWidth + arrowGap + arrowSize / 2.0f;
         float textX = primary ? start + arrowSize + arrowGap : start;
         MuiRect textRect = { textX, button.y, textWidth, button.h };
         muiPushClip(textRect);
-        muiDrawTextAligned(label, textRect, textSize, color, MuiAlign::Start, MuiAlign::Center);
+        muiDrawTextAligned(label, textRect, labelSize, color, MuiAlign::Start, MuiAlign::Center);
         muiPopClip();
 
         // Back icon points left; "Give all" points right.
