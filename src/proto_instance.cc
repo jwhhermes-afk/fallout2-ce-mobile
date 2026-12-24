@@ -590,6 +590,23 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
     return 0;
 }
 
+// CE: Tells what the player picked up from the map: [amount] is the money's
+// or the rounds in the ammo (0 - a thing without an amount).
+static void displayPickupMessage(const std::string& name, int amount)
+{
+    // You picked up: %s / You picked up: %s (%d)
+    MessageListItem messageListItem;
+    messageListItem.num = amount > 0 ? 1002 : 1001;
+    const char* format = amount > 0 ? "You picked up: %s (%d)" : "You picked up: %s";
+    if (messageListGetItem(&gCeMessageList, &messageListItem)) {
+        format = messageListItem.text;
+    }
+
+    char formattedMessage[260];
+    snprintf(formattedMessage, sizeof(formattedMessage), format, name.c_str(), amount);
+    displayMonitorAddMessage(formattedMessage);
+}
+
 // 0x49B650
 int objectPickup(Object* critter, Object* item)
 {
@@ -610,11 +627,16 @@ int objectPickup(Object* critter, Object* item)
 
     if (!overriden) {
         int rc;
+        // For the message, before the item joins the same ones carried
+        // already (that changes its rounds and money).
+        std::string pickedUpName = itemGetName(item);
+        int pickedUpAmount = itemGetType(item) == ITEM_TYPE_AMMO ? ammoGetQuantity(item) : 0;
         if (ProtoId(item) == ItemProtoTypeId::Money) {
             int amount = itemGetMoney(item);
             if (amount <= 0) {
                 amount = 1;
             }
+            pickedUpAmount = amount;
 
             rc = itemAttemptAdd(critter, item, amount);
             if (rc == 0) {
@@ -638,6 +660,10 @@ int objectPickup(Object* critter, Object* item)
             // CE: Outlines are for the map (item highlighting), they don't go
             // into inventories (sfall's highlighting mod does the same).
             item->outline = OUTLINE_TYPE_NONE;
+
+            if (critter == gDude) {
+                displayPickupMessage(pickedUpName, pickedUpAmount);
+            }
         } else if (critter != gDude) {
             // SFALL: Fix for the incorrect message being displayed when the NPC
             // cannot pick up an item due to not enough space in the inventory

@@ -430,3 +430,8 @@
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s kann das Objekt nicht nehmen.}
+
+# The player picked up an item from the map; 1002: money or ammo, with the
+# amount.
+{1001}{}{Aufgehoben: %s}
+{1002}{}{Aufgehoben: %s (%d)}
