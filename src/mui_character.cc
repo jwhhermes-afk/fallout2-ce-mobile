@@ -1,5 +1,6 @@
 #include "mui.h"
 #include "mui_icons.h"
+#include "mui_metal.h"
 #include "mui_notify.h"
 #include "mui_screens.h"
 
@@ -35,8 +36,8 @@ namespace fallout {
 namespace {
 
     const MuiColor kBackground = muiRgb(0x060A07);
-    const MuiColor kListBackground = muiRgb(0x0B120D);
-    const MuiColor kSelected = muiRgb(0x16301D);
+    // Chosen row, over the green screen.
+    const MuiColor kSelected = muiRgb(0x4CC45C, 56);
     const MuiColor kWarning = muiRgb(0xFF6E5E);
     const MuiColor kNotice = muiRgb(0xE0C95F);
 
@@ -108,6 +109,24 @@ namespace {
     std::string messagePair(int id)
     {
         return std::string(characterEditorGetText(id)) + " " + characterEditorGetText(id + 1);
+    }
+
+    // Green screen of a list or a card.
+    void greenScreen(MuiContext& ui, const MuiRect& rect)
+    {
+        ui.region(rect);
+        muiDrawThinScreen(rect, ui.dp(1.0f));
+    }
+
+    // Condition of the character: glass in a red frame.
+    void drawConditionChip(MuiContext& ui, const MuiRect& rect, const std::u32string& text, float size, bool chosen)
+    {
+        muiDrawGlass(rect, ui.dp(1.0f), ui.dp(5.0f));
+        if (chosen) {
+            muiFillRoundRect(rect, ui.dp(5.0f), kWarning.withAlpha(50));
+        }
+        muiStrokeRoundRect(rect, ui.dp(5.0f), ui.dp(1.0f), kWarning);
+        muiDrawTextAligned(text, rect, size, kWarning, MuiAlign::Center, MuiAlign::Center);
     }
 
     enum class Tab {
@@ -234,8 +253,8 @@ namespace {
         void buildNameEditor(MuiContext& ui);
 
         bool row(MuiContext& ui, const std::string& id, const MuiRect& rect, bool selected, bool* pressed, float touchRight = 0.0f);
-        bool smallButton(MuiContext& ui, const std::string& id, const MuiRect& rect, MuiIcon icon, bool enabled);
-        bool textButton(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, bool primary, bool enabled);
+        bool smallButton(MuiContext& ui, const std::string& id, const MuiRect& rect, MuiIcon icon, bool enabled, MuiKeyKind kind = MuiKeyKind::Cream);
+        bool textButton(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, MuiKeyKind kind, bool enabled, bool lit = false);
         float chip(MuiContext& ui, const std::string& id, float x, const MuiRect& bar, const std::u32string& text, MuiColor color, MuiIcon icon, bool hasIcon, bool* tapped);
 
         void openPerkPanel();
@@ -364,6 +383,8 @@ namespace {
 
     void CharacterScreen::build(MuiContext& ui)
     {
+        ui.metal = true;
+        ui.glassTabs = true;
         now = ui.now;
 
         // Owed perks are offered first thing (the game's window does the
@@ -511,39 +532,37 @@ namespace {
         return tapped;
     }
 
-    bool CharacterScreen::smallButton(MuiContext& ui, const std::string& id, const MuiRect& rect, MuiIcon icon, bool enabled)
+    bool CharacterScreen::smallButton(MuiContext& ui, const std::string& id, const MuiRect& rect, MuiIcon icon, bool enabled, MuiKeyKind kind)
     {
-        const MuiTheme& theme = muiTheme();
         bool pressed;
         bool tapped = ui.touchable(id, rect, &pressed);
-        muiFillRoundRect(rect, ui.dp(6.0f), pressed ? theme.buttonPressed : theme.button);
-        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
-        MuiColor color = enabled ? theme.accent : theme.accent.withAlpha(80);
-        muiDrawIcon(icon, rect.centerX(), rect.centerY(), rect.h * 0.46f, color);
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.disabled = !enabled;
+        float offset;
+        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), kind, state, &offset);
+        muiDrawIcon(icon, rect.centerX(), rect.centerY() + offset, rect.h * 0.46f, color);
         return tapped;
     }
 
-    bool CharacterScreen::textButton(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, bool primary, bool enabled)
+    bool CharacterScreen::textButton(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, MuiKeyKind kind, bool enabled, bool lit)
     {
-        const MuiTheme& theme = muiTheme();
         bool pressed;
         bool tapped = ui.touchable(id, rect, &pressed);
-        MuiColor fill = pressed ? theme.buttonPressed : (primary ? theme.buttonPrimary : theme.button);
-        MuiColor textColor = primary && !pressed ? theme.buttonPrimaryText : theme.buttonText;
-        if (!enabled) {
-            textColor = textColor.withAlpha(90);
-        }
-        muiFillRoundRect(rect, ui.dp(6.0f), fill);
-        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.lit = lit;
+        state.disabled = !enabled;
+        float offset;
+        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), kind, state, &offset);
         float size = muiFitTextSize(label, rect.w - ui.dp(12.0f), ui.dp(tall ? 16.0f : 14.0f), ui.dp(10.0f));
-        muiDrawTextAligned(label, rect, size, textColor, MuiAlign::Center, MuiAlign::Center);
+        muiDrawTextAligned(label, { rect.x, rect.y + offset, rect.w, rect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
         return tapped && enabled;
     }
 
     // Chip of the header at [x]; returns its width.
     float CharacterScreen::chip(MuiContext& ui, const std::string& id, float x, const MuiRect& bar, const std::u32string& text, MuiColor color, MuiIcon icon, bool hasIcon, bool* tapped)
     {
-        const MuiTheme& theme = muiTheme();
         float size = ui.dp(roomyHeader ? 16.0f : 14.0f);
         float padding = ui.dp(roomyHeader ? 14.0f : 9.0f);
         float iconSize = ui.dp(roomyHeader ? 18.0f : 15.0f);
@@ -556,12 +575,14 @@ namespace {
             *tapped = wasTapped;
         }
 
-        muiFillRoundRect(rect, ui.dp(6.0f), pressed ? theme.buttonPressed : kListBackground);
-        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(1.0f), pressed ? theme.accent : theme.panelBorder);
+        muiDrawGlass(rect, ui.dp(1.0f), ui.dp(5.0f), pressed);
 
         float cursor = rect.x + padding;
         if (hasIcon) {
-            muiDrawIcon(icon, cursor + iconSize / 2.0f, rect.centerY(), iconSize, color);
+            // The drawn picture a little larger for its details.
+            if (!muiDrawIconPicture(icon, cursor + iconSize / 2.0f, rect.centerY(), iconSize * 1.35f)) {
+                muiDrawIcon(icon, cursor + iconSize / 2.0f, rect.centerY(), iconSize, color);
+            }
             cursor += iconSize + ui.dp(5.0f);
         }
         muiDrawTextAligned(text, { cursor, rect.y, rect.right() - cursor, rect.h }, size, color, MuiAlign::Start, MuiAlign::Center);
@@ -669,7 +690,7 @@ namespace {
 
             float doneWidth = ui.dp(roomyHeader ? 130.0f : 110.0f);
             MuiRect done = { rect.right() - doneWidth, rect.y, doneWidth, rect.h };
-            if (textButton(ui, "character.done", done, ceText(kTextDone, "DONE"), true, true)) {
+            if (textButton(ui, "character.done", done, ceText(kTextDone, "DONE"), MuiKeyKind::Amber, true)) {
                 pending = Pending::Done;
             }
             return;
@@ -712,7 +733,7 @@ namespace {
         if (characterEditorHasChanges()) {
             float resetWidth = ui.dp(roomyHeader ? 130.0f : 110.0f);
             MuiRect reset = { rect.right() - resetWidth, rect.y, resetWidth, rect.h };
-            if (textButton(ui, "character.reset", reset, ceText(kTextReset, "Reset"), false, true)) {
+            if (textButton(ui, "character.reset", reset, ceText(kTextReset, "Reset"), MuiKeyKind::Dark, true)) {
                 _gsound_red_butt_press(-1, 0);
                 characterEditorRevert();
                 perkStep = PerkStep::Closed;
@@ -736,9 +757,8 @@ namespace {
 
     void CharacterScreen::buildMain(MuiContext& ui, const MuiRect& rect)
     {
-        const MuiTheme& theme = muiTheme();
-
-        // Tall: the tabs over the panel (the window's mockup), else in it.
+        // The tabs on the metal over the green screen; tall ones are larger
+        // (the window's mockup).
         MuiRect inner;
         MuiRect panelRect;
         float tabHeight;
@@ -748,13 +768,14 @@ namespace {
             gap = ui.dp(8.0f);
             inner = rect;
             panelRect = { rect.x, rect.y + tabHeight + ui.dp(8.0f), rect.w, rect.h - tabHeight - ui.dp(8.0f) };
-            ui.panel(panelRect);
         } else {
-            ui.panel(rect);
             inner = rect.inset(ui.dp(6.0f));
             tabHeight = ui.dp(34.0f);
             gap = ui.dp(4.0f);
+            float top = inner.y + tabHeight + ui.dp(4.0f);
+            panelRect = { rect.x, top, rect.w, rect.bottom() - top };
         }
+        greenScreen(ui, panelRect);
 
         struct TabInfo {
             Tab tab;
@@ -812,13 +833,16 @@ namespace {
             bool active = info.tab == tab;
             bool pressed;
             bool tapped = ui.touchable(info.id, tabRect, &pressed);
-            muiFillRoundRect(tabRect, ui.dp(6.0f), pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button));
-            muiStrokeRoundRect(tabRect, ui.dp(6.0f), ui.dp(1.0f), active || pressed ? theme.accent : theme.buttonBorder);
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.lit = active;
+            float offset;
+            MuiColor color = muiDrawKey(tabRect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
             float size = muiFitTextSize(info.label, tabRect.w - ui.dp(10.0f), tabRow.textSize, ui.dp(10.0f));
-            muiDrawTextAligned(info.label, tabRect, size, active && !pressed ? theme.buttonPrimaryText : theme.buttonText, MuiAlign::Center, MuiAlign::Center);
+            muiDrawTextAligned(info.label, { tabRect.x, tabRect.y + offset, tabRect.w, tabRect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
             if (info.tab == Tab::Perks && perkOwed) {
                 float dotInset = ui.dp(tall ? 12.0f : 9.0f);
-                muiFillCircle(tabRect.right() - dotInset, tabRect.y + dotInset, ui.dp(tall ? 4.5f : 4.0f), kNotice);
+                muiDrawChangedLamp(tabRect.right() - dotInset, tabRect.y + dotInset + offset, ui.dp(tall ? 4.5f : 4.0f));
             }
 
             if (tapped && !active) {
@@ -865,9 +889,7 @@ namespace {
             } else if (tall) {
                 buildFolder(ui, area);
             } else {
-                // Own frame: its sides and bottom are the panel's.
                 MuiRect frame = { rect.x, area.y, rect.w, rect.bottom() - area.y };
-                muiStrokeRoundRect(frame, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.panelBorder);
                 buildFolder(ui, frame.inset(ui.dp(6.0f)));
             }
             break;
@@ -973,9 +995,7 @@ namespace {
                 if (ui.touchable("character.condition." + std::to_string(condition), chipRect, &pressed)) {
                     select(Item::Condition, condition);
                 }
-                muiFillRoundRect(chipRect, ui.dp(5.0f), pressed || selected ? kSelected : kListBackground);
-                muiStrokeRoundRect(chipRect, ui.dp(5.0f), ui.dp(1.0f), kWarning);
-                muiDrawTextAligned(text, chipRect, chipSize, kWarning, MuiAlign::Center, MuiAlign::Center);
+                drawConditionChip(ui, chipRect, text, chipSize, pressed || selected);
                 x += chipRect.w + ui.dp(4.0f);
             }
 
@@ -1129,9 +1149,7 @@ namespace {
                 if (ui.touchable("character.condition." + std::to_string(chip.condition), chipRect, &pressed)) {
                     select(Item::Condition, chip.condition);
                 }
-                muiFillRoundRect(chipRect, ui.dp(5.0f), pressed || selected ? kSelected : kListBackground);
-                muiStrokeRoundRect(chipRect, ui.dp(5.0f), ui.dp(1.0f), kWarning);
-                muiDrawTextAligned(chip.text, chipRect, chipSize, kWarning, MuiAlign::Center, MuiAlign::Center);
+                drawConditionChip(ui, chipRect, chip.text, chipSize, pressed || selected);
             }
             y += conditionsHeight;
         }
@@ -1218,7 +1236,7 @@ namespace {
                 MuiRect tagRect = { right - tagWidth, rowRect.y + (rowHeight - button) / 2.0f, tagWidth, button };
                 valueRect = { tagRect.x - ui.dp(56.0f), rowRect.y, ui.dp(50.0f), rowRect.h };
                 std::u32string label = tagged ? ceText(kTextUntag, "Untag") : ceText(kTextTag, "Tag");
-                if (textButton(ui, id + ".tag", tagRect, label, false, true) && !scrolling) {
+                if (textButton(ui, id + ".tag", tagRect, label, MuiKeyKind::Cream, true, tagged) && !scrolling) {
                     select(Item::Skill, skill);
                     if (characterEditorToggleTagSkill(static_cast<Skill>(skill))) {
                         _gsound_red_butt_press(-1, 0);
@@ -1296,11 +1314,14 @@ namespace {
             bool active = tabs[index].folder == folder;
             bool pressed;
             bool tapped = ui.touchable(tabs[index].id, tabRect, &pressed);
-            muiFillRoundRect(tabRect, ui.dp(6.0f), pressed ? theme.buttonPressed : (active ? kSelected : theme.button));
-            muiStrokeRoundRect(tabRect, ui.dp(6.0f), ui.dp(1.0f), active || pressed ? theme.accent : theme.buttonBorder);
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.lit = active;
+            float offset;
+            MuiColor color = muiDrawKey(tabRect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
             const std::u32string& label = labels[index];
             float size = muiFitTextSize(label, tabRect.w - ui.dp(8.0f), tabRow.textSize, ui.dp(10.0f));
-            muiDrawTextAligned(label, tabRect, size, active ? theme.accent : theme.buttonText, MuiAlign::Center, MuiAlign::Center);
+            muiDrawTextAligned(label, { tabRect.x, tabRect.y + offset, tabRect.w, tabRect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
             if (tapped && !active) {
                 _gsound_red_butt_press(-1, 0);
                 folder = tabs[index].folder;
@@ -1321,11 +1342,15 @@ namespace {
                 _gsound_red_butt_press(-1, 0);
                 openPerkPanel();
             }
-            muiFillRoundRect(notice, ui.dp(6.0f), pressed ? theme.buttonPressed : kListBackground);
-            muiStrokeRoundRect(notice, ui.dp(6.0f), ui.dp(1.2f), kNotice);
+            MuiKeyState state;
+            state.pressed = pressed;
+            float offset;
+            MuiColor color = muiDrawKey(notice, ui.dp(1.0f), MuiKeyKind::Amber, state, &offset);
             std::u32string text = ceText(kTextNewPerk, "New perk available");
-            float size = muiFitTextSize(text, notice.w - ui.dp(16.0f), ui.dp(tall ? 16.0f : 14.0f), ui.dp(10.0f));
-            muiDrawTextAligned(text, notice.inset(ui.dp(tall ? 12.0f : 8.0f), 0.0f), size, kNotice, MuiAlign::Start, MuiAlign::Center);
+            float size = muiFitTextSize(text, notice.w - ui.dp(tall ? 28.0f : 24.0f), ui.dp(tall ? 16.0f : 14.0f), ui.dp(10.0f));
+            MuiRect textRect = notice.inset(ui.dp(tall ? 14.0f : 12.0f), 0.0f);
+            textRect.y += offset;
+            muiDrawTextAligned(text, textRect, size, color, MuiAlign::Start, MuiAlign::Center);
             list.y += notice.h + listGap;
             list.h -= notice.h + listGap;
         }
@@ -1425,7 +1450,7 @@ namespace {
             float buttonWidth = ui.dp(92.0f);
             MuiRect buttonRect = { rowRect.right() - padding - buttonWidth, rowRect.y + (rowHeight - button) / 2.0f, buttonWidth, button };
             std::u32string label = selected ? ceText(kTextUntag, "Untag") : ceText(kTextTake, "Take");
-            if (textButton(ui, id + ".toggle", buttonRect, label, false, true) && !scrolling) {
+            if (textButton(ui, id + ".toggle", buttonRect, label, MuiKeyKind::Cream, true, selected) && !scrolling) {
                 select(Item::Trait, trait);
                 if (characterEditorToggleTrait(static_cast<Trait>(trait))) {
                     _gsound_red_butt_press(-1, 0);
@@ -1558,7 +1583,7 @@ namespace {
     void CharacterScreen::buildCard(MuiContext& ui, const MuiRect& rect, const CharacterEditorCard& card, const std::string& id, std::string* key, bool hero)
     {
         const MuiTheme& theme = muiTheme();
-        ui.panel(rect);
+        greenScreen(ui, rect);
 
         MuiRect content = tall ? rect.inset(ui.dp(18.0f), ui.dp(16.0f)) : rect.inset(ui.dp(12.0f), ui.dp(10.0f));
 
@@ -1713,8 +1738,8 @@ namespace {
         float width = std::min(safe.w * 0.9f, ui.dp(760.0f));
         float height = std::min(safe.h * 0.9f, ui.dp(330.0f));
         MuiRect panel = { safe.centerX() - width / 2.0f, safe.centerY() - height / 2.0f, width, height };
-        muiFillRoundRect(panel, ui.dp(theme.radius), kListBackground);
-        muiStrokeRoundRect(panel, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.accent);
+        // The metal goes around it, what's on it is as large as without one.
+        muiDrawPlate(panel.inset(-ui.dp(6.0f)), ui.dp(1.0f), true);
         ui.region(panel);
 
         MuiRect inner = panel.inset(ui.dp(10.0f));
@@ -1772,11 +1797,13 @@ namespace {
         }
         perkChoice = std::min(perkChoice, static_cast<int>(names.size()) - 1);
 
+        float buttonHeight = ui.dp(40.0f);
+        greenScreen(ui, { left.x, left.y, left.w, left.h - buttonHeight - ui.dp(8.0f) });
+
         float titleSize = ui.dp(15.0f);
         float titleHeight = muiLineHeight(titleSize) + ui.dp(6.0f);
-        muiDrawTextAligned(editorText(title), { left.x + ui.dp(4.0f), left.y, left.w, titleHeight }, titleSize, theme.accent, MuiAlign::Start, MuiAlign::Center);
+        muiDrawTextAligned(editorText(title), { left.x + ui.dp(8.0f), left.y + ui.dp(2.0f), left.w, titleHeight }, titleSize, theme.accent, MuiAlign::Start, MuiAlign::Center);
 
-        float buttonHeight = ui.dp(40.0f);
         MuiRect list = { left.x, left.y + titleHeight + ui.dp(4.0f), left.w, left.h - titleHeight - buttonHeight - ui.dp(14.0f) };
         float rowHeight = ui.dp(40.0f);
         float size = ui.dp(15.0f);
@@ -1814,16 +1841,16 @@ namespace {
         MuiRect secondary = { left.x, left.bottom() - buttonHeight, buttonWidth, buttonHeight };
         MuiRect primary = { secondary.right() + gap, secondary.y, buttonWidth, buttonHeight };
         if (perkStep == PerkStep::Perk) {
-            if (textButton(ui, "character.perkpanel.later", secondary, ceText(kTextLater, "Later"), false, true)) {
+            if (textButton(ui, "character.perkpanel.later", secondary, ceText(kTextLater, "Later"), MuiKeyKind::Dark, true)) {
                 _gsound_red_butt_press(-1, 0);
                 back();
             }
-        } else if (smallButton(ui, "character.perkpanel.back", secondary, MuiIcon::Back, true)) {
+        } else if (smallButton(ui, "character.perkpanel.back", secondary, MuiIcon::Back, true, MuiKeyKind::Dark)) {
             _gsound_red_butt_press(-1, 0);
             back();
         }
 
-        if (textButton(ui, "character.perkpanel.take", primary, ceText(kTextTake, "Take"), true, true)) {
+        if (textButton(ui, "character.perkpanel.take", primary, ceText(kTextTake, "Take"), MuiKeyKind::Amber, true)) {
             choosePerk();
         }
 
@@ -1874,21 +1901,20 @@ namespace {
         MuiRect safe = ui.safeRect().inset(ui.dp(10.0f));
         float width = std::min(safe.w * 0.7f, ui.dp(520.0f));
         MuiRect panel = { safe.centerX() - width / 2.0f, safe.y, width, ui.dp(112.0f) };
-        muiFillRoundRect(panel, ui.dp(theme.radius), kListBackground);
-        muiStrokeRoundRect(panel, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.accent);
+        // The metal goes around it, what's on it is as large as without one.
+        muiDrawPlate(panel.inset(-ui.dp(6.0f)), ui.dp(1.0f), true);
         ui.region(panel);
 
         MuiRect inner = panel.inset(ui.dp(12.0f), ui.dp(10.0f));
         float titleSize = ui.dp(14.0f);
-        muiDrawTextAligned(editorText(kEditorName), { inner.x, inner.y, inner.w, muiLineHeight(titleSize) }, titleSize, theme.textDim, MuiAlign::Start, MuiAlign::Start);
+        muiDrawTextAligned(editorText(kEditorName), { inner.x, inner.y, inner.w, muiLineHeight(titleSize) }, titleSize, muiRgb(0xE2DABA), MuiAlign::Start, MuiAlign::Start);
 
         float fieldHeight = ui.dp(44.0f);
         float buttonWidth = ui.dp(120.0f);
         MuiRect field = { inner.x, inner.bottom() - fieldHeight, inner.w - buttonWidth - ui.dp(10.0f), fieldHeight };
         MuiRect done = { field.right() + ui.dp(10.0f), field.y, buttonWidth, fieldHeight };
 
-        muiFillRoundRect(field, ui.dp(6.0f), kBackground);
-        muiStrokeRoundRect(field, ui.dp(6.0f), ui.dp(1.2f), theme.buttonBorder);
+        muiDrawGlass(field, ui.dp(1.0f), ui.dp(6.0f));
 
         float size = ui.dp(18.0f);
 #ifdef __EMSCRIPTEN__
@@ -1914,7 +1940,7 @@ namespace {
             beginTextInput();
         }
 
-        if (textButton(ui, "character.name.done", done, ceText(kTextDone, "DONE"), true, true)) {
+        if (textButton(ui, "character.name.done", done, ceText(kTextDone, "DONE"), MuiKeyKind::Amber, true)) {
             closeName(true);
         }
     }
