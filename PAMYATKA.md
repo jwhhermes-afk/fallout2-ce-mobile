@@ -95,6 +95,25 @@
 Ржавчина и царапины у краёв и углов, середина ровная. Никакого текста, букв, значков. Никаких теней за пределами деталей. Фон сплошной, чистый пурпурный #FF00FF.
 ```
 
+### 3. Значки игровой панели
+
+Чёрные на белом: код сам красит их под клавишу (тёмные на кремовой, светлые на тёмной). Остальные значки (навыки, бой, фильтры вещей) вторым листом, когда подойдёт этот. Порядок: меню, сохранить, загрузить, вещи; персонаж, Пип-бой, карта, навыки; подсветка, скрытность, сообщения, прицел; очки действий, здоровье, удар рукой, удар ногой.
+
+```
+Create a sheet of 16 game interface icons, a 4 x 4 grid in a square image, with large equal gaps. Each icon is centered in its cell and all icons have the same visual size.
+
+Style: bold solid silhouettes, like symbols stamped or stenciled on the keys of a 1950s military device in a retro-futuristic post-apocalyptic world. Thick shapes, slightly rounded corners, few details, instantly readable at a very small size. Same line weight and same style for all 16. The attached image shows the world and mood only: do not copy its frames, buttons or screens.
+
+Color: pure black #000000 shapes on a plain pure white #FFFFFF background. No gray, no gradients, no shading, no glow, no shadows, no texture, no 3D.
+
+Row 1: 1) menu, three thick horizontal bars; 2) save, a floppy disk with an arrow pointing down into it; 3) load, a floppy disk with an arrow pointing up out of it; 4) inventory, a travel bag with a handle.
+Row 2: 5) character, head and shoulders of a person; 6) a wrist-worn computer with a small screen and two knobs; 7) a folded paper map; 8) skills, an open book.
+Row 3: 9) a light bulb; 10) sneaking, an eye crossed out by a diagonal line; 11) message log, a terminal window with a ">_" prompt; 12) a crosshair.
+Row 4: 13) a lightning bolt; 14) a heart; 15) a clenched fist, front view; 16) a heavy army boot, side view.
+
+No buttons, frames, circles or squares around the icons. No grid lines. No text, letters or numbers, except the ">_" in icon 11. Icons must not touch each other or the image edges.
+```
+
 ### Приёмка картинок
 
 Фон ровный пурпурный, нет букв, детали не касаются друг друга, вид прямой, середина ровная. Если что-то не так, сгенерировать заново.
