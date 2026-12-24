@@ -1,5 +1,6 @@
 #include "mui.h"
 #include "mui_icons.h"
+#include "mui_metal.h"
 #include "mui_screens.h"
 
 #include <algorithm>
@@ -22,7 +23,6 @@ namespace fallout {
 
 namespace {
 
-    const MuiColor kPanel = muiRgb(0x0B120D, 245);
     const MuiColor kLow = muiRgb(0xFF6E5E);
     const MuiColor kMiddle = muiRgb(0xFFB000);
 
@@ -97,8 +97,12 @@ namespace {
             chosen = index;
         }
 
-        muiFillRoundRect(rect, ui.dp(6.0f), pressed ? theme.buttonPressed : theme.button);
-        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.lit = pressed;
+        float offset = 0.0f;
+        muiDrawTextKey(rect, ui.dp(1.0f), state, &offset);
+        MuiRect face = { rect.x, rect.y + offset, rect.w, rect.h };
 
         // Chance at the outer side, name next to the picture.
         // No chance: dashes, like the game's window.
@@ -110,14 +114,14 @@ namespace {
         float padding = ui.dp(10.0f);
 
         MuiRect chanceRect = rightColumn
-            ? MuiRect { rect.right() - padding - chanceWidth, rect.y, chanceWidth, rect.h }
-            : MuiRect { rect.x + padding, rect.y, chanceWidth, rect.h };
+            ? MuiRect { rect.right() - padding - chanceWidth, face.y, chanceWidth, rect.h }
+            : MuiRect { rect.x + padding, face.y, chanceWidth, rect.h };
         muiDrawTextAligned(chance, chanceRect, chanceSize, chanceColor, rightColumn ? MuiAlign::End : MuiAlign::Start, MuiAlign::Center);
 
         std::u32string name = muiDecodeGameText(target.name);
         MuiRect nameRect = rightColumn
-            ? MuiRect { rect.x + padding, rect.y, chanceRect.x - rect.x - padding * 2.0f, rect.h }
-            : MuiRect { chanceRect.right() + padding, rect.y, rect.right() - chanceRect.right() - padding * 2.0f, rect.h };
+            ? MuiRect { rect.x + padding, face.y, chanceRect.x - rect.x - padding * 2.0f, rect.h }
+            : MuiRect { chanceRect.right() + padding, face.y, rect.right() - chanceRect.right() - padding * 2.0f, rect.h };
         float nameSize = muiFitTextSize(name, nameRect.w, ui.dp(14.0f), ui.dp(10.0f));
         muiDrawTextAligned(name, nameRect, nameSize, theme.text, rightColumn ? MuiAlign::Start : MuiAlign::End, MuiAlign::Center);
     }
@@ -125,6 +129,7 @@ namespace {
     void CalledShotScreen::build(MuiContext& ui)
     {
         const MuiTheme& theme = muiTheme();
+        ui.metal = true;
         MuiRect area = freeArea(ui);
 
         float width = std::min(area.w, ui.dp(560.0f));
@@ -136,9 +141,7 @@ namespace {
             cancelled = true;
         }
 
-        muiFillRoundRect(panel, ui.dp(theme.radius), kPanel);
-        muiStrokeRoundRect(panel, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.accent);
-        ui.region(panel);
+        ui.panel(panel);
 
         MuiRect inner = panel.inset(ui.dp(10.0f));
 
@@ -150,12 +153,16 @@ namespace {
             _gsound_red_butt_press(-1, 0);
             cancelled = true;
         }
-        muiFillRoundRect(close, ui.dp(6.0f), closePressed ? theme.buttonPressed : theme.button);
-        muiStrokeRoundRect(close, ui.dp(6.0f), ui.dp(1.0f), theme.buttonBorder);
-        muiDrawIcon(MuiIcon::Cancel, close.centerX(), close.centerY(), close.h * 0.45f, theme.accent);
+        MuiKeyState closeState;
+        closeState.pressed = closePressed;
+        float closeOffset = 0.0f;
+        MuiColor closeColor = muiDrawKey(close, ui.dp(1.0f), MuiKeyKind::Dark, closeState, &closeOffset);
+        muiDrawIcon(MuiIcon::Cancel, close.centerX(), close.centerY() + closeOffset, close.h * 0.45f, closeColor);
 
         std::u32string name = muiDecodeGameText(objectGetName(critter));
-        MuiRect nameRect = { inner.x, inner.y, close.x - inner.x - ui.dp(8.0f), headerHeight };
+        MuiRect nameGlass = { inner.x, inner.y, close.x - inner.x - ui.dp(8.0f), headerHeight };
+        muiDrawGlass(nameGlass, ui.dp(1.0f), ui.dp(5.0f));
+        MuiRect nameRect = nameGlass.inset(ui.dp(10.0f), 0.0f);
         muiDrawTextAligned(name, nameRect, muiFitTextSize(name, nameRect.w, ui.dp(16.0f), ui.dp(11.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
 
         // Columns: locations, picture, locations.
@@ -166,6 +173,11 @@ namespace {
         MuiRect leftColumn = { body.x, body.y, columnWidth, body.h };
         MuiRect picture = { leftColumn.right() + gap, body.y, pictureWidth, body.h };
         MuiRect rightColumn = { picture.right() + gap, body.y, columnWidth, body.h };
+
+        // The frame goes into the gaps, the picture is as large as without it.
+        // Dark behind it: no strips of the glass above and below.
+        muiDrawScreen(picture.inset(-ui.dp(6.0f)), ui.dp(0.5f));
+        muiFillRoundRect(picture, ui.dp(3.0f), muiRgb(0x030A05));
 
         int width2;
         int height2;
