@@ -1,4 +1,5 @@
 #include "mui.h"
+#include "mui_metal.h"
 #include "mui_screens.h"
 
 #include <algorithm>
@@ -30,11 +31,12 @@ namespace fallout {
 namespace {
 
     const MuiColor kBackground = muiRgb(0x060A07);
-    const MuiColor kPanel = muiRgb(0x0B120D);
-    const MuiColor kSelected = muiRgb(0x16301D);
+    // Chosen row, over the green screen.
+    const MuiColor kSelected = muiRgb(0x4CC45C, 56);
     const MuiColor kDanger = muiRgb(0xFF8E72);
-    const MuiColor kDangerFill = muiRgb(0x1B100E);
-    const MuiColor kDangerPressed = muiRgb(0x47211D);
+
+    // Text on the metal itself.
+    const MuiColor kOnMetal = muiRgb(0xE2DABA);
 
     // Texts in `game\ce.msg`.
     constexpr int kTextSaveGame = 215;
@@ -99,6 +101,21 @@ namespace {
         char date[48];
         snprintf(date, sizeof(date), "%02d.%02d.%04d  %02u:%02u", day, month, year, minutes / 60 % 24, minutes % 60);
         return muiDecodeUtf8(date);
+    }
+
+    // The textures outlive the screen: a version is never used again, or the
+    // next time it opens it would show the pictures of the time before.
+    unsigned int nextTextureVersion()
+    {
+        static unsigned int version = 0;
+        return ++version;
+    }
+
+    // Green screen of the list or the selected save.
+    void greenScreen(MuiContext& ui, const MuiRect& rect)
+    {
+        ui.region(rect);
+        muiDrawThinScreen(rect, ui.dp(1.0f));
     }
 
     struct SlotRow {
@@ -281,7 +298,7 @@ namespace {
         newSlot = lsgFindFreeManualSlot();
 
         rows.clear();
-        rowsVersion++;
+        rowsVersion = nextTextureVersion();
         for (int slot = 0; slot < lsgGetTotalSlotCount(); slot++) {
             MobileSaveSlotInfo info;
             if (lsgMobileGetSlotInfo(slot, &info) && info.state != MobileSaveSlotState::Empty) {
@@ -331,7 +348,7 @@ namespace {
     {
         selected = slot;
         picture.valid = false;
-        pictureVersion++;
+        pictureVersion = nextTextureVersion();
 
         if (slot != -1 && slot == newSlot) {
             // A new save: no description, the list shows where it's made.
@@ -394,6 +411,9 @@ namespace {
 
     void LoadSaveScreen::build(MuiContext& ui)
     {
+        ui.metal = true;
+        ui.glassTabs = true;
+
         // The keyboard sheet and the loading plate keep the screen visible
         // under them, not touchable.
         bool interactive = ui.isInteractive;
@@ -445,15 +465,27 @@ namespace {
         std::u32string loadLabel = text(kTextLoadTab, "Load");
         // The buttons' own text size and padding.
         MuiTabRow tabRow = muiLayoutTabRow(rect, { saveLabel, loadLabel }, ui.dp(4.0f), ui.dp(theme.padding), ui.dp(theme.buttonTextSize), ui.dp(10.0f));
-        const MuiRect& saveTab = tabRow.cells[0];
-        const MuiRect& loadTab = tabRow.cells[1];
 
-        if (ui.button("loadsave.save_tab", saveTab, saveLabel, saving ? MuiButtonStyle::Primary : MuiButtonStyle::Normal)) {
+        // The shown one is lit.
+        auto tab = [&](const char* id, const MuiRect& cell, const std::u32string& label, bool active) {
+            bool pressed;
+            bool tapped = ui.touchable(id, cell, &pressed);
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.lit = active;
+            float offset;
+            MuiColor color = muiDrawKey(cell, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
+            float size = muiFitTextSize(label, cell.w - ui.dp(theme.padding), tabRow.textSize, ui.dp(10.0f));
+            muiDrawTextAligned(label, { cell.x, cell.y + offset, cell.w, cell.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+            return tapped;
+        };
+
+        if (tab("loadsave.save_tab", tabRow.cells[0], saveLabel, saving)) {
             saving = true;
             select(newSlot != -1 ? newSlot : selected);
         }
 
-        if (ui.button("loadsave.load_tab", loadTab, loadLabel, saving ? MuiButtonStyle::Normal : MuiButtonStyle::Primary)) {
+        if (tab("loadsave.load_tab", tabRow.cells[1], loadLabel, !saving)) {
             saving = false;
             if (selected == newSlot) {
                 select(rows.empty() ? -1 : rows.front().slot);
@@ -464,8 +496,7 @@ namespace {
     void LoadSaveScreen::buildList(MuiContext& ui, const MuiRect& list)
     {
         const MuiTheme& theme = muiTheme();
-        muiFillRoundRect(list, ui.dp(7.0f), kPanel);
-        muiStrokeRoundRect(list, ui.dp(7.0f), ui.dp(1.0f), theme.panelBorder);
+        greenScreen(ui, list);
 
         MuiRect inner = list.inset(ui.dp(tall ? 8.0f : 6.0f));
         // Tall: a thumbnail and three lines.
@@ -509,15 +540,15 @@ namespace {
 
             muiPushClip(clip);
 
-            if (selected == slot) {
-                muiFillRoundRect(rect, ui.dp(5.0f), kSelected);
-            }
-
             MuiRect touchRect = rect;
             touchRect.y = std::max(rect.y, clip.y);
             touchRect.h = std::min(rect.bottom(), clip.bottom()) - touchRect.y;
-            if (ui.touchable("loadsave.slots." + std::to_string(slot + 1), touchRect)) {
+            bool pressed;
+            if (ui.touchable("loadsave.slots." + std::to_string(slot + 1), touchRect, &pressed)) {
                 select(slot);
+            }
+            if (!isNew && (pressed || selected == slot)) {
+                muiFillRoundRect(rect, ui.dp(5.0f), pressed ? theme.buttonPressed : kSelected);
             }
 
             float textX = rect.x + numberWidth + ui.dp(13.0f);
@@ -530,9 +561,13 @@ namespace {
             }
 
             if (isNew) {
-                muiStrokeRoundRect(rect, ui.dp(5.0f), ui.dp(1.0f), theme.accent);
+                MuiKeyState state;
+                state.pressed = pressed;
+                state.lit = selected == slot;
+                float keyOffset;
+                muiDrawTextKey(rect, ui.dp(1.0f), state, &keyOffset);
                 std::u32string title = U"+ " + text(kTextNewSave, "New save");
-                muiDrawTextAligned(title, { textX, rect.y, textWidth, rect.h }, muiFitTextSize(title, textWidth, ui.dp(15.0f), ui.dp(11.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
+                muiDrawTextAligned(title, { textX, rect.y + keyOffset, textWidth, rect.h }, muiFitTextSize(title, textWidth, ui.dp(15.0f), ui.dp(11.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
                 muiPopClip();
                 continue;
             }
@@ -643,17 +678,35 @@ namespace {
     void LoadSaveScreen::buildDetails(MuiContext& ui, const MuiRect& details)
     {
         const MuiTheme& theme = muiTheme();
-        muiFillRoundRect(details, ui.dp(7.0f), kPanel);
-        muiStrokeRoundRect(details, ui.dp(7.0f), ui.dp(1.0f), theme.panelBorder);
-
         MuiRect inner = details.inset(ui.dp(tall ? 14.0f : 8.0f));
+        const MobileSaveSlotInfo* info = infoFor(selected);
+        bool isNew = selected != -1 && selected == newSlot;
+        bool canAct = saving ? newSlot != -1 : info != nullptr && info->state == MobileSaveSlotState::Occupied;
+
+        // Above the buttons: the description of a new save, making a quick
+        // save permanent, or why there's nothing to save to.
+        float actionHeight = ui.dp(tall ? 52.0f : 39.0f);
+        float smallSize = ui.dp(tall ? 15.0f : 12.0f);
+        MuiRect action = { inner.x, inner.bottom() - actionHeight, inner.w, actionHeight };
+        MuiRect above = tall ? MuiRect { inner.x, action.y - ui.dp(54.0f), inner.w, ui.dp(44.0f) } : MuiRect { inner.x, action.y - ui.dp(41.0f), inner.w, ui.dp(35.0f) };
+        bool isQuick = info != nullptr && info->state == MobileSaveSlotState::Occupied && lsgMobileIsQuickSlot(selected);
+        bool hasAbove = (saving && isNew) || isQuick || (saving && newSlot == -1);
+
+        // The save on a green screen, the buttons on the metal under it.
+        float screenBottom = details.bottom();
+        if (hasAbove) {
+            screenBottom = above.y - ui.dp(tall ? 10.0f : 6.0f);
+        } else if (info != nullptr || canAct) {
+            screenBottom = action.y - ui.dp(tall ? 10.0f : 6.0f);
+        }
+        greenScreen(ui, { details.x, details.y, details.w, screenBottom - details.y });
 
         // Picture: cropped to fill, a small margin inside the frame.
         float lineHeight = ui.dp(tall ? 26.0f : 17.0f);
         const SlotRow* selectedRow = rowFor(selected);
         float pictureHeight = tall ? std::min(inner.h * 0.55f, inner.w * 10.0f / 16.0f) : std::min(inner.h * 0.5f, inner.w * 9.0f / 16.0f);
         MuiRect frame = { inner.x, inner.y, inner.w, pictureHeight };
-        muiFillRoundRect(frame, ui.dp(5.0f), kBackground);
+        muiDrawGlass(frame, ui.dp(1.0f), ui.dp(5.0f));
         if (picture.valid) {
             SDL_Texture* texture = muiRgbaTexture("loadsave.picture", picture.rgba.data(), picture.width, picture.height, pictureVersion);
             if (texture != nullptr) {
@@ -663,11 +716,8 @@ namespace {
                 muiPopClip();
             }
         }
-        muiStrokeRoundRect(frame, ui.dp(5.0f), ui.dp(1.0f), theme.panelBorder);
 
         // Details: who, where, game time, when it was made.
-        const MobileSaveSlotInfo* info = infoFor(selected);
-        bool isNew = selected != -1 && selected == newSlot;
         float y = frame.bottom() + ui.dp(tall ? 10.0f : 4.0f);
         auto line = [&](const std::u32string& value, float size, MuiColor color) {
             muiDrawTextAligned(value, { inner.x, y, inner.w, lineHeight }, ui.dp(size), color, MuiAlign::Start, MuiAlign::Center);
@@ -722,51 +772,46 @@ namespace {
             line(titleOf(*info), tall ? 18.0f : 12.0f, kDanger);
         }
 
-        // Above the buttons: the description of a new save, making a quick
-        // save permanent, or why there's nothing to save to.
-        float actionHeight = ui.dp(tall ? 52.0f : 39.0f);
-        float smallSize = ui.dp(tall ? 15.0f : 12.0f);
-        MuiRect action = { inner.x, inner.bottom() - actionHeight, inner.w, actionHeight };
-        MuiRect above = tall ? MuiRect { inner.x, action.y - ui.dp(54.0f), inner.w, ui.dp(44.0f) } : MuiRect { inner.x, action.y - ui.dp(41.0f), inner.w, ui.dp(35.0f) };
+        auto drawNoRoom = [&]() {
+            muiDrawGlass(above, ui.dp(1.0f), ui.dp(5.0f));
+            muiDrawTextAligned(text(kTextNoRoom, "No room for a new save"), above, smallSize, theme.textDim, MuiAlign::Center, MuiAlign::Center);
+        };
 
         if (saving && isNew) {
-            muiFillRoundRect(above, ui.dp(5.0f), kBackground);
-            muiStrokeRoundRect(above, ui.dp(5.0f), ui.dp(1.0f), theme.buttonBorder);
+            MuiKeyState state;
+            bool tapped = ui.touchable("loadsave.description", above, &state.pressed);
+            float offset;
+            muiDrawTextKey(above, ui.dp(1.0f), state, &offset);
 
             // Empty: the place the list will show instead.
             bool empty = description.empty();
             std::u32string value = empty ? muiPlaceText(mapGetCurrentMap(), gElevation) : description;
-            muiDrawTextAligned(value, above.inset(ui.dp(8.0f), 0.0f), smallSize, empty ? theme.textDim : theme.accent, MuiAlign::Start, MuiAlign::Center);
+            muiDrawTextAligned(value, { above.x + ui.dp(10.0f), above.y + offset, above.w - ui.dp(20.0f), above.h }, smallSize, empty ? theme.textDim : theme.accent, MuiAlign::Start, MuiAlign::Center);
 
-            if (ui.touchable("loadsave.description", above)) {
+            if (tapped) {
                 descriptionBeforeEdit = description;
                 editing = true;
                 beginTextInput();
             }
-        } else if (info != nullptr && info->state == MobileSaveSlotState::Occupied && lsgMobileIsQuickSlot(selected)) {
+        } else if (isQuick) {
             if (newSlot != -1) {
                 if (ui.button("loadsave.permanent", above, text(kTextPermanent, "Make permanent"))) {
                     pendingPermanent = selected;
                 }
             } else {
-                muiDrawTextAligned(text(kTextNoRoom, "No room for a new save"), above, smallSize, theme.textDim, MuiAlign::Center, MuiAlign::Center);
+                drawNoRoom();
             }
         } else if (saving && newSlot == -1) {
-            muiDrawTextAligned(text(kTextNoRoom, "No room for a new save"), above, smallSize, theme.textDim, MuiAlign::Center, MuiAlign::Center);
+            drawNoRoom();
         }
 
         // Delete at the left of the main action (alone for broken saves).
-        bool canAct = saving ? newSlot != -1 : info != nullptr && info->state == MobileSaveSlotState::Occupied;
         if (info != nullptr) {
             float deleteWidth = canAct ? std::min(ui.dp(tall ? 170.0f : 155.0f), action.w * 0.38f) : action.w;
             MuiRect deleteButton = { action.x, action.y, deleteWidth, action.h };
-            bool pressed = false;
-            if (ui.touchable("loadsave.delete", deleteButton, &pressed)) {
+            if (ui.button("loadsave.delete", deleteButton, text(kTextDelete, "Delete"), MuiButtonStyle::Danger)) {
                 pendingDelete = selected;
             }
-            muiFillRoundRect(deleteButton, ui.dp(6.0f), pressed ? kDangerPressed : kDangerFill);
-            muiStrokeRoundRect(deleteButton, ui.dp(6.0f), ui.dp(1.0f), kDanger);
-            muiDrawTextAligned(text(kTextDelete, "Delete"), deleteButton, ui.dp(tall ? 16.0f : 13.0f), kDanger, MuiAlign::Center, MuiAlign::Center);
 
             action.x = deleteButton.right() + ui.dp(tall ? 10.0f : 6.0f);
             action.w = inner.right() - action.x;
@@ -814,12 +859,11 @@ namespace {
         ui.panel(card);
 
         MuiRect inner = card.inset(ui.dp(10.0f));
-        muiDrawTextAligned(text(kTextDescription, "Description"), { inner.x, inner.y, inner.w, ui.dp(22.0f) }, ui.dp(13.0f), theme.textDim, MuiAlign::Start, MuiAlign::Center);
+        muiDrawTextAligned(text(kTextDescription, "Description"), { inner.x, inner.y, inner.w, ui.dp(22.0f) }, ui.dp(13.0f), kOnMetal, MuiAlign::Start, MuiAlign::Center);
 
         float doneWidth = ui.dp(102.0f);
         MuiRect field = { inner.x, inner.y + ui.dp(29.0f), inner.w - doneWidth - ui.dp(6.0f), ui.dp(44.0f) };
-        muiFillRoundRect(field, ui.dp(6.0f), kBackground);
-        muiStrokeRoundRect(field, ui.dp(6.0f), ui.dp(1.0f), theme.accent);
+        muiDrawGlass(field, ui.dp(1.0f), ui.dp(6.0f), true);
         muiDrawTextAligned(description, field.inset(ui.dp(8.0f), 0.0f), ui.dp(17.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
 #ifdef __EMSCRIPTEN__
         webTextInputField(description, field.x, field.y, field.w, field.h, ui.dp(17.0f), kDescriptionLength);
@@ -849,10 +893,10 @@ namespace {
         MuiRect safe = ui.safeRect().inset(ui.dp(12.0f));
         float width = std::min(safe.w, ui.dp(340.0f));
         MuiRect card = { safe.centerX() - width / 2.0f, safe.centerY() - ui.dp(35.0f), width, ui.dp(70.0f) };
-        muiFillRoundRect(card, ui.dp(theme.radius), kPanel);
         ui.panel(card);
+        muiDrawThinScreen(card.inset(ui.dp(8.0f)), ui.dp(1.0f));
 
-        MuiRect bar = { card.x + ui.dp(14.0f), card.y + ui.dp(17.0f), ui.dp(3.0f), card.h - ui.dp(34.0f) };
+        MuiRect bar = { card.x + ui.dp(20.0f), card.y + ui.dp(17.0f), ui.dp(3.0f), card.h - ui.dp(34.0f) };
         muiFillRoundRect(bar, ui.dp(1.5f), theme.accent);
         muiDrawTextAligned(text(kTextLoading, "Loading save..."), { bar.right() + ui.dp(12.0f), card.y, card.right() - bar.right() - ui.dp(24.0f), card.h }, ui.dp(15.0f), theme.text, MuiAlign::Start, MuiAlign::Center);
     }
