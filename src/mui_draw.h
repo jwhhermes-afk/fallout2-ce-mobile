@@ -136,7 +136,8 @@ SDL_Texture* muiPictureTexture(const FrmId& frmId, int* width, int* height);
 // file of it (game_card.h).
 bool muiPictureRgba(const FrmId& frmId, std::vector<unsigned char>& rgba, int* width, int* height);
 // Line drawing (skilldex pictures: dark ink on paper) as a white texture of
-// the ink only, drawn tinted with `muiDrawTexture`; smooth scaling.
+// the ink only, drawn tinted with `muiDrawTexture`; its lines are smoothed and
+// enlarged (mui_line_art.h), [width] and [height] are the picture's own.
 SDL_Texture* muiLineArtTexture(const FrmId& frmId, int* width, int* height);
 void muiDrawTexture(SDL_Texture* texture, const MuiRect& rect, MuiColor tint = { 255, 255, 255, 255 });
 // Draws the part [source] (texture pixels) of the texture over [rect].

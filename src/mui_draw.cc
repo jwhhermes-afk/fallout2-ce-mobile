@@ -16,6 +16,7 @@
 #include "debug.h"
 #include "game_charset.h"
 #include "mui_icons.h"
+#include "mui_line_art.h"
 #include "mui_nine_patch.h"
 #include "settings.h"
 #include "svga.h"
@@ -1204,6 +1205,17 @@ SDL_Texture* muiLineArtTexture(const FrmId& frmId, int* width, int* height)
         return nullptr;
     }
 
+    // Enlarged pictures take a megabyte or two each: only the recent ones stay.
+    constexpr size_t kKeptPictures = 24;
+    if (gLineArtTextures.size() >= kKeptPictures && gLineArtTextures.count(frmId.fid()) == 0) {
+        for (auto& [fid, picture] : gLineArtTextures) {
+            if (picture.texture != nullptr) {
+                SDL_DestroyTexture(picture.texture);
+            }
+        }
+        gLineArtTextures.clear();
+    }
+
     ArtTexture& entry = gLineArtTextures[frmId.fid()];
     if (entry.texture != nullptr) {
         *width = entry.width;
@@ -1225,35 +1237,39 @@ SDL_Texture* muiLineArtTexture(const FrmId& frmId, int* width, int* height)
         return nullptr;
     }
 
-    // Ink is what is much darker than the paper (the game's color table, so
-    // fades don't matter): opaque below the paper's darkest tones, fading
-    // out towards them.
-    constexpr float kInk = 27.0f;
-    constexpr float kPaper = 72.0f;
-    Uint32 colors[256];
-    colors[0] = 0;
+    // The game's color table, so fades don't matter.
+    float tones[256];
+    tones[0] = -1.0f;
     for (int index = 1; index < 256; index++) {
         float r = _cmap[index * 3] * 4.0f;
         float g = _cmap[index * 3 + 1] * 4.0f;
         float b = _cmap[index * 3 + 2] * 4.0f;
-        float luminance = 0.299f * r + 0.587f * g + 0.114f * b;
-        float alpha = std::clamp((kPaper - luminance) / (kPaper - kInk), 0.0f, 1.0f);
-        colors[index] = (static_cast<Uint32>(alpha * 255.0f + 0.5f) << 24) | 0x00FFFFFF;
+        tones[index] = 0.299f * r + 0.587f * g + 0.114f * b;
     }
 
-    std::vector<Uint32> pixels(static_cast<size_t>(artWidth) * artHeight);
-    for (size_t index = 0; index < pixels.size(); index++) {
-        pixels[index] = colors[data[index]];
+    std::vector<float> luminance(static_cast<size_t>(artWidth) * artHeight);
+    for (size_t index = 0; index < luminance.size(); index++) {
+        luminance[index] = tones[data[index]];
     }
     artUnlock(handle);
 
-    entry.texture = SDL_CreateTexture(gRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, artWidth, artHeight);
+    // About the size it's shown at on a tablet, drawn once.
+    constexpr int kScale = 5;
+    std::vector<unsigned char> ink = muiSmoothLineArt(luminance, artWidth, artHeight, kScale);
+    int textureWidth = artWidth * kScale;
+    int textureHeight = artHeight * kScale;
+    std::vector<Uint32> pixels(ink.size());
+    for (size_t index = 0; index < pixels.size(); index++) {
+        pixels[index] = (static_cast<Uint32>(ink[index]) << 24) | 0x00FFFFFF;
+    }
+
+    entry.texture = SDL_CreateTexture(gRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, textureWidth, textureHeight);
     if (entry.texture == nullptr) {
         return nullptr;
     }
     SDL_SetTextureBlendMode(entry.texture, SDL_BLENDMODE_BLEND);
     SDL_SetTextureScaleMode(entry.texture, SDL_ScaleModeLinear);
-    SDL_UpdateTexture(entry.texture, nullptr, pixels.data(), artWidth * 4);
+    SDL_UpdateTexture(entry.texture, nullptr, pixels.data(), textureWidth * 4);
 
     entry.width = artWidth;
     entry.height = artHeight;
