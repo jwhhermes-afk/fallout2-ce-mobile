@@ -159,6 +159,8 @@ struct MuiActionItem {
     std::u32string detail;
     // Disabled items are dimmed and can't be chosen.
     bool enabled = true;
+    // The value set now: its key is lit.
+    bool chosen = false;
 };
 
 void muiShowActionList(const std::string& id, const std::vector<MuiActionItem>& items, const MuiRect& anchor, const MuiRect& avoid, std::function<void(int)> onChoose, std::function<bool()> keepOpen = nullptr);

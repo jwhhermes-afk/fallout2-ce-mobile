@@ -8,6 +8,7 @@
 #include "error_report.h"
 #include "game.h"
 #include "mui.h"
+#include "mui_metal.h"
 #include "mui_screens.h"
 
 namespace fallout {
@@ -126,6 +127,8 @@ namespace {
             ui.setScroll("update.notes", 0.0f);
         }
         const MuiTheme& theme = muiTheme();
+        ui.metal = true;
+        ui.glassTabs = true;
         ui.dim();
         MuiScreenFrame frame = muiScreenFrameLayout(ui);
         const MuiRect& safe = frame.content;
@@ -140,7 +143,10 @@ namespace {
         if (!version.empty() && version.front() == 'v') version.erase(0, 1);
         std::u32string title = text(430, "Update") + U" " + muiDecodeUtf8(version.c_str());
         MuiRect heading = { inner.x, inner.y, inner.w, ui.dp(36.0f) };
-        muiDrawTextAligned(title, heading, muiFitTextSize(title, heading.w, ui.dp(18.0f), ui.dp(12.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
+        // On glass: green doesn't read on the metal.
+        muiDrawGlass(heading.inset(0.0f, ui.dp(1.0f)), ui.dp(1.0f), ui.dp(5.0f));
+        MuiRect headingText = heading.inset(ui.dp(10.0f), 0.0f);
+        muiDrawTextAligned(title, headingText, muiFitTextSize(title, headingText.w, ui.dp(18.0f), ui.dp(12.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
 
         float line = muiLineHeight(ui.dp(12.0f));
         float buttonHeight = ui.dp(42.0f);
@@ -150,6 +156,13 @@ namespace {
         float statusHeight = state == AppUpdateState::Error || state == AppUpdateState::Permission || installNote ? line * 3.0f : line * 2.0f;
         MuiRect status = { inner.x, action.y - statusHeight - ui.dp(8.0f), inner.w, statusHeight };
         MuiRect notes = { inner.x, heading.bottom() + ui.dp(8.0f), inner.w, std::max(0.0f, status.y - heading.bottom() - ui.dp(16.0f)) };
+        // The notes and the state on one green screen.
+        muiDrawThinScreen({ notes.x, notes.y, notes.w, status.bottom() - notes.y }, ui.dp(1.0f));
+        notes = notes.inset(ui.dp(10.0f), 0.0f);
+        notes.y += ui.dp(6.0f);
+        notes.h = std::max(0.0f, notes.h - ui.dp(6.0f));
+        status = status.inset(ui.dp(10.0f), 0.0f);
+        status.y -= ui.dp(4.0f);
 
         float size = ui.dp(14.0f);
         float row = muiLineHeight(size);

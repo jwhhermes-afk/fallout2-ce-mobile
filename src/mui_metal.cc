@@ -286,7 +286,8 @@ void muiDrawGlass(const MuiRect& rect, float dp, float radius, bool lit, Uint8 a
     }
 }
 
-void muiDrawGlassKey(const MuiRect& rect, float dp, const MuiKeyState& state, float* offset)
+// Dark key with a glass [rim] from its edges.
+static void drawKeyWithGlass(const MuiRect& rect, float dp, const MuiKeyState& state, float rim, float* offset)
 {
     MuiKeyState key;
     key.pressed = state.pressed;
@@ -297,10 +298,20 @@ void muiDrawGlassKey(const MuiRect& rect, float dp, const MuiKeyState& state, fl
         *offset = down;
     }
 
-    MuiRect glass = rect.inset(std::min(4.5f * dp, std::min(rect.w, rect.h) * 0.12f));
+    MuiRect glass = rect.inset(rim);
     glass.y += down;
     glass.h -= down;
     muiDrawGlass(glass, dp, 5.0f * dp, state.lit && !state.disabled);
+}
+
+void muiDrawGlassKey(const MuiRect& rect, float dp, const MuiKeyState& state, float* offset)
+{
+    drawKeyWithGlass(rect, dp, state, std::min(4.5f * dp, std::min(rect.w, rect.h) * 0.12f), offset);
+}
+
+void muiDrawTextKey(const MuiRect& rect, float dp, const MuiKeyState& state, float* offset)
+{
+    drawKeyWithGlass(rect, dp, state, 2.8f * dp, offset);
 }
 
 // PNG of the icon, nullptr - there's none.
@@ -378,6 +389,11 @@ static const char* iconPicturePath(MuiIcon icon)
     default:
         return nullptr;
     }
+}
+
+bool muiHasIconPicture(MuiIcon icon)
+{
+    return iconPicturePath(icon) != nullptr;
 }
 
 bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, Uint8 alpha)

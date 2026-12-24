@@ -431,6 +431,15 @@ void MuiContext::dim(bool fadeIn)
 void MuiContext::panel(const MuiRect& rect)
 {
     region(rect);
+    if (metal) {
+        // Its edge past [rect]: what's on it is as large as without one. The
+        // shadow parts it from a metal screen under it.
+        float edge = dp(6.0f);
+        muiFillRoundRect(rect.inset(-edge - dp(5.0f)), dp(kTheme.radius) + dp(5.0f), muiRgb(0x000000, 60));
+        muiFillRoundRect(rect.inset(-edge - dp(2.5f)), dp(kTheme.radius) + dp(2.5f), muiRgb(0x000000, 110));
+        muiDrawPlate(rect.inset(-edge), dp(1.0f), true);
+        return;
+    }
     muiFillRoundRect(rect, dp(kTheme.radius), kTheme.panel);
     muiStrokeRoundRect(rect, dp(kTheme.radius), dp(kTheme.borderWidth), kTheme.panelBorder);
 }

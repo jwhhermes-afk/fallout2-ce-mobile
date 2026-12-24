@@ -79,12 +79,17 @@ void muiDrawGlass(const MuiRect& rect, float dp, float radius, bool lit = false,
 // the glass lit when chosen.
 void muiDrawGlassKey(const MuiRect& rect, float dp, const MuiKeyState& state, float* offset = nullptr);
 
+// The same with a thinner rim, for a line of text (its paddings are the flat
+// buttons').
+void muiDrawTextKey(const MuiRect& rect, float dp, const MuiKeyState& state, float* offset = nullptr);
+
 // The icon's drawn picture (green, for dark glass only; cut by
 // tools/pipboy/slice_icons.py), centered at [x], [y]. false - this icon has
 // none, nothing is drawn: `muiDrawIcon`. [alpha] dims it on a key that can't
 // be used (`kMuiIconDisabledAlpha`).
 inline constexpr Uint8 kMuiIconDisabledAlpha = 110;
 bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, Uint8 alpha = 255);
+bool muiHasIconPicture(MuiIcon icon);
 
 // Metal frame with screws around a green glass screen; the content goes at
 // least `kMuiScreenPadding` dp from its edges.

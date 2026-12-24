@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "hud_layout.h"
+#include "mui_metal.h"
 #include "object.h"
 #include "svga.h"
 #include "touch_hud.h"
@@ -70,6 +71,7 @@ namespace {
     void ActionListScreen::build(MuiContext& ui)
     {
         const MuiTheme& theme = muiTheme();
+        ui.metal = true;
 
         float rowHeight = ui.dp(44.0f);
         float iconSize = ui.dp(20.0f);
@@ -99,12 +101,15 @@ namespace {
         float height = std::min(contentHeight + inset * 2.0f, maxHeight);
 
         MuiRect panel = muiPlacePopup(ui, anchor, avoid, width, height);
-        float appear = ui.appear();
-        Uint8 alpha = static_cast<Uint8>(255 * std::min(appear * 1.5f, 1.0f));
+        // Fades in as a whole (`muiRunModal` does it itself).
+        if (!animated) {
+            muiSetLayerAlpha(std::min(ui.appear() * 1.5f, 1.0f));
+        }
+        ui.panel(panel);
 
-        muiFillRoundRect(panel, ui.dp(theme.radius), theme.panel.withAlpha(alpha));
-        muiStrokeRoundRect(panel, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.accent.withAlpha(alpha));
-        ui.region(panel);
+        // The drawn pictures when every row has one, a list doesn't mix them
+        // with the line icons.
+        bool pictures = std::all_of(items.begin(), items.end(), [](const MuiActionItem& item) { return muiHasIconPicture(item.icon); });
 
         MuiRect area = panel.inset(0.0f, inset);
         float offset = ui.scroll(id + ".scroll", area, contentHeight);
@@ -124,19 +129,25 @@ namespace {
             pressed = pressed && enabled;
             ui.mark(id + "." + std::to_string(index), row);
 
-            if (pressed) {
-                muiFillRoundRect(row, ui.dp(6.0f), theme.buttonPressed.withAlpha(alpha));
-            }
-            if (index > 0) {
-                muiFillRect({ row.x + padding, row.y, row.w - padding * 2.0f, ui.dp(1.0f) }, theme.panelBorder.withAlpha(alpha));
-            }
+            // Keys with a thin gap between them, the touch areas have none.
+            MuiRect button = row.inset(0.0f, ui.dp(1.5f));
+            MuiKeyState key;
+            key.pressed = pressed;
+            key.lit = pressed || items[index].chosen;
+            key.disabled = !enabled;
+            float down;
+            muiDrawTextKey(button, ui.dp(1.0f), key, &down);
 
-            MuiColor color = pressed ? theme.buttonText : (enabled ? theme.accent : theme.textDim);
-            muiDrawIcon(items[index].icon, row.x + padding + iconSize / 2.0f, row.centerY(), iconSize, color.withAlpha(alpha));
-            MuiRect label = { row.x + padding + iconSize + padding, row.y, row.right() - row.x - padding * 3.0f - iconSize, row.h };
-            muiDrawTextAligned(items[index].label, label, textSize, (pressed ? theme.buttonText : (enabled ? theme.text : theme.textDim)).withAlpha(alpha), MuiAlign::Start, MuiAlign::Center);
+            float iconX = row.x + padding + iconSize / 2.0f;
+            float iconY = button.centerY() + down;
+            if (!pictures || !muiDrawIconPicture(items[index].icon, iconX, iconY, ui.dp(28.0f), enabled ? 255 : kMuiIconDisabledAlpha)) {
+                muiDrawIcon(items[index].icon, iconX, iconY, iconSize, enabled ? theme.accent : theme.textDim);
+            }
+            MuiColor color = enabled ? theme.text : theme.textDim;
+            MuiRect label = { iconX + iconSize / 2.0f + padding, button.y + down, row.right() - row.x - padding * 3.0f - iconSize, button.h };
+            muiDrawTextAligned(items[index].label, label, textSize, color, MuiAlign::Start, MuiAlign::Center);
             if (!items[index].detail.empty()) {
-                muiDrawTextAligned(items[index].detail, label, textSize, (pressed ? theme.buttonText : theme.textDim).withAlpha(alpha), MuiAlign::End, MuiAlign::Center);
+                muiDrawTextAligned(items[index].detail, label, textSize, enabled ? theme.accent : theme.textDim, MuiAlign::End, MuiAlign::Center);
             }
 
             if (tapped && !scrolling) {

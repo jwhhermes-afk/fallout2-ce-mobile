@@ -35,6 +35,7 @@
 #include "map.h"
 #include "mui.h"
 #include "mui_draw.h"
+#include "mui_metal.h"
 #include "mui_screens.h"
 #include "platform_compat.h"
 #include "settings.h"
@@ -768,6 +769,8 @@ namespace {
     {
         const MuiTheme& theme = muiTheme();
         bool environment = report.text.empty();
+        ui.metal = true;
+        ui.glassTabs = true;
         ui.dim();
         MuiScreenFrame frame = muiScreenFrameLayout(ui);
         const MuiRect& safe = frame.content;
@@ -782,7 +785,10 @@ namespace {
         MuiRect inner = card.inset(ui.dp(16.0f));
 
         MuiRect heading = { inner.x, inner.y, inner.w, ui.dp(30.0f) };
-        muiDrawTextAligned(report.title, heading, muiFitTextSize(report.title, heading.w, ui.dp(18.0f), ui.dp(12.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
+        // On glass: green doesn't read on the metal.
+        muiDrawGlass(heading, ui.dp(1.0f), ui.dp(5.0f));
+        MuiRect headingText = heading.inset(ui.dp(10.0f), 0.0f);
+        muiDrawTextAligned(report.title, headingText, muiFitTextSize(report.title, headingText.w, ui.dp(18.0f), ui.dp(12.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
         ui.mark("report.title", heading);
 
         float size = ui.dp(13.0f);
@@ -791,14 +797,17 @@ namespace {
             wrapWidth = inner.w;
             wrapped.clear();
             for (const std::u32string& value : report.lines) {
-                auto lines = muiWrapText(value, inner.w, size);
+                auto lines = muiWrapText(value, inner.w - ui.dp(20.0f), size);
                 wrapped.insert(wrapped.end(), lines.begin(), lines.end());
             }
             bodyLines = muiWrapText(muiDecodeUtf8(report.text.c_str()), inner.w - ui.dp(16.0f), ui.dp(11.0f));
         }
-        float y = heading.bottom() + ui.dp(4.0f);
+        float y = heading.bottom() + ui.dp(8.0f);
+        MuiRect message = { inner.x, y, inner.w, wrapped.size() * line + ui.dp(8.0f) };
+        muiDrawThinScreen(message, ui.dp(1.0f));
+        y += ui.dp(4.0f);
         for (const std::u32string& value : wrapped) {
-            muiDrawTextAligned(value, { inner.x, y, inner.w, line }, size, theme.text, MuiAlign::Start, MuiAlign::Center);
+            muiDrawTextAligned(value, { inner.x + ui.dp(10.0f), y, inner.w - ui.dp(20.0f), line }, size, theme.text, MuiAlign::Start, MuiAlign::Center);
             y += line;
         }
         ui.mark("report.message", { inner.x, heading.bottom(), inner.w, y - heading.bottom() });
@@ -829,7 +838,9 @@ namespace {
         float cellWidth = (channelRow.w - gap * (channels.size() - 1)) / channels.size();
         for (size_t index = 0; index < channels.size(); index++) {
             MuiRect button = { channelRow.x + index * (cellWidth + gap), channelRow.y, cellWidth, buttonHeight };
-            muiDrawTextAligned(channels[index].caption, { button.x, button.bottom(), button.w, captionHeight }, ui.dp(10.0f), theme.textDim, MuiAlign::Center, MuiAlign::Center);
+            MuiRect caption = { button.x, button.bottom() + ui.dp(1.5f), button.w, bottomRow.y - button.bottom() - ui.dp(4.0f) };
+            muiDrawGlass(caption, ui.dp(1.0f), ui.dp(3.0f));
+            muiDrawTextAligned(channels[index].caption, caption, ui.dp(10.0f), theme.text, MuiAlign::Center, MuiAlign::Center);
             if (ui.button(channels[index].id, button, channels[index].label, MuiButtonStyle::Primary)) {
                 if (strcmp(channels[index].id, "report.form") == 0) {
                     openUrl(form);
@@ -857,8 +868,8 @@ namespace {
         }
 
         // The report as it goes, scrolling between.
-        MuiRect box = { inner.x, y + ui.dp(8.0f), inner.w, std::max(0.0f, channelRow.y - y - ui.dp(16.0f)) };
-        muiFillRoundRect(box, ui.dp(4.0f), theme.button);
+        MuiRect box = { inner.x, message.bottom() + ui.dp(9.0f), inner.w, std::max(0.0f, channelRow.y - message.bottom() - ui.dp(18.0f)) };
+        muiDrawThinScreen(box, ui.dp(1.0f));
         float row = muiLineHeight(ui.dp(11.0f));
         MuiRect content = box.inset(ui.dp(8.0f));
         float offset = ui.scroll("report.text", content, bodyLines.size() * row);

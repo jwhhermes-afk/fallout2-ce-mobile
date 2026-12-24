@@ -137,17 +137,8 @@ namespace {
     void drawTextKey(MuiContext& ui, const MuiRect& rect, bool pressed, float* offset)
     {
         MuiKeyState state;
-        state.pressed = pressed;
-        float down;
-        muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &down);
-        *offset = down;
-
-        // A thinner rim than `muiDrawGlassKey` has: the text's paddings are
-        // the flat buttons'.
-        MuiRect glass = rect.inset(ui.dp(2.8f));
-        glass.y += down;
-        glass.h -= down;
-        muiDrawGlass(glass, ui.dp(1.0f), ui.dp(5.0f), pressed);
+        state.pressed = state.lit = pressed;
+        muiDrawTextKey(rect, ui.dp(1.0f), state, offset);
     }
 
     // Talk screen: speaker (talking head or map around the speaker, drawn by
@@ -800,7 +791,7 @@ namespace {
                     MuiActionItem item;
                     item.icon = kPartySettingIcons[setting];
                     item.label = muiDecodeGameText(gameDialogPartyControlValueName(setting, value));
-                    item.detail = value == view.settings[setting] ? U"•" : U"";
+                    item.chosen = value == view.settings[setting];
                     item.enabled = gameDialogPartyControlValueSupported(setting, value);
                     items.push_back(item);
                 }

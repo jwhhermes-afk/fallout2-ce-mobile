@@ -5,13 +5,12 @@
 #include <vector>
 
 #include "game.h"
+#include "mui_metal.h"
 #include "object.h"
 
 namespace fallout {
 
 namespace {
-
-    const MuiColor kListBackground = muiRgb(0x0B120D);
 
     // "Use item on": dude's items (not the equipped ones) in a compact panel
     // next to the target - name, filters, a grid of three columns. Tap uses
@@ -43,6 +42,7 @@ namespace {
     void UseItemScreen::build(MuiContext& ui)
     {
         const MuiTheme& theme = muiTheme();
+        ui.metal = true;
 
         if (_game_user_wants_to_quit != GAME_QUIT_REQUEST_NONE) {
             back();
@@ -69,17 +69,18 @@ namespace {
         float height = std::min(fixedHeight + contentHeight, ui.safeRect().h - ui.dp(16.0f));
 
         MuiRect panel = muiPlacePopup(ui, anchor, avoid, width, height);
-        muiFillRoundRect(panel, ui.dp(theme.radius), theme.panel);
-        muiStrokeRoundRect(panel, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.accent);
-        ui.region(panel);
+        ui.panel(panel);
 
         float x = panel.x + padding;
         float y = panel.y + padding;
 
-        // Who the item is for.
+        // Who the item is for, on glass: green doesn't read on the metal.
         MuiRect title = { x, y, gridWidth, titleHeight };
-        muiPushClip(title);
-        muiDrawTextAligned(muiDecodeGameText(objectGetName(target)), title, ui.dp(13.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
+        muiDrawGlass(title, ui.dp(1.0f), ui.dp(5.0f));
+        MuiRect titleText = title.inset(ui.dp(7.0f), 0.0f);
+        std::u32string targetName = muiDecodeGameText(objectGetName(target));
+        muiPushClip(titleText);
+        muiDrawTextAligned(targetName, titleText, muiFitTextSize(targetName, titleText.w, ui.dp(13.0f), ui.dp(10.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
         muiPopClip();
         y += titleHeight + ui.dp(4.0f);
 
@@ -87,8 +88,7 @@ namespace {
         y += filterHeight + ui.dp(6.0f);
 
         MuiRect list = { x, y, gridWidth, panel.bottom() - padding - y };
-        muiFillRoundRect(list, ui.dp(6.0f), kListBackground);
-        muiStrokeRoundRect(list, ui.dp(6.0f), ui.dp(1.0f), theme.panelBorder);
+        muiDrawThinScreen(list, ui.dp(1.0f));
 
         MuiRect area = list.inset(gap);
         float offset = ui.scroll("useitem.list", area, contentHeight);
@@ -142,8 +142,7 @@ namespace {
             float bubbleWidth = muiTextWidth(name, size) + ui.dp(16.0f);
             float bubbleHeight = ui.dp(26.0f);
             MuiRect bubble = { std::clamp(tooltipCell.centerX() - bubbleWidth / 2.0f, ui.safeRect().x, ui.safeRect().right() - bubbleWidth), tooltipCell.y - bubbleHeight - ui.dp(6.0f), bubbleWidth, bubbleHeight };
-            muiFillRoundRect(bubble, ui.dp(6.0f), theme.panel);
-            muiStrokeRoundRect(bubble, ui.dp(6.0f), ui.dp(1.0f), theme.accent);
+            muiDrawThinScreen(bubble, ui.dp(1.0f));
             muiDrawTextAligned(name, bubble, size, theme.text, MuiAlign::Center, MuiAlign::Center);
         }
 

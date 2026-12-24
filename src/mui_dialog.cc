@@ -8,6 +8,7 @@
 #include "game_sound.h"
 #include "kb.h"
 #include "message.h"
+#include "mui_metal.h"
 
 namespace fallout {
 
@@ -57,12 +58,16 @@ namespace {
             }
 
             const MuiTheme& theme = muiTheme();
+            ui.metal = true;
             ui.dim();
 
             MuiRect safe = ui.safeRect();
             float padding = ui.dp(theme.padding);
             float width = std::min(safe.w - ui.dp(32.0f), ui.dp(560.0f));
-            float textWidth = width - padding * 2.0f;
+            float rowWidth = width - padding * 2.0f;
+            // The text on a green screen as wide as the buttons under it.
+            float screenPadding = ui.dp(10.0f);
+            float textWidth = rowWidth - screenPadding * 2.0f;
             float titleSize = ui.dp(theme.titleSize);
             float bodySize = ui.dp(theme.bodySize);
 
@@ -71,22 +76,32 @@ namespace {
                 titleLines = muiWrapText(title, textWidth, titleSize);
             }
 
-            std::vector<std::u32string> bodyLines;
-            for (const std::u32string& line : body) {
-                std::vector<std::u32string> wrapped = muiWrapText(line, textWidth, bodySize);
-                bodyLines.insert(bodyLines.end(), wrapped.begin(), wrapped.end());
-            }
-
             float titleLineHeight = muiLineHeight(titleSize);
-            float bodyLineHeight = muiLineHeight(bodySize);
             float buttonHeight = ui.dp(theme.buttonHeight);
+            float maxHeight = safe.h - ui.dp(16.0f);
 
-            float height = padding * 2.0f
-                + titleLines.size() * titleLineHeight
-                + (!titleLines.empty() && !bodyLines.empty() ? ui.dp(theme.gap) : 0.0f)
-                + bodyLines.size() * bodyLineHeight
-                + (hasButtons ? ui.dp(theme.gap) * 1.5f + buttonHeight : 0.0f);
-            height = std::min(height, safe.h - ui.dp(16.0f));
+            // A long text gets smaller to fit the screen.
+            std::vector<std::u32string> bodyLines;
+            float bodyLineHeight;
+            float height;
+            while (true) {
+                bodyLines.clear();
+                for (const std::u32string& line : body) {
+                    std::vector<std::u32string> wrapped = muiWrapText(line, textWidth, bodySize);
+                    bodyLines.insert(bodyLines.end(), wrapped.begin(), wrapped.end());
+                }
+                bodyLineHeight = muiLineHeight(bodySize);
+                height = padding * 2.0f + screenPadding * 2.0f
+                    + titleLines.size() * titleLineHeight
+                    + (!titleLines.empty() && !bodyLines.empty() ? ui.dp(theme.gap) : 0.0f)
+                    + bodyLines.size() * bodyLineHeight
+                    + (hasButtons ? ui.dp(theme.gap) * 1.5f + buttonHeight : 0.0f);
+                if (height <= maxHeight || bodySize <= ui.dp(12.0f)) {
+                    break;
+                }
+                bodySize = std::max(bodySize - ui.dp(1.0f), ui.dp(12.0f));
+            }
+            height = std::min(height, maxHeight);
 
             // Slides up a little while appearing.
             float appear = ui.appear();
@@ -98,9 +113,14 @@ namespace {
             };
             ui.panel(card);
 
-            float y = card.y + padding;
+            float screenBottom = card.bottom() - padding - (hasButtons ? buttonHeight + ui.dp(theme.gap) * 1.5f : 0.0f);
+            MuiRect screen = { card.x + padding, card.y + padding, rowWidth, screenBottom - card.y - padding };
+            muiDrawThinScreen(screen, ui.dp(1.0f));
+
+            float textX = screen.x + screenPadding;
+            float y = screen.y + screenPadding;
             for (const std::u32string& line : titleLines) {
-                muiDrawTextAligned(line, { card.x + padding, y, textWidth, titleLineHeight }, titleSize, theme.accent, MuiAlign::Center, MuiAlign::Start);
+                muiDrawTextAligned(line, { textX, y, textWidth, titleLineHeight }, titleSize, theme.accent, MuiAlign::Center, MuiAlign::Start);
                 y += titleLineHeight;
             }
 
@@ -108,17 +128,17 @@ namespace {
                 y += ui.dp(theme.gap);
             }
 
-            float textBottom = card.bottom() - padding - (hasButtons ? buttonHeight + ui.dp(theme.gap) * 1.5f : 0.0f);
+            float textBottom = screen.bottom() - screenPadding;
             for (const std::u32string& line : bodyLines) {
                 if (y + bodyLineHeight > textBottom + 1.0f) {
                     break;
                 }
-                muiDrawTextAligned(line, { card.x + padding, y, textWidth, bodyLineHeight }, bodySize, theme.text, MuiAlign::Center, MuiAlign::Start);
+                muiDrawTextAligned(line, { textX, y, textWidth, bodyLineHeight }, bodySize, theme.text, MuiAlign::Center, MuiAlign::Start);
                 y += bodyLineHeight;
             }
 
             if (hasButtons) {
-                MuiRect row = { card.x + padding, card.bottom() - padding - buttonHeight, textWidth, buttonHeight };
+                MuiRect row = { card.x + padding, card.bottom() - padding - buttonHeight, rowWidth, buttonHeight };
                 if (hasSecondary) {
                     float gap = ui.dp(theme.gap);
                     float half = (row.w - gap) / 2.0f;

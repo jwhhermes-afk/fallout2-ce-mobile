@@ -8,6 +8,7 @@
 #include "item.h"
 #include "kb.h"
 #include "mui_icons.h"
+#include "mui_metal.h"
 #include "object.h"
 
 namespace fallout {
@@ -73,6 +74,7 @@ namespace {
             back();
         }
 
+        ui.metal = true;
         ui.dim();
 
         MuiRect safe = ui.safeRect();
@@ -92,13 +94,17 @@ namespace {
         MuiRect content = card.inset(padding);
         float y = content.y;
 
+        // The item, the number and what it comes to on a green screen.
+        MuiRect screen = { content.x, content.y, content.w, cellSize + ui.dp(8.0f) + muiLineHeight(valueSize) + infoHeight + ui.dp(6.0f) };
+        muiDrawThinScreen(screen, ui.dp(1.0f));
+
         // Item and how many there are.
         if (item != nullptr) {
-            muiDrawItemImage(ui, { content.x, y, cellSize, cellSize }, item, false);
-            MuiRect nameRect = { content.x + cellSize + ui.dp(12.0f), y, content.w - cellSize - ui.dp(12.0f), cellSize / 2.0f };
+            muiDrawItemImage(ui, { content.x + ui.dp(6.0f), y + ui.dp(6.0f), cellSize, cellSize }, item, false);
+            MuiRect nameRect = { content.x + cellSize + ui.dp(18.0f), y + ui.dp(4.0f), content.w - cellSize - ui.dp(26.0f), cellSize / 2.0f };
             muiDrawTextAligned(muiDecodeGameText(objectGetName(item)), nameRect, ui.dp(17.0f), theme.accent, MuiAlign::Start, MuiAlign::End);
             if (!timer) {
-                MuiRect totalRect = { nameRect.x, y + cellSize / 2.0f + ui.dp(2.0f), nameRect.w, cellSize / 2.0f };
+                MuiRect totalRect = { nameRect.x, nameRect.bottom() + ui.dp(2.0f), nameRect.w, cellSize / 2.0f };
                 muiDrawTextAligned(U"x" + format(maxValue), totalRect, ui.dp(14.0f), theme.textDim, MuiAlign::Start, MuiAlign::Start);
             }
         }
@@ -111,14 +117,16 @@ namespace {
         if (!timer && item != nullptr) {
             std::u32string weight = muiDecodeUtf8(std::to_string(itemStackWeight(item, value)).c_str());
             std::u32string cost = price ? muiDecodeUtf8(("$" + std::to_string(price(value))).c_str()) : U"";
-            float iconSize = infoSize;
+            float iconSize = infoSize * 1.3f;
             float gap = ui.dp(14.0f);
             float infoWidth = iconSize + ui.dp(4.0f) + muiTextWidth(weight, infoSize) + (cost.empty() ? 0.0f : gap + muiTextWidth(cost, infoSize));
             float x = content.centerX() - infoWidth / 2.0f;
             float lineY = y + ui.dp(8.0f);
             float lineHeight = muiLineHeight(infoSize);
             float centerY = lineY + lineHeight / 2.0f;
-            muiDrawIcon(MuiIcon::Weight, x + iconSize / 2.0f, centerY, iconSize, theme.textDim);
+            if (!muiDrawIconPicture(MuiIcon::Weight, x + iconSize / 2.0f, centerY, iconSize)) {
+                muiDrawIcon(MuiIcon::Weight, x + iconSize / 2.0f, centerY, infoSize, theme.textDim);
+            }
             x += iconSize + ui.dp(4.0f);
             muiDrawTextAligned(weight, { x, lineY, infoWidth, lineHeight }, infoSize, theme.textDim, MuiAlign::Start, MuiAlign::Center);
             if (!cost.empty()) {

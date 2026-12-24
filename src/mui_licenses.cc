@@ -6,6 +6,7 @@
 #include "db.h"
 #include "game.h"
 #include "mui.h"
+#include "mui_metal.h"
 #include "mui_screens.h"
 
 namespace fallout {
@@ -56,12 +57,20 @@ namespace {
         {
             if (_game_user_wants_to_quit != GAME_QUIT_REQUEST_NONE) back();
             const auto& theme = muiTheme();
+            ui.metal = true;
+            ui.glassTabs = true;
             MuiScreenFrame frame = muiScreenFrame(ui, muiRgb(0x060A07), !gGameLoaded);
             if (muiGameScreenTabs(ui, frame.tabs, "licenses", MuiGameScreenTab::None, false) == MuiGameScreenTab::Back || frame.tappedOutside) back();
             const MuiRect& inner = frame.content;
             float header = ui.dp(36.0f);
-            muiDrawTextAligned(muiDecodeGameText(muiText(372, "Licenses")), { inner.x, inner.y, inner.w, header }, ui.dp(18.0f), theme.text, MuiAlign::Start, MuiAlign::Center);
+            // On glass: green doesn't read on the metal.
+            MuiRect title = { inner.x, inner.y, inner.w, header };
+            muiDrawGlass(title.inset(0.0f, ui.dp(1.0f)), ui.dp(1.0f), ui.dp(5.0f));
+            muiDrawTextAligned(muiDecodeGameText(muiText(372, "Licenses")), title.inset(ui.dp(10.0f), 0.0f), ui.dp(18.0f), theme.text, MuiAlign::Start, MuiAlign::Center);
             MuiRect body = { inner.x, inner.y + header + ui.dp(8.0f), inner.w, inner.h - header - ui.dp(8.0f) };
+            muiDrawThinScreen(body, ui.dp(1.0f));
+            ui.region(body);
+            body = body.inset(ui.dp(10.0f), ui.dp(6.0f));
             float size = ui.dp(12.0f);
             float lineHeight = muiLineHeight(size);
             if (wrappedWidth != body.w || wrappedSize != size) {

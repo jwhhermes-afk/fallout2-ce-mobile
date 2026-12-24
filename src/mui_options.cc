@@ -13,6 +13,7 @@
 #include "loadsave.h"
 #include "map.h"
 #include "message.h"
+#include "mui_metal.h"
 #include "preferences.h"
 #include "scripts.h"
 #include "svga.h"
@@ -102,6 +103,7 @@ namespace {
     void GameMenuScreen::build(MuiContext& ui)
     {
         const MuiTheme& theme = muiTheme();
+        ui.metal = true;
         ui.dim();
 
         MuiRect safe = ui.safeRect().inset(ui.dp(8.0f));
@@ -141,7 +143,8 @@ namespace {
 
         ui.panel(card);
 
-        // Where and the game's date and time.
+        // Where and the game's date and time, on glass: green doesn't read on
+        // the metal.
         MuiRect header = { card.x + padding, card.y + padding, card.w - padding * 2.0f, headerHeight };
         int month;
         int day;
@@ -150,17 +153,29 @@ namespace {
         unsigned int minutes = gameTimeGetTime() / 600;
         char date[48];
         snprintf(date, sizeof(date), "%02d.%02d.%04d  %02u:%02u", day, month, year, minutes / 60 % 24, minutes % 60);
-        MuiRect placeRect = { header.x, header.y, header.w * 0.52f, header.h };
-        MuiRect dateRect = { placeRect.right(), header.y, header.w - placeRect.w, header.h };
-        muiDrawTextAligned(hasPlace ? place : muiPlaceText(mapGetCurrentMap(), gElevation), placeRect, ui.dp(12.0f), theme.textDim, MuiAlign::Start, MuiAlign::Center);
+        MuiRect glass = { header.x, header.y - ui.dp(2.0f), header.w, header.h - ui.dp(3.0f) };
+        muiDrawGlass(glass, ui.dp(1.0f), ui.dp(5.0f));
+        MuiRect line = glass.inset(ui.dp(9.0f), 0.0f);
+        MuiRect placeRect = { line.x, line.y, line.w * 0.52f, line.h };
+        MuiRect dateRect = { placeRect.right(), line.y, line.w - placeRect.w, line.h };
+        std::u32string where = hasPlace ? place : muiPlaceText(mapGetCurrentMap(), gElevation);
+        muiDrawTextAligned(where, placeRect, muiFitTextSize(where, placeRect.w - ui.dp(6.0f), ui.dp(12.0f), ui.dp(9.0f)), theme.text, MuiAlign::Start, MuiAlign::Center);
         muiDrawTextAligned(muiDecodeUtf8(date), dateRect, ui.dp(11.0f), theme.textDim, MuiAlign::End, MuiAlign::Center);
 
         float y = header.bottom();
         for (int index = 0; index < buttonCount; index++) {
             const Button& button = *buttons[index];
             MuiRect rect = { header.x, y, header.w, buttonHeight };
-            MuiButtonStyle style = button.action == Action::None ? MuiButtonStyle::Primary : MuiButtonStyle::Normal;
-            if (ui.button(button.id, rect, muiDecodeGameText(muiText(button.textId, button.fallback)), style)) {
+            // Cream as in the main menu, amber to go on, dark to leave.
+            MuiKeyKind kind = button.action == Action::None ? MuiKeyKind::Amber : (button.action == Action::Exit ? MuiKeyKind::Dark : MuiKeyKind::Cream);
+            MuiKeyState key;
+            bool tapped = ui.touchable(button.id, rect, &key.pressed);
+            float offset;
+            MuiColor color = muiDrawKey(rect, ui.dp(1.0f), kind, key, &offset);
+            std::u32string label = muiDecodeGameText(muiText(button.textId, button.fallback));
+            float size = muiFitTextSize(label, rect.w - ui.dp(theme.padding), ui.dp(theme.buttonTextSize), ui.dp(10.0f));
+            muiDrawTextAligned(label, { rect.x, rect.y + offset, rect.w, rect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+            if (tapped) {
                 if (button.action == Action::None) {
                     back();
                 } else {
