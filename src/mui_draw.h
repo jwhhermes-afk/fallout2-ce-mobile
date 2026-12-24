@@ -149,6 +149,22 @@ SDL_Texture* muiIndexedTexture(const std::string& key, const unsigned char* data
 // RGBA image (bytes R, G, B, A) cached under [key], re-uploaded when
 // [version] changes; crisp pixels.
 SDL_Texture* muiRgbaTexture(const std::string& key, const unsigned char* data, int width, int height, unsigned int version);
+// Picture stretched by nine parts: the corners keep their shape, the sides
+// stretch along themselves, the middle both ways. The ends are in the
+// picture's pixels.
+struct MuiNinePatch {
+    // RGBA PNG among the game's files, "art\\intrface\\name.png".
+    const char* path;
+    float left;
+    float top;
+    float right;
+    float bottom;
+};
+
+// Draws it over [rect], the ends at [scale] output pixels per picture pixel
+// (smaller when they don't fit). false - no such picture, nothing is drawn.
+bool muiDrawNinePatch(const MuiNinePatch& patch, const MuiRect& rect, float scale, MuiColor tint = { 255, 255, 255, 255 });
+
 // Fits texture of [width] x [height] into [rect] keeping aspect ratio.
 MuiRect muiFitRect(const MuiRect& rect, float width, float height);
 

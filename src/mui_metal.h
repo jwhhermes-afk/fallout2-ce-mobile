@@ -9,6 +9,39 @@ namespace fallout {
 // sockets, green glass screens. Drawn from shapes and a generated grain, no
 // art of the game. [dp] is output pixels per dp everywhere.
 
+// The drawn parts (`muiDrawNinePatch`), cut from their sheets by
+// tools/pipboy/slice_ui.py. Keys in a thin dark socket:
+constexpr MuiNinePatch muiKeyPatch(const char* path)
+{
+    return { path, 75.0f, 75.0f, 75.0f, 75.0f };
+}
+inline constexpr MuiNinePatch kMuiKeyCream = muiKeyPatch("art\\intrface\\pip_key_cream.png");
+inline constexpr MuiNinePatch kMuiKeyCreamDown = muiKeyPatch("art\\intrface\\pip_key_cream_down.png");
+inline constexpr MuiNinePatch kMuiKeyCreamLit = muiKeyPatch("art\\intrface\\pip_key_cream_lit.png");
+inline constexpr MuiNinePatch kMuiKeyCreamOff = muiKeyPatch("art\\intrface\\pip_key_cream_off.png");
+inline constexpr MuiNinePatch kMuiKeyDark = muiKeyPatch("art\\intrface\\pip_key_dark.png");
+inline constexpr MuiNinePatch kMuiKeyDarkDown = muiKeyPatch("art\\intrface\\pip_key_dark_down.png");
+inline constexpr MuiNinePatch kMuiKeyDarkAmber = muiKeyPatch("art\\intrface\\pip_key_dark_amber.png");
+inline constexpr MuiNinePatch kMuiKeyDarkRed = muiKeyPatch("art\\intrface\\pip_key_dark_red.png");
+
+// The same keys in a wide metal frame with screws, for large buttons.
+constexpr MuiNinePatch muiFramePatch(const char* path)
+{
+    return { path, 125.0f, 125.0f, 125.0f, 125.0f };
+}
+inline constexpr MuiNinePatch kMuiFrameCream = muiFramePatch("art\\intrface\\pip_frame_cream.png");
+inline constexpr MuiNinePatch kMuiFrameCreamDown = muiFramePatch("art\\intrface\\pip_frame_cream_down.png");
+inline constexpr MuiNinePatch kMuiFrameCreamLit = muiFramePatch("art\\intrface\\pip_frame_cream_lit.png");
+inline constexpr MuiNinePatch kMuiFrameCreamOff = muiFramePatch("art\\intrface\\pip_frame_cream_off.png");
+inline constexpr MuiNinePatch kMuiFrameDark = muiFramePatch("art\\intrface\\pip_frame_dark.png");
+inline constexpr MuiNinePatch kMuiFrameDarkDown = muiFramePatch("art\\intrface\\pip_frame_dark_down.png");
+inline constexpr MuiNinePatch kMuiFrameDarkAmber = muiFramePatch("art\\intrface\\pip_frame_dark_amber.png");
+inline constexpr MuiNinePatch kMuiFrameDarkRed = muiFramePatch("art\\intrface\\pip_frame_dark_red.png");
+
+inline constexpr MuiNinePatch kMuiPanel = { "art\\intrface\\pip_panel.png", 110.0f, 110.0f, 110.0f, 110.0f };
+inline constexpr MuiNinePatch kMuiScreen = { "art\\intrface\\pip_screen.png", 130.0f, 130.0f, 130.0f, 130.0f };
+inline constexpr MuiNinePatch kMuiPlate = { "art\\intrface\\pip_plate.png", 85.0f, 85.0f, 85.0f, 85.0f };
+
 enum class MuiKeyKind {
     // Cream key with dark letters.
     Cream,

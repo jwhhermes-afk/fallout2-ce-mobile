@@ -8,12 +8,15 @@
 
 #include <string.h>
 
+#include <lodepng.h>
+
 #include "art.h"
 #include "color.h"
 #include "db.h"
 #include "debug.h"
 #include "game_charset.h"
 #include "mui_icons.h"
+#include "mui_nine_patch.h"
 #include "settings.h"
 #include "svga.h"
 
@@ -121,6 +124,16 @@ namespace {
         unsigned int version = 0;
     };
     std::map<std::string, IndexedTexture> gIndexedTextures;
+
+    // PNG by path: the picture and its halvings, for drawing it much smaller
+    // than it is. Empty - it can't be read (not tried again).
+    struct PngTexture {
+        std::vector<SDL_Texture*> levels;
+        int width = 0;
+        int height = 0;
+    };
+    std::map<std::string, PngTexture> gPngTextures;
+
     unsigned char gPalette[768];
     unsigned int gPaletteVersion = 0;
     unsigned int gPaletteCheckFrame = 0;
@@ -466,6 +479,13 @@ void muiDrawReset()
         }
     }
     gIndexedTextures.clear();
+
+    for (auto& entry : gPngTextures) {
+        for (SDL_Texture* texture : entry.second.levels) {
+            SDL_DestroyTexture(texture);
+        }
+    }
+    gPngTextures.clear();
 
     for (auto& entry : gArtTextures) {
         if (entry.second.texture != nullptr) {
@@ -1293,6 +1313,139 @@ void muiDrawTextureCover(SDL_Texture* texture, const MuiRect& rect, MuiColor tin
     SDL_SetTextureAlphaMod(texture, layered(tint.a));
     SDL_FRect dest = { rect.x, rect.y, rect.w, rect.h };
     SDL_RenderCopyF(gRenderer, texture, &source, &dest);
+}
+
+// Pixels of the PNG at [path].
+static bool readPng(const char* path, MuiImage& image)
+{
+    // Side of a picture, more is a mistake (or a broken file).
+    constexpr unsigned kMaxSide = 8192;
+
+    File* stream = fileOpen(path, "rb");
+    if (stream == nullptr) {
+        debugPrint("MUI: can't open picture %s\n", path);
+        return false;
+    }
+
+    int size = fileGetSize(stream);
+    std::vector<unsigned char> encoded(std::max(size, 0));
+    size_t read = fileRead(encoded.data(), 1, encoded.size(), stream);
+    fileClose(stream);
+    if (encoded.empty() || read != encoded.size()) {
+        debugPrint("MUI: can't read picture %s\n", path);
+        return false;
+    }
+
+    unsigned width = 0;
+    unsigned height = 0;
+    lodepng::State state;
+    unsigned error = lodepng_inspect(&width, &height, &state, encoded.data(), encoded.size());
+    if (error == 0 && (width > kMaxSide || height > kMaxSide)) {
+        debugPrint("MUI: picture %s is too large: %ux%u\n", path, width, height);
+        return false;
+    }
+    if (error == 0) {
+        error = lodepng::decode(image.pixels, width, height, encoded);
+    }
+    if (error != 0) {
+        debugPrint("MUI: can't decode picture %s: %s\n", path, lodepng_error_text(error));
+        return false;
+    }
+
+    image.width = static_cast<int>(width);
+    image.height = static_cast<int>(height);
+    return true;
+}
+
+static const PngTexture& pngTexture(const char* path)
+{
+    auto it = gPngTextures.find(path);
+    if (it != gPngTextures.end()) {
+        return it->second;
+    }
+
+    PngTexture& entry = gPngTextures[path];
+    MuiImage image;
+    if (!readPng(path, image)) {
+        return entry;
+    }
+    entry.width = image.width;
+    entry.height = image.height;
+
+    // Larger than the device can hold: halved until it fits.
+    SDL_RendererInfo info;
+    if (SDL_GetRendererInfo(gRenderer, &info) == 0 && info.max_texture_width > 0 && info.max_texture_height > 0) {
+        while (image.width > info.max_texture_width || image.height > info.max_texture_height) {
+            image = muiHalveImage(image);
+        }
+    }
+
+    // Down to 1/16 of the size, enough for any screen.
+    constexpr size_t kMaxLevels = 5;
+    while (true) {
+        muiBleedImage(image);
+        SDL_Texture* texture = SDL_CreateTexture(gRenderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, image.width, image.height);
+        if (texture == nullptr) {
+            break;
+        }
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(texture, SDL_ScaleModeLinear);
+        SDL_UpdateTexture(texture, nullptr, image.pixels.data(), image.width * 4);
+        entry.levels.push_back(texture);
+
+        if (entry.levels.size() == kMaxLevels || std::min(image.width, image.height) < 8) {
+            break;
+        }
+        image = muiHalveImage(image);
+    }
+    return entry;
+}
+
+bool muiDrawNinePatch(const MuiNinePatch& patch, const MuiRect& rect, float scale, MuiColor tint)
+{
+    if (gRenderer == nullptr) {
+        return false;
+    }
+
+    const PngTexture& png = pngTexture(patch.path);
+    if (png.levels.empty()) {
+        return false;
+    }
+    if (rect.w <= 0.0f || rect.h <= 0.0f) {
+        return true;
+    }
+
+    scale = muiNineScale(rect.w, rect.h, patch.left, patch.top, patch.right, patch.bottom, scale);
+    MuiNineAxis across = muiNineAxis(rect.x, rect.w, png.width, patch.left, patch.right, scale);
+    MuiNineAxis down = muiNineAxis(rect.y, rect.h, png.height, patch.top, patch.bottom, scale);
+
+    gVertices.clear();
+    for (int row = 0; row < 3; row++) {
+        for (int column = 0; column < 3; column++) {
+            float x0 = across.position[column];
+            float x1 = across.position[column + 1];
+            float y0 = down.position[row];
+            float y1 = down.position[row + 1];
+            if (x1 <= x0 || y1 <= y0) {
+                continue;
+            }
+
+            float u0 = across.texture[column];
+            float u1 = across.texture[column + 1];
+            float v0 = down.texture[row];
+            float v1 = down.texture[row + 1];
+            gVertices.push_back(vertex(x0, y0, tint, u0, v0));
+            gVertices.push_back(vertex(x1, y0, tint, u1, v0));
+            gVertices.push_back(vertex(x1, y1, tint, u1, v1));
+            gVertices.push_back(vertex(x0, y0, tint, u0, v0));
+            gVertices.push_back(vertex(x1, y1, tint, u1, v1));
+            gVertices.push_back(vertex(x0, y1, tint, u0, v1));
+        }
+    }
+
+    SDL_Texture* texture = png.levels[muiMipLevel(scale, static_cast<int>(png.levels.size()))];
+    SDL_RenderGeometry(gRenderer, texture, gVertices.data(), static_cast<int>(gVertices.size()), nullptr, 0);
+    return true;
 }
 
 MuiRect muiFitRect(const MuiRect& rect, float width, float height)
