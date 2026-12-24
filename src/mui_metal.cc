@@ -344,7 +344,7 @@ static const char* iconPicturePath(MuiIcon icon)
     }
 }
 
-bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, bool disabled)
+bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, Uint8 alpha)
 {
     // Side of the pictures.
     constexpr float kPictureSize = 256.0f;
@@ -356,7 +356,7 @@ bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, bool disable
 
     // Without ends the whole picture stretches.
     MuiNinePatch picture = { path, 0.0f, 0.0f, 0.0f, 0.0f };
-    return muiDrawNinePatch(picture, { x - size / 2.0f, y - size / 2.0f, size, size }, size / kPictureSize, muiRgb(0xFFFFFF, disabled ? 110 : 255));
+    return muiDrawNinePatch(picture, { x - size / 2.0f, y - size / 2.0f, size, size }, size / kPictureSize, muiRgb(0xFFFFFF, alpha));
 }
 
 void muiDrawScreen(const MuiRect& rect, float dp)

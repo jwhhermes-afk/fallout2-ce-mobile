@@ -81,8 +81,10 @@ void muiDrawGlassKey(const MuiRect& rect, float dp, const MuiKeyState& state, fl
 
 // The icon's drawn picture (green, for dark glass only; cut by
 // tools/pipboy/slice_icons.py), centered at [x], [y]. false - this icon has
-// none, nothing is drawn: `muiDrawIcon`.
-bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, bool disabled = false);
+// none, nothing is drawn: `muiDrawIcon`. [alpha] dims it on a key that can't
+// be used (`kMuiIconDisabledAlpha`).
+inline constexpr Uint8 kMuiIconDisabledAlpha = 110;
+bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, Uint8 alpha = 255);
 
 // Metal frame with screws around a green glass screen; the content goes at
 // least `kMuiScreenPadding` dp from its edges.

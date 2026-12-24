@@ -31,6 +31,7 @@
 #include "message.h"
 #include "mui.h"
 #include "mui_icons.h"
+#include "mui_metal.h"
 #include "mui_notify.h"
 #include "mui_screens.h"
 #include "object.h"
@@ -176,7 +177,6 @@ namespace {
 
     // HUD colors on top of the mobile UI theme.
     const MuiColor kPanelColor = muiRgb(0x0B120D, 200);
-    const MuiColor kActiveColor = muiRgb(0x1D4A26, 230);
     const MuiColor kBulbGreen = muiRgb(0x3CE03C);
     const MuiColor kBulbYellow = muiRgb(0xF0D030);
     const MuiColor kBulbRed = muiRgb(0xE84030);
@@ -184,8 +184,9 @@ namespace {
     const MuiColor kHpYellow = muiRgb(0xFFE040);
     const MuiColor kHpRed = muiRgb(0xFF4A3A);
     const MuiColor kWarning = muiRgb(0xFFB000);
-    // Active hand's slot.
-    const MuiColor kActiveHand = muiRgb(0x1C3A22);
+    // The glass of keys (`muiDrawGlass`), its middle.
+    const MuiColor kGlass = muiRgb(0x091B0F);
+    const MuiColor kGlassLit = muiRgb(0x0F361A);
 
     enum class ButtonLook {
         Normal,
@@ -332,11 +333,20 @@ namespace {
 
     // MARK: Drawing
 
-    void drawPanel(MuiContext& ui, const MuiRect& rect, MuiColor fill, MuiColor border)
+    // Small glass plate over the world with a colored edge.
+    void drawGlassLabel(MuiContext& ui, const MuiRect& rect, MuiColor border)
     {
-        float radius = ui.dp(6.0f);
-        muiFillRoundRect(rect, radius, fill);
-        muiStrokeRoundRect(rect, radius, ui.dp(1.0f), border);
+        muiDrawGlass(rect, ui.dp(1.0f), ui.dp(6.0f));
+        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(1.0f), border);
+    }
+
+    // The icon's picture, [scale] times larger than the line icon drawn in
+    // [color] where there is no picture.
+    void drawGlassIcon(MuiIcon icon, float x, float y, float size, float scale, MuiColor color)
+    {
+        if (!muiDrawIconPicture(icon, x, y, size * scale, color.a)) {
+            muiDrawIcon(icon, x, y, size, color);
+        }
     }
 
     // Label in the largest size (up to [maxSize] dp) that fits, two lines at
@@ -502,8 +512,7 @@ namespace {
         float height = ui.dp(30.0f);
         MuiRect safe = ui.safeRect();
         MuiRect hint = { safe.centerX() - width / 2.0f, safe.y + ui.dp(38.0f), width, height };
-        muiFillRoundRect(hint, ui.dp(6.0f), kPanelColor);
-        muiStrokeRoundRect(hint, ui.dp(6.0f), ui.dp(1.0f), theme.accent);
+        drawGlassLabel(ui, hint, theme.accent);
         muiDrawIcon(MuiIcon::Target, hint.x + padding + iconSize / 2.0f, hint.centerY(), iconSize, theme.accent);
         muiDrawTextAligned(name, { hint.x + padding + iconSize + ui.dp(8.0f), hint.y, width, hint.h }, size, theme.text, MuiAlign::Start, MuiAlign::Center);
     }
@@ -549,14 +558,13 @@ namespace {
         float x = std::clamp(gTooltipAnchor.centerX() - width / 2.0f, safe.x, safe.right() - width);
 
         MuiRect bubble = { x, y, width, height };
-        muiFillRoundRect(bubble, ui.dp(6.0f), theme.panel);
-        muiStrokeRoundRect(bubble, ui.dp(6.0f), ui.dp(1.0f), theme.accent);
+        drawGlassLabel(ui, bubble, theme.accent);
         muiDrawTextAligned(gTooltipText, bubble, size, theme.text, MuiAlign::Center, MuiAlign::Center);
     }
 
-    // Icon button; wide buttons (end turn, end combat) also show the name.
-    // Buttons on a framed group use the regular button fill.
-    void buildButton(MuiContext& ui, HudElementId id, const MuiRect& rect, bool framed)
+    // Icon button: a picture on a glass key. Wide buttons (end turn, end
+    // combat, tactical view) are cream keys with the name next to the icon.
+    void buildButton(MuiContext& ui, HudElementId id, const MuiRect& rect)
     {
         const MuiTheme& theme = muiTheme();
         const ElementInfo& info = kElementInfos[static_cast<int>(id)];
@@ -573,29 +581,26 @@ namespace {
         bool inventoryHasCost = id == HudElementId::Inventory && muiInventoryCost(&inventoryCost, &inventoryBlocked);
         bool unavailable = (id == HudElementId::Pipboy && pipboyUnavailableReason() != PipboyUnavailable::None) || inventoryBlocked;
 
-        MuiColor fill = look == ButtonLook::Active ? kActiveColor : (framed ? theme.button : kPanelColor);
-        MuiColor border = look == ButtonLook::Active ? theme.accent : theme.buttonBorder;
-        MuiColor color = look == ButtonLook::Disabled ? theme.textDim : theme.accent;
-        if (pressed && look != ButtonLook::Disabled) {
-            fill = theme.buttonPressed;
-            border = theme.accent;
-            color = theme.buttonText;
-        }
-
-        drawPanel(ui, rect, fill, border);
+        // One that can't be used now still answers a tap with the reason, so
+        // it goes down too.
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.lit = look == ButtonLook::Active;
+        state.disabled = look == ButtonLook::Disabled || (unavailable && !pressed);
 
         float iconSize = std::min(rect.h * 0.5f, ui.dp(22.0f));
+        float offset;
         if (rect.w > rect.h * 1.5f) {
+            MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
             float iconX = rect.x + ui.dp(8.0f) + iconSize / 2.0f;
-            muiDrawIcon(info.icon, iconX, rect.centerY(), iconSize * 0.8f, color);
-            MuiRect labelRect = { iconX + iconSize / 2.0f + ui.dp(2.0f), rect.y, rect.right() - iconX - iconSize / 2.0f - ui.dp(4.0f), rect.h };
+            muiDrawIcon(info.icon, iconX, rect.centerY() + offset, iconSize * 0.8f, color);
+            MuiRect labelRect = { iconX + iconSize / 2.0f - ui.dp(1.0f), rect.y + offset, rect.right() - iconX - iconSize / 2.0f - ui.dp(5.0f), rect.h };
             drawLabel(ui, labelRect, muiDecodeGameText(text(info.name)), color, 13.0f);
         } else {
-            muiDrawIcon(info.icon, rect.centerX(), rect.centerY(), iconSize, color);
-        }
-
-        if (unavailable) {
-            muiDrawUnavailableOverlay(ui, rect, 6.0f);
+            muiDrawGlassKey(rect, ui.dp(1.0f), state, &offset);
+            if (!muiDrawIconPicture(info.icon, rect.centerX(), rect.centerY() + offset, rect.h * 0.72f, state.disabled ? kMuiIconDisabledAlpha : 255)) {
+                muiDrawIcon(info.icon, rect.centerX(), rect.centerY() + offset, iconSize, state.disabled ? theme.textDim : theme.accent);
+            }
         }
 
         // In combat: what opening the inventory costs (red: not enough).
@@ -650,6 +655,9 @@ namespace {
             return;
         }
 
+        // A long glass in the panel's metal: the numbers' colors are for dark.
+        muiDrawGlass(rect, ui.dp(1.0f), ui.dp(5.0f));
+
         const MuiTheme& theme = muiTheme();
         float numberSize = ui.dp(15.0f);
         float iconSize = ui.dp(14.0f);
@@ -674,8 +682,8 @@ namespace {
         // The bolt, the AP number right after it, the bulbs after room for
         // two digits (they don't move with the number) up to the heart, the
         // heart just before the HP at the right.
-        float x = rect.x + ui.dp(2.0f);
-        muiDrawIcon(MuiIcon::ActionPoints, x + iconSize / 2.0f, rect.centerY(), iconSize, theme.accent);
+        float x = rect.x + ui.dp(6.0f);
+        drawGlassIcon(MuiIcon::ActionPoints, x + iconSize / 2.0f, rect.centerY(), iconSize, 1.25f, theme.accent);
         x += iconSize + gap;
 
         float apNumberWidth = muiTextWidth(U"10", numberSize);
@@ -686,9 +694,9 @@ namespace {
 
         std::u32string hpText = numberText(std::max(hp, 0));
         float hpNumberWidth = muiTextWidth(hpText, numberSize);
-        float hpNumberX = rect.right() - ui.dp(2.0f) - hpNumberWidth;
+        float hpNumberX = rect.right() - ui.dp(6.0f) - hpNumberWidth;
         float heartX = hpNumberX - gap - iconSize;
-        muiDrawIcon(MuiIcon::HitPoints, heartX + iconSize / 2.0f, rect.centerY(), iconSize, theme.accent);
+        drawGlassIcon(MuiIcon::HitPoints, heartX + iconSize / 2.0f, rect.centerY(), iconSize, 1.25f, theme.accent);
         muiDrawTextAligned(hpText, { hpNumberX, rect.y, hpNumberWidth, rect.h }, numberSize, hpColor, MuiAlign::Start, MuiAlign::Center);
 
         // Tall bulbs (8 x 13 dp, narrower when many don't fit) spread over
@@ -751,16 +759,15 @@ namespace {
         }
         updateTooltip(ui, widget, rect, pressed, longPressed, tooltip);
 
-        float radius = ui.dp(8.0f);
-        MuiColor fill = active ? kActiveHand : theme.button;
-        if (pressed) {
-            fill = theme.buttonPressed;
-        }
-        muiFillRoundRect(rect, radius, fill);
-        muiStrokeRoundRect(rect, radius, ui.dp(active ? 2.0f : 1.0f), active ? theme.accent : theme.panelBorder);
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.lit = active;
+        float offset;
+        muiDrawGlassKey(rect, ui.dp(1.0f), state, &offset);
 
-        Uint8 alpha = active && !info.disabled ? 255 : 128;
-        MuiRect inner = rect.inset(ui.dp(6.0f), ui.dp(4.0f));
+        Uint8 alpha = info.disabled ? 128 : (active ? 255 : 180);
+        MuiRect inner = rect.inset(ui.dp(8.0f), ui.dp(6.0f));
+        inner.y += offset;
 
         // The name under it all, up to two lines (a word longer than the
         // slot smaller, then cut at its edge).
@@ -790,7 +797,7 @@ namespace {
             }
         } else {
             float iconSize = std::min(art.h, ui.dp(28.0f));
-            muiDrawIcon(hand == HAND_LEFT ? MuiIcon::Fist : MuiIcon::Kick, art.centerX(), art.centerY(), iconSize, theme.accent.withAlpha(alpha));
+            drawGlassIcon(hand == HAND_LEFT ? MuiIcon::Fist : MuiIcon::Kick, art.centerX(), art.centerY(), iconSize, 1.2f, theme.accent.withAlpha(alpha));
         }
 
         if (ammo) {
@@ -931,8 +938,8 @@ namespace {
         float costSize = ui.dp(13.0f);
         float boltSize = ui.dp(12.0f);
         float costIndent = ui.dp(5.0f);
-        float padding = ui.dp(7.0f);
-        float iconGap = ui.dp(3.0f);
+        float padding = ui.dp(9.0f);
+        float iconGap = ui.dp(4.0f);
         float costGap = ui.dp(2.0f);
         float iconSize = std::min(strip.h * 0.5f, ui.dp(16.0f));
         std::vector<float> labelSizes;
@@ -957,8 +964,8 @@ namespace {
             labelSizes.push_back(labelSize);
         }
 
-        // A mode and its aimed one (next to it) as a pair: 2 dp apart, their
-        // facing corners less round; 6 dp between the rest.
+        // A mode and its aimed one (next to it) as a pair: 2 dp apart; 6 dp
+        // between the rest.
         std::vector<bool> pairStarts;
         for (size_t index = 0; index < chips.size(); index++) {
             pairStarts.push_back(chips[index].kind == ChipKind::Mode
@@ -1039,23 +1046,28 @@ namespace {
             bool tapped = ui.touchable("hud.mode." + std::to_string(index), touchRect, &pressed);
 
             // The name and the lightning as the HUD's icons, the AP as the
-            // inventory's values. A mode whose aimed one is chosen is lit as
-            // the active hand: framed, its fill.
+            // inventory's values. The chosen mode's glass is lit; one whose
+            // aimed one is chosen is only framed.
             bool parent = pairStarts[index] && chips[index + 1].selected;
-            MuiColor fill = pressed ? theme.buttonPressed : (chip.selected ? theme.buttonPrimary : (parent ? kActiveHand : theme.button));
-            MuiColor border = chip.selected || pressed || parent ? theme.accent : (chip.warning ? kWarning : theme.buttonBorder);
-            MuiColor color = chip.selected && !pressed ? theme.buttonPrimaryText : (chip.warning ? kWarning : theme.accent);
-            MuiColor costColor = chip.selected && !pressed ? theme.buttonPrimaryText : (chip.warning ? kWarning : theme.text);
-            float round = ui.dp(6.0f);
-            float facing = ui.dp(3.0f);
-            float leftRound = index > 0 && pairStarts[index - 1] ? facing : round;
-            float rightRound = pairStarts[index] ? facing : round;
-            muiFillRoundRect(chipRect, leftRound, rightRound, fill);
-            muiStrokeRoundRect(chipRect, leftRound, rightRound, ui.dp(chip.warning || parent ? 2.0f : 1.0f), border);
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.lit = chip.selected;
+            float down;
+            muiDrawGlassKey(chipRect, ui.dp(1.0f), state, &down);
+            if (chip.warning || parent) {
+                MuiRect edge = chipRect.inset(std::min(ui.dp(4.5f), chipRect.h * 0.12f));
+                edge.y += down;
+                edge.h -= down;
+                muiStrokeRoundRect(edge, ui.dp(5.0f), ui.dp(1.5f), chip.warning ? kWarning : theme.accent);
+            }
+            MuiColor fill = chip.selected ? kGlassLit : kGlass;
+            MuiColor color = chip.warning ? kWarning : theme.accent;
+            MuiColor costColor = chip.warning ? kWarning : theme.text;
+            chipRect.y += down;
 
             float x = chipRect.x + padding;
             if (chip.icon != MuiIcon::Count) {
-                muiDrawIcon(chip.icon, x + iconSize / 2.0f, chipRect.centerY(), iconSize, color);
+                drawGlassIcon(chip.icon, x + iconSize / 2.0f, chipRect.centerY(), iconSize, 1.1f, color);
                 x += iconSize;
             }
             if (!chip.label.empty()) {
@@ -1150,7 +1162,7 @@ namespace {
             };
 
             MuiRect chip = { x, rect.y, widths[index], rect.h };
-            drawPanel(ui, chip, kPanelColor, color);
+            drawGlassLabel(ui, chip, color);
             muiDrawTextAligned(texts[index], chip, size, color, MuiAlign::Center, MuiAlign::Center);
             x += widths[index] + gap;
         }
@@ -1178,9 +1190,9 @@ namespace {
     {
         const MuiTheme& theme = muiTheme();
         float size = ui.dp(14.0f);
-        float padding = ui.dp(10.0f);
+        float padding = ui.dp(kMuiScreenPadding);
 
-        drawPanel(ui, rect, muiRgb(0x0B120D, 225), theme.panelBorder);
+        muiDrawScreen(rect, ui.dp(1.0f));
 
         std::vector<std::string> messages(gMessages.begin(), gMessages.end());
         MuiRect content = rect.inset(padding);
@@ -1503,7 +1515,6 @@ namespace {
 
     void HudScreen::build(MuiContext& ui)
     {
-        const MuiTheme& theme = muiTheme();
         gElementRects.clear();
         gTooltipVisible = false;
         gOutputWidth = ui.screenRect().w;
@@ -1576,7 +1587,7 @@ namespace {
                 continue;
             }
 
-            // Terminal panel under the group (its loose lines over it).
+            // Metal panel under the group (its loose lines over it).
             if (group.framed) {
                 MuiRect panel = {
                     groupRect.x + group.panel.x,
@@ -1584,8 +1595,7 @@ namespace {
                     static_cast<float>(group.panel.width),
                     static_cast<float>(group.panel.height),
                 };
-                muiFillRoundRect(panel, ui.dp(theme.radius), kPanelColor);
-                muiStrokeRoundRect(panel, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.panelBorder);
+                muiDrawPlate(panel, ui.dp(1.0f), true);
             }
 
             for (const HudPlacedElement& element : group.elements) {
@@ -1614,10 +1624,10 @@ namespace {
                     buildIndicators(ui, rect);
                     break;
                 case HudElementId::PartyOrders:
-                    buildButton(ui, element.id, rect, group.framed);
+                    buildButton(ui, element.id, rect);
                     break;
                 default:
-                    buildButton(ui, element.id, rect, group.framed);
+                    buildButton(ui, element.id, rect);
                     break;
                 }
             }
