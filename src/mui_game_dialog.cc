@@ -763,7 +763,12 @@ namespace {
             drawTextKey(ui, row, pressed, &down);
             float middle = row.centerY() + down;
 
-            muiDrawIcon(kPartySettingIcons[setting], row.x + padding + iconSize / 2.0f, middle, iconSize, customizable ? theme.accent : theme.textDim);
+            // The picture takes some of the paddings: its details need the size.
+            MuiIcon icon = kPartySettingIcons[setting];
+            float iconX = row.x + padding + iconSize / 2.0f;
+            if (!muiDrawIconPicture(icon, iconX, middle, iconSize + padding * 0.8f, customizable ? 255 : kMuiIconDisabledAlpha)) {
+                muiDrawIcon(icon, iconX, middle, iconSize, customizable ? theme.accent : theme.textDim);
+            }
 
             MuiRect text = { textX, row.y, textWidth, row.h };
             std::u32string name = muiDecodeGameText(gameDialogPartyControlSettingName(setting));

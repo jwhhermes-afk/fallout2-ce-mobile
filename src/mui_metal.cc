@@ -359,6 +359,22 @@ static const char* iconPicturePath(MuiIcon icon)
         return "art\\intrface\\pip_icon_hand.png";
     case MuiIcon::Weight:
         return "art\\intrface\\pip_icon_weight.png";
+    case MuiIcon::Talk:
+        return "art\\intrface\\pip_icon_talk.png";
+    case MuiIcon::Barter:
+        return "art\\intrface\\pip_icon_barter.png";
+    case MuiIcon::Review:
+        return "art\\intrface\\pip_icon_review.png";
+    case MuiIcon::PartyOrders:
+        return "art\\intrface\\pip_icon_party.png";
+    case MuiIcon::Burst:
+        return "art\\intrface\\pip_icon_burst.png";
+    case MuiIcon::Spread:
+        return "art\\intrface\\pip_icon_distance.png";
+    case MuiIcon::Target:
+        return "art\\intrface\\pip_icon_target.png";
+    case MuiIcon::Stimpak:
+        return "art\\intrface\\pip_icon_stimpak.png";
     default:
         return nullptr;
     }
