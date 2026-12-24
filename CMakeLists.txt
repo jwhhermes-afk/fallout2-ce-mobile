@@ -84,6 +84,10 @@ set(FALLOUT_ENGINE_SOURCES
     "src/cache.h"
     "src/ce_save_game.cc"
     "src/ce_save_game.h"
+    "src/card_art.cc"
+    "src/card_art.h"
+    "src/card_art_ink.cc"
+    "src/card_art_ink.h"
     "src/character_editor.cc"
     "src/character_editor.h"
     "src/character_selector.cc"
@@ -434,8 +438,6 @@ set(FALLOUT_PLATFORM_SOURCES
     "src/mui_screens.h"
     "src/mui_draw.cc"
     "src/mui_draw.h"
-    "src/mui_line_art.cc"
-    "src/mui_line_art.h"
     "src/mui_metal.cc"
     "src/mui_metal.h"
     "src/mui_nine_patch.cc"
@@ -944,7 +946,7 @@ if(UNIX AND NOT ANDROID AND NOT IOS AND NOT CMAKE_SYSTEM_NAME MATCHES "Emscripte
     ce_add_test(dfile_test "src/dfile.cc" "src/platform_compat.cc")
     target_link_libraries(dfile_test fpattern_windows::fpattern_windows ${ZLIB_LIBRARIES} ${SDL2_LIBRARIES})
     ce_add_test(mui_screen_plan_test "src/mui_screen_plan.cc")
-    ce_add_test(mui_line_art_test "src/mui_line_art.cc")
+    ce_add_test(card_art_ink_test "src/card_art_ink.cc")
     ce_add_test(mui_nine_patch_test "src/mui_nine_patch.cc")
     ce_add_test(sfall_global_vars_test "src/sfall_global_vars.cc")
     target_compile_options(sfall_global_vars_test PRIVATE -fsanitize=alignment -fno-sanitize-recover=alignment)

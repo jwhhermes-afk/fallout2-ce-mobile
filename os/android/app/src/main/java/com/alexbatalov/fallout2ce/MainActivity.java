@@ -125,6 +125,7 @@ public class MainActivity extends SDLActivity {
         UpdateManager.initialize(this);
         registerUpdateReceiver();
         super.onCreate(savedInstanceState);
+        CardArt.restoreState(savedInstanceState);
 
         // Not this game: the list of games (the game failed at its last
         // start, or isn't there while others are), or the import screen
@@ -480,6 +481,35 @@ public class MainActivity extends SDLActivity {
                 finish();
             }
         });
+    }
+
+    // Called from native code (card_art.cc): the choice of a picture for the
+    // character screen, kept at [path].
+    public void chooseCardArt(String path) {
+        runOnUiThread(() -> CardArt.choose(this, path));
+    }
+
+    // Called from native code (card_art.cc): a picture (PNG) to the gallery.
+    public boolean saveToGallery(String name, byte[] png) {
+        return CardArt.saveToGallery(this, name, png);
+    }
+
+    // card_art.cc: the chosen picture's lines written to [path].
+    static native boolean nativeSetCardArt(String path, int[] pixels, int width, int height);
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        CardArt.saveState(state);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == CardArt.REQUEST) {
+            CardArt.chosen(this, resultCode == RESULT_OK && data != null ? data.getData() : null);
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     // Debug builds: the game's command line from the launch intent, for

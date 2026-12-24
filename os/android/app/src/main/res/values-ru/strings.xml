@@ -126,4 +126,7 @@
     <string name="games_folder_moving">Переношу игру…</string>
     <string name="games_folder_progress">%1$s из %2$s</string>
     <string name="games_folder_no_space">Не хватает свободного места: нужно ещё %s.</string>
+    <string name="card_art_saved">Сохранено в галерею, альбом %s</string>
+    <string name="card_art_failed">Эта картинка не подходит: на ней не нашлось линий</string>
+    <string name="card_art_no_picker">Нет приложения, чтобы выбрать картинку</string>
 </resources>

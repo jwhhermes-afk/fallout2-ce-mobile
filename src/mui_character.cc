@@ -13,6 +13,7 @@
 #include "platform/web/window.h"
 #endif
 
+#include "card_art.h"
 #include "character_editor.h"
 #include "color.h"
 #include "critter.h"
@@ -53,6 +54,10 @@ namespace {
     constexpr int kTextUntag = 197;
     constexpr int kTextTraits = 198;
     constexpr int kTextAppearance = 445;
+    constexpr int kTextSavePicture = 525;
+    constexpr int kTextReplacePicture = 526;
+    constexpr int kTextRestorePicture = 527;
+    constexpr int kTextPictureNotSaved = 528;
     constexpr int kTextRace = 446;
     constexpr int kTextStyle = 447;
     constexpr int kTextGender = 448;
@@ -248,6 +253,7 @@ namespace {
         void buildFolder(MuiContext& ui, const MuiRect& rect);
         void buildTraits(MuiContext& ui, const MuiRect& rect);
         void buildAppearance(MuiContext& ui, const MuiRect& rect);
+        void pictureMenu(const CharacterEditorCard& card, const MuiRect& rect);
         void buildCard(MuiContext& ui, const MuiRect& rect, const CharacterEditorCard& card, const std::string& id, std::string* key, bool hero = false);
         void buildPerkPanel(MuiContext& ui);
         void buildNameEditor(MuiContext& ui);
@@ -1577,6 +1583,35 @@ namespace {
         }
     }
 
+    // The card's picture tapped: the player's own instead of the game's.
+    void CharacterScreen::pictureMenu(const CharacterEditorCard& card, const MuiRect& rect)
+    {
+        std::vector<MuiActionItem> items(3);
+        items[0].icon = MuiIcon::QuickSave;
+        items[0].label = ceText(kTextSavePicture, "Save to gallery");
+        items[1].icon = MuiIcon::QuickLoad;
+        items[1].label = ceText(kTextReplacePicture, "Replace picture");
+        items[2].icon = MuiIcon::Back;
+        items[2].label = ceText(kTextRestorePicture, "Game's picture");
+        items[2].enabled = cardArtExists(card.frmId);
+
+        muiShowActionList("character.picture", items, rect, rect, [frmId = card.frmId, name = gameText(card.title.c_str())](int index) {
+            switch (index) {
+            case 0:
+                if (!cardArtSaveOriginal(frmId, name)) {
+                    muiNotify(muiText(kTextPictureNotSaved, "The picture couldn't be saved"), MuiNoticeKind::Warning);
+                }
+                break;
+            case 1:
+                cardArtChoose(frmId);
+                break;
+            case 2:
+                cardArtRemove(frmId);
+                break;
+            }
+        });
+    }
+
     // Card: the game's picture drawn in the interface's color (the hero
     // turning for his appearance), title, subtitle, description (scrolls
     // when long).
@@ -1605,6 +1640,9 @@ namespace {
             float pictureHeight = std::min(content.w * height / width, content.h * 0.42f);
             MuiRect pictureRect = muiFitRect({ content.x, y, content.w, pictureHeight }, static_cast<float>(width), static_cast<float>(height));
             muiDrawTexture(picture, pictureRect, theme.accent);
+            if (cardArtCanChoose() && ui.touchable(id + ".picture", pictureRect)) {
+                pictureMenu(card, pictureRect);
+            }
             y += pictureHeight + ui.dp(8.0f);
         }
 

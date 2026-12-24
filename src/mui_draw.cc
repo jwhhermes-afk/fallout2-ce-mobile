@@ -11,12 +11,12 @@
 #include <lodepng.h>
 
 #include "art.h"
+#include "card_art.h"
 #include "color.h"
 #include "db.h"
 #include "debug.h"
 #include "game_charset.h"
 #include "mui_icons.h"
-#include "mui_line_art.h"
 #include "mui_nine_patch.h"
 #include "settings.h"
 #include "svga.h"
@@ -119,6 +119,8 @@ namespace {
 
     // Line drawings (skilldex pictures) by fid.
     std::map<int, ArtTexture> gLineArtTextures;
+    // `cardArtVersion` they were made at.
+    unsigned int gLineArtVersion = 0;
 
     struct IndexedTexture {
         ArtTexture base;
@@ -470,6 +472,16 @@ SDL_BlendMode muiPremultipliedBlendMode()
         SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
 }
 
+static void resetLineArtTextures()
+{
+    for (auto& entry : gLineArtTextures) {
+        if (entry.second.texture != nullptr) {
+            SDL_DestroyTexture(entry.second.texture);
+        }
+    }
+    gLineArtTextures.clear();
+}
+
 void muiDrawReset()
 {
     gDrawGeneration++;
@@ -502,12 +514,7 @@ void muiDrawReset()
     }
     gPictureTextures.clear();
 
-    for (auto& entry : gLineArtTextures) {
-        if (entry.second.texture != nullptr) {
-            SDL_DestroyTexture(entry.second.texture);
-        }
-    }
-    gLineArtTextures.clear();
+    resetLineArtTextures();
 
     for (auto& entry : gAtlases) {
         if (entry.second->texture != nullptr) {
@@ -1199,21 +1206,32 @@ bool muiPictureRgba(const FrmId& frmId, std::vector<unsigned char>& rgba, int* w
     return true;
 }
 
+static SDL_Texture* uploadLineArt(ArtTexture& entry, const std::vector<Uint32>& pixels, int width, int height)
+{
+    entry.texture = SDL_CreateTexture(gRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, width, height);
+    if (entry.texture == nullptr) {
+        return nullptr;
+    }
+    SDL_SetTextureBlendMode(entry.texture, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureScaleMode(entry.texture, SDL_ScaleModeLinear);
+    SDL_UpdateTexture(entry.texture, nullptr, pixels.data(), width * 4);
+    entry.width = width;
+    entry.height = height;
+    return entry.texture;
+}
+
 SDL_Texture* muiLineArtTexture(const FrmId& frmId, int* width, int* height)
 {
     if (gRenderer == nullptr) {
         return nullptr;
     }
 
-    // Enlarged pictures take a megabyte or two each: only the recent ones stay.
-    constexpr size_t kKeptPictures = 24;
-    if (gLineArtTextures.size() >= kKeptPictures && gLineArtTextures.count(frmId.fid()) == 0) {
-        for (auto& [fid, picture] : gLineArtTextures) {
-            if (picture.texture != nullptr) {
-                SDL_DestroyTexture(picture.texture);
-            }
-        }
-        gLineArtTextures.clear();
+    // The player's pictures are large: only the recent ones are kept.
+    constexpr size_t kKeptPictures = 16;
+    if (gLineArtVersion != cardArtVersion()
+        || (gLineArtTextures.size() >= kKeptPictures && gLineArtTextures.count(frmId.fid()) == 0)) {
+        gLineArtVersion = cardArtVersion();
+        resetLineArtTextures();
     }
 
     ArtTexture& entry = gLineArtTextures[frmId.fid()];
@@ -1221,6 +1239,16 @@ SDL_Texture* muiLineArtTexture(const FrmId& frmId, int* width, int* height)
         *width = entry.width;
         *height = entry.height;
         return entry.texture;
+    }
+
+    // The player's own picture first.
+    std::vector<unsigned char> alpha;
+    if (cardArtLoad(frmId, alpha, width, height)) {
+        std::vector<Uint32> pixels(alpha.size());
+        for (size_t index = 0; index < pixels.size(); index++) {
+            pixels[index] = (static_cast<Uint32>(alpha[index]) << 24) | 0x00FFFFFF;
+        }
+        return uploadLineArt(entry, pixels, *width, *height);
     }
 
     CacheEntry* handle;
@@ -1237,45 +1265,31 @@ SDL_Texture* muiLineArtTexture(const FrmId& frmId, int* width, int* height)
         return nullptr;
     }
 
-    // The game's color table, so fades don't matter.
-    float tones[256];
-    tones[0] = -1.0f;
+    // Ink is what is much darker than the paper (the game's color table, so
+    // fades don't matter): opaque below the paper's darkest tones, fading
+    // out towards them.
+    constexpr float kInk = 27.0f;
+    constexpr float kPaper = 72.0f;
+    Uint32 colors[256];
+    colors[0] = 0;
     for (int index = 1; index < 256; index++) {
         float r = _cmap[index * 3] * 4.0f;
         float g = _cmap[index * 3 + 1] * 4.0f;
         float b = _cmap[index * 3 + 2] * 4.0f;
-        tones[index] = 0.299f * r + 0.587f * g + 0.114f * b;
+        float luminance = 0.299f * r + 0.587f * g + 0.114f * b;
+        float alpha = std::clamp((kPaper - luminance) / (kPaper - kInk), 0.0f, 1.0f);
+        colors[index] = (static_cast<Uint32>(alpha * 255.0f + 0.5f) << 24) | 0x00FFFFFF;
     }
 
-    std::vector<float> luminance(static_cast<size_t>(artWidth) * artHeight);
-    for (size_t index = 0; index < luminance.size(); index++) {
-        luminance[index] = tones[data[index]];
+    std::vector<Uint32> pixels(static_cast<size_t>(artWidth) * artHeight);
+    for (size_t index = 0; index < pixels.size(); index++) {
+        pixels[index] = colors[data[index]];
     }
     artUnlock(handle);
 
-    // About the size it's shown at on a tablet, drawn once.
-    constexpr int kScale = 5;
-    std::vector<unsigned char> ink = muiSmoothLineArt(luminance, artWidth, artHeight, kScale);
-    int textureWidth = artWidth * kScale;
-    int textureHeight = artHeight * kScale;
-    std::vector<Uint32> pixels(ink.size());
-    for (size_t index = 0; index < pixels.size(); index++) {
-        pixels[index] = (static_cast<Uint32>(ink[index]) << 24) | 0x00FFFFFF;
-    }
-
-    entry.texture = SDL_CreateTexture(gRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, textureWidth, textureHeight);
-    if (entry.texture == nullptr) {
-        return nullptr;
-    }
-    SDL_SetTextureBlendMode(entry.texture, SDL_BLENDMODE_BLEND);
-    SDL_SetTextureScaleMode(entry.texture, SDL_ScaleModeLinear);
-    SDL_UpdateTexture(entry.texture, nullptr, pixels.data(), textureWidth * 4);
-
-    entry.width = artWidth;
-    entry.height = artHeight;
     *width = artWidth;
     *height = artHeight;
-    return entry.texture;
+    return uploadLineArt(entry, pixels, artWidth, artHeight);
 }
 
 void muiDrawTexture(SDL_Texture* texture, const MuiRect& rect, MuiColor tint)

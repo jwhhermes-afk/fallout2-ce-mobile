@@ -432,6 +432,12 @@
 {523}{}{Открывать двери на пути}
 {524}{}{Вне боя, как при касании двери}
 
+# The character screen's picture: the player's own instead of the game's.
+{525}{}{Сохранить в галерею}
+{526}{}{Заменить рисунок}
+{527}{}{Вернуть рисунок игры}
+{528}{}{Не удалось сохранить рисунок}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s не может подобрать предмет.}

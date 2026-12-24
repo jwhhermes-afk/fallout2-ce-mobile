@@ -430,6 +430,12 @@
 {523}{}{Open doors on the way}
 {524}{}{Out of combat, as a tap on the door would}
 
+# The character screen's picture: the player's own instead of the game's.
+{525}{}{Save to gallery}
+{526}{}{Replace picture}
+{527}{}{Game's picture}
+{528}{}{The picture couldn't be saved}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s cannot pick up the item.}
