@@ -386,6 +386,24 @@ static const char* iconPicturePath(MuiIcon icon)
         return "art\\intrface\\pip_icon_target.png";
     case MuiIcon::Stimpak:
         return "art\\intrface\\pip_icon_stimpak.png";
+    case MuiIcon::Lockpick:
+        return "art\\intrface\\pip_icon_lockpick.png";
+    case MuiIcon::Steal:
+        return "art\\intrface\\pip_icon_steal.png";
+    case MuiIcon::Traps:
+        return "art\\intrface\\pip_icon_traps.png";
+    case MuiIcon::Science:
+        return "art\\intrface\\pip_icon_science.png";
+    case MuiIcon::Repair:
+        return "art\\intrface\\pip_icon_repair.png";
+    case MuiIcon::Holster:
+        return "art\\intrface\\pip_icon_holster.png";
+    case MuiIcon::Regroup:
+        return "art\\intrface\\pip_icon_regroup.png";
+    case MuiIcon::AutoLoot:
+        return "art\\intrface\\pip_icon_auto_loot.png";
+    case MuiIcon::Reload:
+        return "art\\intrface\\pip_icon_reload.png";
     default:
         return nullptr;
     }

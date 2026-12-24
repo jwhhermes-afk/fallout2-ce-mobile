@@ -1067,7 +1067,13 @@ namespace {
 
             float x = chipRect.x + padding;
             if (chip.icon != MuiIcon::Count) {
-                drawGlassIcon(chip.icon, x + iconSize / 2.0f, chipRect.centerY(), iconSize, 1.1f, color);
+                // Reload stays a line icon: it turns red when the weapon is
+                // empty, a picture can't.
+                if (chip.icon == MuiIcon::Reload) {
+                    muiDrawIcon(chip.icon, x + iconSize / 2.0f, chipRect.centerY(), iconSize, color);
+                } else {
+                    drawGlassIcon(chip.icon, x + iconSize / 2.0f, chipRect.centerY(), iconSize, 1.1f, color);
+                }
                 x += iconSize;
             }
             if (!chip.label.empty()) {
