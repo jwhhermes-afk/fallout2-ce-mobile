@@ -13,6 +13,7 @@
 #include "kb.h"
 #include "message.h"
 #include "mui_icons.h"
+#include "mui_metal.h"
 #include "object.h"
 #include "proto_types.h"
 #include "settings.h"
@@ -108,6 +109,7 @@ namespace {
         }
 
     private:
+        void buildSum(MuiContext& ui, const BarterView& view, const std::u32string& title, int value, const MuiRect& header, const MuiRect& sum);
         void buildList(MuiContext& ui, const BarterView& view, int list, int columns, const MuiRect& rect);
         void buildPartyTabs(MuiContext& ui, const BarterView& view, const MuiRect& rect);
         void handleTap(int list, Object* item);
@@ -128,15 +130,26 @@ namespace {
         return muiDecodeUtf8(std::to_string(value).c_str());
     }
 
+    // Glass for a line of text on the metal; what the text gets of it is
+    // returned. A little lower than [rect], as the keys beside it.
+    MuiRect drawGauge(MuiContext& ui, const MuiRect& rect)
+    {
+        muiDrawGlass(rect.inset(0.0f, ui.dp(1.0f)), ui.dp(1.0f), ui.dp(5.0f));
+        return rect.inset(ui.dp(8.0f), 0.0f);
+    }
+
     // [text] after the weight icon, as the other screens show weight: at the
-    // start of [rect] or centered in it.
+    // start of [rect], centered in it or at its end. Long ones get smaller.
     void drawWeight(MuiContext& ui, const std::u32string& text, const MuiRect& rect, float size, MuiColor color, MuiAlign horizontal)
     {
-        float iconSize = size;
+        float iconSize = size * 1.3f;
         float gap = ui.dp(5.0f);
+        size = muiFitTextSize(text, rect.w - iconSize - gap, size, ui.dp(8.0f));
         float width = iconSize + gap + muiTextWidth(text, size);
         float x = horizontal == MuiAlign::Center ? rect.centerX() - width / 2.0f : (horizontal == MuiAlign::End ? rect.right() - width : rect.x);
-        muiDrawIcon(MuiIcon::Weight, x + iconSize / 2.0f, rect.centerY(), iconSize, color);
+        if (!muiDrawIconPicture(MuiIcon::Weight, x + iconSize / 2.0f, rect.centerY(), iconSize)) {
+            muiDrawIcon(MuiIcon::Weight, x + iconSize / 2.0f, rect.centerY(), size, color);
+        }
         muiDrawTextAligned(text, { x + iconSize + gap, rect.y, width, rect.h }, size, color, MuiAlign::Start, MuiAlign::Center);
     }
 
@@ -148,6 +161,9 @@ namespace {
         if (!barterGetView(&view)) {
             return;
         }
+
+        ui.metal = true;
+        ui.glassTabs = true;
 
         // Opaque over the map, or a window over it.
         MuiScreenFrame frame = muiScreenFrame(ui, kBackground);
@@ -212,14 +228,13 @@ namespace {
         if (!view.partyMemberBarter) {
             bartererName += U"  $" + number(itemGetTotalCaps(view.barterer));
         }
-        muiDrawTextAligned(bartererName, { bartererX, headerY, sideWidth, rowHeight }, nameSize, theme.accent, MuiAlign::Start, MuiAlign::Center);
+        MuiRect nameRect = drawGauge(ui, { bartererX, headerY, sideWidth, rowHeight });
+        muiDrawTextAligned(bartererName, nameRect, muiFitTextSize(bartererName, nameRect.w, nameSize, ui.dp(9.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
 
-        // Table titles, filters.
-        float titleSize = ui.dp(tall ? 13.0f : 12.0f);
-        std::u32string offerTitle = muiDecodeGameText(text(kTextYourOffer, "OFFER"));
-        std::u32string requestTitle = muiDecodeGameText(text(kTextRequest, "REQUEST"));
-        muiDrawTextAligned(offerTitle, { offerX, headerY, unit, rowHeight }, muiFitTextSize(offerTitle, unit, titleSize, ui.dp(9.0f)), theme.textDim, MuiAlign::Center, MuiAlign::Center);
-        muiDrawTextAligned(requestTitle, { requestX, headerY, unit, rowHeight }, muiFitTextSize(requestTitle, unit, titleSize, ui.dp(9.0f)), theme.textDim, MuiAlign::Center, MuiAlign::Center);
+        // Table titles and prices (weights when bartering with a party
+        // member), filters.
+        buildSum(ui, view, muiDecodeGameText(text(kTextYourOffer, "OFFER")), view.offerValue, { offerX, headerY, unit, rowHeight }, { offerX, filterY, unit, filterHeight });
+        buildSum(ui, view, muiDecodeGameText(text(kTextRequest, "REQUEST")), view.requestValue, { requestX, headerY, unit, rowHeight }, { requestX, filterY, unit, filterHeight });
         muiItemFilterRow(ui, "barter.filter.player", { playerX, filterY, sideWidth, filterHeight }, &playerFilter);
         muiItemFilterRow(ui, "barter.filter.barterer", { bartererX, filterY, sideWidth, filterHeight }, &bartererFilter);
 
@@ -235,8 +250,7 @@ namespace {
         buildList(ui, view, LIST_BARTERER_TABLE, 1, { requestX, listY, unit, listHeight });
         buildList(ui, view, LIST_BARTERER, sideColumns, { bartererX, listY, sideWidth, listHeight });
 
-        // Totals: player's weight and money (and of the shown category), table
-        // prices (weights when bartering with a party member).
+        // Totals: player's weight and money (and of the shown category).
         float infoSize = ui.dp(tall ? 15.0f : 12.0f);
         int weight = objectGetInventoryWeight(view.dude);
         int carry = critterGetStat(view.dude, STAT_CARRY_WEIGHT);
@@ -244,18 +258,7 @@ namespace {
         if (playerFilter.filter != MuiItemFilter::All) {
             playerInfo += U"  (" + number(muiItemsWeight(lists[LIST_PLAYER])) + U")";
         }
-        drawWeight(ui, playerInfo, { playerX, buttonY, sideWidth, buttonHeight }, infoSize, theme.textDim, MuiAlign::Start);
-
-        float tableInfoSize = ui.dp(tall ? 16.0f : 13.0f);
-        MuiRect offerInfo = { offerX, filterY, unit, filterHeight };
-        MuiRect requestInfo = { requestX, filterY, unit, filterHeight };
-        if (view.partyMemberBarter) {
-            drawWeight(ui, number(view.offerValue), offerInfo, tableInfoSize, theme.text, MuiAlign::Center);
-            drawWeight(ui, number(view.requestValue), requestInfo, tableInfoSize, theme.text, MuiAlign::Center);
-        } else {
-            muiDrawTextAligned(U"$" + number(view.offerValue), offerInfo, tableInfoSize, theme.text, MuiAlign::Center, MuiAlign::Center);
-            muiDrawTextAligned(U"$" + number(view.requestValue), requestInfo, tableInfoSize, theme.text, MuiAlign::Center, MuiAlign::Center);
-        }
+        drawWeight(ui, playerInfo, drawGauge(ui, { playerX, buttonY, sideWidth, buttonHeight }), infoSize, theme.text, MuiAlign::Start);
 
         // The trader as the player: weight / carry weight (and of the shown
         // category), at the right.
@@ -264,7 +267,7 @@ namespace {
         if (bartererFilter.filter != MuiItemFilter::All) {
             bartererInfo += U"  (" + number(muiItemsWeight(lists[LIST_BARTERER])) + U")";
         }
-        drawWeight(ui, bartererInfo, { bartererX, buttonY, sideWidth, buttonHeight }, infoSize, over ? kMuiOverLimit : theme.textDim, MuiAlign::End);
+        drawWeight(ui, bartererInfo, drawGauge(ui, { bartererX, buttonY, sideWidth, buttonHeight }), infoSize, over ? kMuiOverLimit : theme.text, MuiAlign::End);
 
         // Offer under both tables.
         MuiRect offerRect = { offerX, buttonY, requestX + unit - offerX, buttonHeight };
@@ -276,6 +279,25 @@ namespace {
         drawDragged(ui, view);
     }
 
+    // One glass over both rows of a table's column: its title and price.
+    void BarterScreen::buildSum(MuiContext& ui, const BarterView& view, const std::u32string& title, int value, const MuiRect& header, const MuiRect& sum)
+    {
+        const MuiTheme& theme = muiTheme();
+        muiDrawGlass({ header.x, header.y + ui.dp(1.0f), header.w, sum.bottom() - header.y - ui.dp(2.0f) }, ui.dp(1.0f), ui.dp(5.0f));
+
+        MuiRect titleRect = header.inset(ui.dp(5.0f), 0.0f);
+        muiDrawTextAligned(title, titleRect, muiFitTextSize(title, titleRect.w, ui.dp(tall ? 13.0f : 12.0f), ui.dp(8.0f)), theme.textDim, MuiAlign::Center, MuiAlign::Center);
+
+        MuiRect sumRect = sum.inset(ui.dp(5.0f), 0.0f);
+        float size = ui.dp(tall ? 16.0f : 13.0f);
+        if (view.partyMemberBarter) {
+            drawWeight(ui, number(value), sumRect, size, theme.text, MuiAlign::Center);
+        } else {
+            std::u32string price = U"$" + number(value);
+            muiDrawTextAligned(price, sumRect, muiFitTextSize(price, sumRect.w, size, ui.dp(8.0f)), theme.text, MuiAlign::Center, MuiAlign::Center);
+        }
+    }
+
     void BarterScreen::buildPartyTabs(MuiContext& ui, const BarterView& view, const MuiRect& rect)
     {
         const MuiTheme& theme = muiTheme();
@@ -283,7 +305,7 @@ namespace {
 
         // Only the player: just the name.
         if (view.party.size() <= 1) {
-            muiDrawTextAligned(muiDecodeGameText(objectGetName(view.dude)), rect, ui.dp(tall ? 16.0f : 14.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
+            muiDrawTextAligned(muiDecodeGameText(objectGetName(view.dude)), drawGauge(ui, rect), ui.dp(tall ? 16.0f : 14.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
             return;
         }
 
@@ -304,18 +326,22 @@ namespace {
             // Tabs of other members are drop targets for player's items.
             bool reachable = inventoryPartyMemberIsReachable(view.party[index]);
             bool target = dragFromPlayer && !active && reachable;
-            MuiColor fill = pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button);
-            MuiColor color = active && !pressed ? theme.buttonPrimaryText : theme.accent;
-            muiFillRoundRect(tab, ui.dp(5.0f), fill);
-            muiStrokeRoundRect(tab, ui.dp(5.0f), ui.dp(target ? 2.0f : 1.0f), target || active ? theme.accent : theme.buttonBorder);
-
-            MuiRect label = tab.inset(ui.dp(4.0f), 0.0f);
-            muiPushClip(label);
-            muiDrawTextAligned(muiDecodeGameText(objectGetName(view.party[index])), label, ui.dp(tall ? 14.0f : 12.0f), color, MuiAlign::Center, MuiAlign::Center);
-            muiPopClip();
-            if (!reachable) {
-                muiDrawUnavailableOverlay(ui, tab, 5.0f);
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.lit = active;
+            state.disabled = !reachable;
+            float offset;
+            MuiColor color = muiDrawKey(tab, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
+            if (target) {
+                muiStrokeRoundRect(tab, ui.dp(5.0f), ui.dp(2.0f), theme.accent);
             }
+
+            MuiRect label = tab.inset(ui.dp(7.0f), 0.0f);
+            label.y += offset;
+            std::u32string name = muiDecodeGameText(objectGetName(view.party[index]));
+            muiPushClip(label);
+            muiDrawTextAligned(name, label, muiFitTextSize(name, label.w, ui.dp(tall ? 14.0f : 12.0f), ui.dp(9.0f)), color, MuiAlign::Center, MuiAlign::Center);
+            muiPopClip();
 
             if (tapped && !active) {
                 if (reachable) {
@@ -342,8 +368,10 @@ namespace {
             || (list == LIST_BARTERER_TABLE && dragList == LIST_BARTERER)
             || (list == LIST_BARTERER && dragList == LIST_BARTERER_TABLE);
 
-        muiFillRoundRect(rect, ui.dp(6.0f), muiRgb(0x0B120D));
-        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(target ? 2.0f : 1.0f), target ? theme.accent : theme.panelBorder);
+        muiDrawThinScreen(rect, ui.dp(1.0f));
+        if (target) {
+            muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(2.0f), theme.accent);
+        }
 
         float gap = ui.dp(4.0f);
         MuiRect area = rect.inset(gap);
