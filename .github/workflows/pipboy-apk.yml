@@ -5,11 +5,11 @@ name: Pipboy APK
 on:
   push:
     branches:
-      - pipboy
+      - claude/project-thread-tp3sqs
   workflow_dispatch:
 
 concurrency:
-  group: pipboy-apk
+  group: pipboy-apk-test
   cancel-in-progress: true
 
 permissions:
