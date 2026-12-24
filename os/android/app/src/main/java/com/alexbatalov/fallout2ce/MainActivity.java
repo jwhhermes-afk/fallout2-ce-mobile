@@ -267,12 +267,31 @@ public class MainActivity extends SDLActivity {
     protected void onDestroy() {
         unregisterReceiver(updateReceiver);
         unregisterReceiver(closeReceiver);
+        if (!noExit && isChangingConfigurations()) {
+            markRecreated();
+        }
         super.onDestroy();
 
         if (!noExit) {
             // Needed to make sure libc calls exit handlers, which releases
             // in-game resources.
             System.exit(0);
+        }
+    }
+
+    // The system creates the activity anew (a change of the device's
+    // configuration the manifest doesn't take, a theme's one), which ends the
+    // game: told at the next start (error_report.cc, `readPlatformProblem`),
+    // with the change's bits (ActivityInfo.CONFIG_).
+    private void markRecreated() {
+        File folder = getExternalFilesDir(null);
+        if (folder == null) {
+            return;
+        }
+        try (OutputStream out = new FileOutputStream(new File(folder, "problem.txt"))) {
+            out.write(("crash config-0x" + Integer.toHexString(getChangingConfigurations()) + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            Log.w(TAG, "end not marked", e);
         }
     }
 
@@ -352,7 +371,13 @@ public class MainActivity extends SDLActivity {
             case ApplicationExitInfo.REASON_INITIALIZATION_FAILURE:
                 return "init-failure";
             case ApplicationExitInfo.REASON_EXIT_SELF:
-                return info.getStatus() != 0 ? "exit " + info.getStatus() : "none";
+                return "exit " + info.getStatus();
+            case ApplicationExitInfo.REASON_UNKNOWN:
+            case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE:
+            case ApplicationExitInfo.REASON_DEPENDENCY_DIED:
+            case ApplicationExitInfo.REASON_OTHER:
+                // Ended by the system while in front.
+                return "system " + info.getReason();
             default:
                 return "none";
             }

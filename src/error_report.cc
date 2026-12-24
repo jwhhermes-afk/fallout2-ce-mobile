@@ -1162,7 +1162,8 @@ namespace {
         return lines;
     }
 
-    // A problem the app's import screen left: "replace-game <detail>".
+    // A problem the app left: "replace-game <detail>" (its import screen),
+    // "crash <detail>" (the system ended the game's activity, MainActivity).
     bool readPlatformProblem(Problem* problem)
     {
         std::string path = appFile(kProblemFile);
@@ -1176,10 +1177,13 @@ namespace {
         remove(path.c_str());
         std::string line = read ? cleanLine(buffer) : std::string();
         std::string code = line.substr(0, line.find(' '));
-        if (code != reasonInfo(ErrorReason::ReplaceGame).code) {
+        if (code == reasonInfo(ErrorReason::ReplaceGame).code) {
+            problem->reason = ErrorReason::ReplaceGame;
+        } else if (code == reasonInfo(ErrorReason::Crash).code) {
+            problem->reason = ErrorReason::Crash;
+        } else {
             return false;
         }
-        problem->reason = ErrorReason::ReplaceGame;
         problem->detail = line.size() > code.size() ? line.substr(code.size() + 1) : std::string();
         return true;
     }
