@@ -5,13 +5,13 @@
 #include <string>
 #include <vector>
 
-#include "mui_metal.h"
 #include "touch_hud.h"
 
 namespace fallout {
 
 namespace {
 
+    const MuiColor kPlate = muiRgb(0x0B120D, 245);
     const MuiColor kHudLine = muiRgb(0x0B120D, 200);
     const MuiColor kWarning = muiRgb(0xFF6E5E);
 
@@ -148,15 +148,15 @@ namespace {
             MuiRect plate = { safe.centerX() - width / 2.0f, y - (1.0f - arrival(*notice, ui.now)) * ui.dp(8.0f), width, height };
             y += height + ui.dp(6.0f);
 
-            // A green screen in a thin metal frame; a warning's and a reply's
-            // edge in their color.
-            muiSetLayerAlpha(alpha);
-            muiDrawThinScreen(plate, ui.dp(1.0f));
-            if (notice->kind != MuiNoticeKind::Log) {
-                MuiColor border = notice->kind == MuiNoticeKind::Warning ? kWarning : theme.accent;
-                muiStrokeRoundRect(plate.inset(ui.dp(2.0f)), ui.dp(3.0f), ui.dp(1.2f), border);
+            MuiColor border = theme.panelBorder;
+            if (notice->kind == MuiNoticeKind::Warning) {
+                border = kWarning;
+            } else if (notice->kind == MuiNoticeKind::Reply) {
+                border = theme.accent;
             }
-            muiSetLayerAlpha(1.0f);
+
+            muiFillRoundRect(plate, ui.dp(8.0f), faded(kPlate, alpha));
+            muiStrokeRoundRect(plate, ui.dp(8.0f), ui.dp(1.2f), faded(border, alpha));
 
             float textY = plate.y + paddingY;
             if (!title.empty()) {
