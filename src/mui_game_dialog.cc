@@ -126,6 +126,30 @@ namespace {
         return stats;
     }
 
+    // Green screen sunk into the metal, its frame in the gaps around it.
+    void greenScreen(MuiContext& ui, const MuiRect& rect)
+    {
+        ui.region(rect);
+        muiDrawThinScreen(rect, ui.dp(1.0f));
+    }
+
+    // Wide key with a green glass for text on it; [offset] as `muiDrawKey`.
+    void drawTextKey(MuiContext& ui, const MuiRect& rect, bool pressed, float* offset)
+    {
+        MuiKeyState state;
+        state.pressed = pressed;
+        float down;
+        muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &down);
+        *offset = down;
+
+        // A thinner rim than `muiDrawGlassKey` has: the text's paddings are
+        // the flat buttons'.
+        MuiRect glass = rect.inset(ui.dp(2.8f));
+        glass.y += down;
+        glass.h -= down;
+        muiDrawGlass(glass, ui.dp(1.0f), ui.dp(5.0f), pressed);
+    }
+
     // Talk screen: speaker (talking head or map around the speaker, drawn by
     // the game) on the left with the reply below it, options on the right,
     // tabs at the right edge. Reply, options and review scroll in their own
@@ -212,6 +236,8 @@ namespace {
     {
         // Opaque over the map, or a window over it. No tap outside: the
         // game's talk has no back, answers end it.
+        ui.metal = true;
+        ui.glassTabs = true;
         MuiScreenFrame frame = muiScreenFrame(ui, kBackground);
         const MuiRect& content = frame.content;
         const MuiRect& iconColumn = frame.tabs;
@@ -268,8 +294,6 @@ namespace {
 
     void TalkScreen::buildHead(MuiContext& ui, const MuiRect& rect)
     {
-        const MuiTheme& theme = muiTheme();
-
         // Talking head as the game draws it (animated, lips), or the map
         // around the speaker.
         const unsigned char* data;
@@ -287,9 +311,8 @@ namespace {
 
         SDL_Texture* texture = muiIndexedTexture("talk.head", head.data(), width, height, ++headVersion);
         MuiRect headRect = muiFitRect(rect, static_cast<float>(width), static_cast<float>(height));
-        muiFillRoundRect(headRect, ui.dp(6.0f), kBackground);
+        muiDrawThinScreen(headRect, ui.dp(1.0f));
         muiDrawTexture(texture, headRect);
-        muiStrokeRoundRect(headRect.inset(-ui.dp(1.0f)), ui.dp(6.0f), ui.dp(theme.borderWidth), theme.panelBorder);
     }
 
     // Tabs at the right edge: talk, barter (traders only), review, party
@@ -323,7 +346,7 @@ namespace {
     void TalkScreen::buildReply(MuiContext& ui, const MuiRect& rect, bool tall)
     {
         const MuiTheme& theme = muiTheme();
-        ui.panel(rect);
+        greenScreen(ui, rect);
 
         float size = ui.dp(tall ? 18.0f : 17.0f);
         float lineHeight = std::max(muiLineHeight(size), ui.dp(tall ? 27.0f : 0.0f));
@@ -365,7 +388,6 @@ namespace {
         float paddingY = ui.dp(tall ? 12.0f : 7.0f);
         float gap = ui.dp(tall ? 8.0f : 6.0f);
         float minHeight = ui.dp(tall ? 52.0f : 46.0f);
-        float radius = ui.dp(tall ? 8.0f : 6.0f);
         float lineHeight = std::max(muiLineHeight(size), ui.dp(tall ? 26.0f : 0.0f));
         float textWidth = rect.w - paddingX * 2.0f;
 
@@ -401,8 +423,10 @@ namespace {
             bool pressed;
             bool tapped = ui.touchable("talk.options." + std::to_string(index), touchRect, &pressed);
 
-            muiFillRoundRect(optionRect, radius, pressed ? theme.buttonPressed : theme.button);
-            muiStrokeRoundRect(optionRect, radius, ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
+            // Glass in a metal rim: the answers stay green (or in their
+            // reaction's color) on dark.
+            float down;
+            drawTextKey(ui, optionRect, pressed, &down);
 
             MuiColor color = theme.text;
             switch (gameDialogGetOptionReaction(index)) {
@@ -416,7 +440,7 @@ namespace {
                 break;
             }
 
-            float textY = optionRect.y + (optionRect.h - texts[index].size() * lineHeight) / 2.0f;
+            float textY = optionRect.y + down + (optionRect.h - texts[index].size() * lineHeight) / 2.0f;
             for (const std::u32string& line : texts[index]) {
                 muiDrawTextAligned(line, { optionRect.x + paddingX, textY, textWidth, lineHeight }, size, color, MuiAlign::Start, MuiAlign::Center);
                 textY += lineHeight;
@@ -440,7 +464,7 @@ namespace {
     void TalkScreen::buildPartyMember(MuiContext& ui, const MuiRect& rect, const PartyControlView& view, bool tall)
     {
         const MuiTheme& theme = muiTheme();
-        ui.panel(rect);
+        greenScreen(ui, rect);
         MuiRect content = tall ? rect.inset(ui.dp(18.0f), ui.dp(12.0f)) : rect.inset(ui.dp(10.0f), ui.dp(8.0f));
         std::vector<PartyStat> stats = partyStats(view);
 
@@ -568,9 +592,11 @@ namespace {
         if (item != nullptr) {
             muiDrawItemImage(ui, cell, item, false);
         } else {
-            muiFillRoundRect(cell, ui.dp(5.0f), theme.button);
-            muiStrokeRoundRect(cell, ui.dp(5.0f), ui.dp(1.0f), theme.buttonBorder);
-            muiDrawIcon(weapon ? MuiIcon::Use : MuiIcon::FilterArmor, cell.centerX(), cell.centerY(), std::min(cellSize * 0.45f, ui.dp(44.0f)), theme.buttonBorder);
+            MuiIcon icon = weapon ? MuiIcon::Use : MuiIcon::FilterArmor;
+            muiDrawGlass(cell, ui.dp(1.0f), ui.dp(5.0f));
+            if (!muiDrawIconPicture(icon, cell.centerX(), cell.centerY(), std::min(cellSize * 0.6f, ui.dp(58.0f)), kMuiIconDisabledAlpha)) {
+                muiDrawIcon(icon, cell.centerX(), cell.centerY(), std::min(cellSize * 0.45f, ui.dp(44.0f)), theme.buttonBorder);
+            }
         }
 
         float gap = ui.dp(row ? 14.0f : 8.0f);
@@ -655,10 +681,13 @@ namespace {
         bool pressed;
         bool tapped = ui.touchable(id, button, &pressed) && enabled;
         pressed = pressed && enabled;
-        muiFillRoundRect(button, ui.dp(8.0f), !enabled ? muiRgb(0x0F1C14) : (pressed ? theme.buttonPressed : theme.button));
-        muiStrokeRoundRect(button, ui.dp(8.0f), ui.dp(1.0f), !enabled ? theme.panelBorder : (pressed ? theme.accent : theme.buttonBorder));
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.disabled = !enabled;
+        float down;
+        MuiColor color = muiDrawKey(button, ui.dp(1.0f), MuiKeyKind::Cream, state, &down);
         float buttonSize = muiFitTextSize(buttonText, button.w - ui.dp(12.0f), ui.dp(row ? 14.0f : 13.0f), ui.dp(10.0f));
-        muiDrawTextAligned(buttonText, button, buttonSize, enabled ? theme.buttonText : theme.textDim, MuiAlign::Center, MuiAlign::Center);
+        muiDrawTextAligned(buttonText, { button.x, button.y + down, button.w, button.h }, buttonSize, color, MuiAlign::Center, MuiAlign::Center);
         return tapped;
     }
 
@@ -675,7 +704,10 @@ namespace {
         if (tall) {
             float titleHeight = ui.dp(28.0f);
             std::u32string title = partyText(kTextPartyDisposition, "Disposition");
-            muiDrawTextAligned(title, { rect.x, y, rect.w, titleHeight }, muiFitTextSize(title, rect.w, ui.dp(17.0f), ui.dp(11.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
+            // On glass: green doesn't read on the metal.
+            muiDrawGlass({ rect.x, y, rect.w, titleHeight }, ui.dp(1.0f), ui.dp(5.0f));
+            MuiRect text = { rect.x + ui.dp(16.0f), y, rect.w - ui.dp(32.0f), titleHeight };
+            muiDrawTextAligned(title, text, muiFitTextSize(title, text.w, ui.dp(17.0f), ui.dp(11.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
             y += titleHeight + ui.dp(8.0f);
         }
         float dispositionHeight = ui.dp(tall ? 48.0f : 36.0f);
@@ -727,10 +759,11 @@ namespace {
             bool pressed;
             bool tapped = ui.touchable("talk.party.setting." + std::to_string(setting), row, &pressed) && customizable;
             pressed = pressed && customizable;
-            muiFillRoundRect(row, ui.dp(8.0f), pressed ? theme.buttonPressed : theme.button);
-            muiStrokeRoundRect(row, ui.dp(8.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
+            float down;
+            drawTextKey(ui, row, pressed, &down);
+            float middle = row.centerY() + down;
 
-            muiDrawIcon(kPartySettingIcons[setting], row.x + padding + iconSize / 2.0f, row.centerY(), iconSize, customizable ? theme.accent : theme.textDim);
+            muiDrawIcon(kPartySettingIcons[setting], row.x + padding + iconSize / 2.0f, middle, iconSize, customizable ? theme.accent : theme.textDim);
 
             MuiRect text = { textX, row.y, textWidth, row.h };
             std::u32string name = muiDecodeGameText(gameDialogPartyControlSettingName(setting));
@@ -741,7 +774,7 @@ namespace {
                 lines.resize(maxLines);
             }
             float blockHeight = nameHeight + ui.dp(2.0f) + lines.size() * valueLine;
-            float ty = row.centerY() - blockHeight / 2.0f;
+            float ty = middle - blockHeight / 2.0f;
             muiDrawTextAligned(name, { text.x, ty, text.w, nameHeight }, muiFitTextSize(name, text.w, nameSize, ui.dp(9.0f)), theme.textDim, MuiAlign::Start, MuiAlign::Center);
             ty += nameHeight + ui.dp(2.0f);
             MuiColor valueColor = view.settings[setting] != -1 && customizable ? theme.accent : theme.textDim;
@@ -751,7 +784,7 @@ namespace {
             }
             float chevronX = row.right() - padding - chevronWidth / 2.0f;
             float chevron = ui.dp(tall ? 5.0f : 4.0f);
-            muiDrawPolyline({ { chevronX - chevron / 2.0f, row.centerY() - chevron }, { chevronX + chevron / 2.0f, row.centerY() }, { chevronX - chevron / 2.0f, row.centerY() + chevron } }, ui.dp(1.8f), theme.textDim);
+            muiDrawPolyline({ { chevronX - chevron / 2.0f, middle - chevron }, { chevronX + chevron / 2.0f, middle }, { chevronX - chevron / 2.0f, middle + chevron } }, ui.dp(1.8f), theme.textDim);
 
             if (tapped && !scrolling) {
                 _gsound_red_butt_press(-1, 0);
@@ -782,7 +815,6 @@ namespace {
     // left shared out; the names smaller where they don't fit together.
     void TalkScreen::buildPartyDispositions(MuiContext& ui, const MuiRect& rect, const PartyControlView& view, bool tall)
     {
-        const MuiTheme& theme = muiTheme();
         float gap = ui.dp(tall ? 6.0f : 4.0f);
         float padding = ui.dp(6.0f);
         float size = ui.dp(tall ? 14.0f : 12.0f);
@@ -815,12 +847,13 @@ namespace {
             bool tapped = ui.touchable("talk.party.disposition." + std::to_string(disposition), cell, &pressed) && supported;
             pressed = pressed && supported;
 
-            MuiColor fill = pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button);
-            muiFillRoundRect(cell, ui.dp(tall ? 8.0f : 7.0f), fill);
-            muiStrokeRoundRect(cell, ui.dp(tall ? 8.0f : 7.0f), ui.dp(1.0f), active || pressed ? theme.accent : theme.buttonBorder);
-
-            MuiColor color = !supported ? theme.textDim : (active && !pressed ? theme.buttonPrimaryText : theme.buttonText);
-            muiDrawTextAligned(labels[disposition], cell, size, color, MuiAlign::Center, MuiAlign::Center);
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.lit = active;
+            state.disabled = !supported;
+            float down;
+            MuiColor color = muiDrawKey(cell, ui.dp(1.0f), MuiKeyKind::Cream, state, &down);
+            muiDrawTextAligned(labels[disposition], { cell.x, cell.y + down, cell.w, cell.h }, size, color, MuiAlign::Center, MuiAlign::Center);
 
             if (tapped && !active) {
                 _gsound_red_butt_press(-1, 0);
@@ -833,7 +866,7 @@ namespace {
     void TalkScreen::buildReview(MuiContext& ui, const MuiRect& rect)
     {
         const MuiTheme& theme = muiTheme();
-        ui.panel(rect);
+        greenScreen(ui, rect);
 
         float size = ui.dp(16.0f);
         float lineHeight = muiLineHeight(size);
