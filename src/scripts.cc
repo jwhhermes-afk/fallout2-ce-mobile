@@ -1344,6 +1344,11 @@ static int scriptsHandleElevatorRequest(bool closeDoorsBeforeMapTransition)
     return 0;
 }
 
+bool scriptsHasRequests()
+{
+    return gScriptsRequests != SCRIPT_REQUEST_NONE;
+}
+
 // 0x4A3FB4
 int scriptsHandleRequests()
 {

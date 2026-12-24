@@ -517,7 +517,9 @@ static void mainLoop()
     while (_game_user_wants_to_quit == GAME_QUIT_REQUEST_NONE) {
         sharedFpsLimiter.mark();
 
+        autosaveAllowOnLeave(true);
         int keyCode = inputGetInput();
+        autosaveAllowOnLeave(false);
 
         // SFALL: MainLoopHook.
         sfall_gl_scr_process_main();
@@ -535,6 +537,9 @@ static void mainLoop()
         scriptsHandleRequests();
 
         mapHandleTransition();
+
+        // CE: The save of a map just entered, once its scripts are done.
+        autosaveUpdate();
 
         // CE: A map that didn't load (error_report.h).
         errorReportShowPending();

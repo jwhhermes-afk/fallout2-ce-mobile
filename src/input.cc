@@ -1161,6 +1161,8 @@ static void inputSetWindowActive(bool active)
         // game's exit, which writes the settings (the map's zoom).
         settingsSave();
 #endif
+        // The same for the game itself: what was played since the last save.
+        autosaveOnLeave();
         gProgramIsActive = false;
         mouseDeviceInitMode();
         audioEnginePause();

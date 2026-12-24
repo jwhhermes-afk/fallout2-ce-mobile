@@ -3341,7 +3341,10 @@ static int _combat_input()
             break;
         }
 
+        // CE: The player may save here too (the quick save button).
+        autosaveAllowOnLeave(true);
         int keyCode = inputGetInput();
+        autosaveAllowOnLeave(false);
 
         // SFALL: CombatLoopHook.
         sfall_gl_scr_process_main();

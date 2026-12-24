@@ -427,6 +427,13 @@
 {523}{}{Öppna dörrar på vägen}
 {524}{}{Utanför strid, som ett tryck på dörren}
 
+# Automatic saves: the save list's badge, the setting, the messages.
+{529}{}{Auto}
+{530}{}{Autosparning}
+{531}{}{När du går in på en karta och lämnar appen. De 10 senaste behålls, skilda från dina}
+{532}{}{Autosparat.}
+{533}{}{Autosparningen misslyckades.}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s kan inte plocka upp föremålet.}

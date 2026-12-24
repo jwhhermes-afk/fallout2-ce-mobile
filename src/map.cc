@@ -971,6 +971,9 @@ int mapLoadById(Map map)
     _wmMapIdx = map;
 
     int rc = mapLoadByName(name);
+    if (rc == 0) {
+        autosaveMapEntered();
+    }
 
     wmMapMusicStart();
 
@@ -1460,6 +1463,11 @@ int mapSetTransition(MapTransition* transition)
     }
 
     return 0;
+}
+
+bool mapHasTransition()
+{
+    return gMapTransition.map != 0;
 }
 
 // 0x4835F8

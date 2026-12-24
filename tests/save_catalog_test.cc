@@ -368,6 +368,49 @@ int main(int argc, char** argv)
         CHECK(storage::removeTree(saves) && storage::removeTree(saves + "-records.txt"));
     }
 
+    // Automatic saves' slots: apart from manual and quick ones, the oldest
+    // replaced, not what quick load loads.
+    {
+        std::string saves = root + "-auto";
+        SaveCatalog catalog;
+        SaveRecords autoRecords;
+        autoRecords.configure(saves + "-records.txt");
+        catalog.configure(saves, 12, 2, 2, &autoRecords);
+        catalog.setAutomaticRange(8, 4);
+        CHECK(catalog.refresh());
+        auto save = [&](int slot, char value, bool session) {
+            return catalog.write(slot, [&]() {
+                char name[32];
+                snprintf(name, sizeof(name), "/SLOT%02d", slot + 1);
+                return storage::writeFile(saves + name + "/SAVE.DAT", snapshot(value));
+            }, session);
+        };
+
+        CHECK(save(0, 'm', true) && catalog.sessionTarget() == 0);
+        for (int index = 0; index < 3; index++) {
+            CHECK(catalog.nextAutomatic(8, 3) == 8 + index);
+            CHECK(save(8 + index, static_cast<char>('a' + index), false));
+        }
+        CHECK(catalog.nextAutomatic(8, 3) == 8 && catalog.nextAutomatic(11, 1) == 11);
+        CHECK(catalog.nextAutomatic(8, 3, [](int slot) { return slot != 8; }) == 9);
+        CHECK(catalog.sessionTarget() == 0 && catalog.newest() == 10);
+        CHECK(catalog.isAutomatic(8) && !catalog.isAutomatic(7) && !catalog.isQuick(8));
+
+        // Manual saves fill the rest and stop before them.
+        for (int slot : { 1, 4, 5, 6 }) {
+            CHECK(catalog.freeManual() == slot && save(slot, 'n', true));
+        }
+        CHECK(catalog.freeManual() == 7 && catalog.makePermanent(9) == 7);
+        CHECK(catalog.freeManual() == -1 && catalog.nextAutomatic(8, 3) == 9);
+
+        // None where the quick saves are or past the end.
+        catalog.setAutomaticRange(3, 4);
+        CHECK(!catalog.isAutomatic(3) && catalog.nextAutomatic(3, 4) == -1);
+        catalog.setAutomaticRange(10, 4);
+        CHECK(!catalog.isAutomatic(10));
+        CHECK(storage::removeTree(saves) && storage::removeTree(saves + "-records.txt"));
+    }
+
     if (temporary) {
         storage::removeTree(root.substr(0, root.rfind('/')));
     }

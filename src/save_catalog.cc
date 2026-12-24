@@ -142,6 +142,7 @@ void SaveCatalog::configure(const std::string& root, int total, int firstQuick, 
     quickSlotCount = firstQuick >= 0 && firstQuick < total
         ? std::clamp(quickCount, 0, total - firstQuick)
         : 0;
+    automaticSlotCount = 0;
     lastOrder = 0;
     resetSession();
 }
@@ -175,6 +176,19 @@ std::string SaveCatalog::cleanupPath(int slot) const
 bool SaveCatalog::isQuick(int slot) const
 {
     return slot >= firstQuickSlot && slot < firstQuickSlot + quickSlotCount;
+}
+
+void SaveCatalog::setAutomaticRange(int first, int count)
+{
+    bool whole = first >= 0 && count > 0 && first + count <= static_cast<int>(entries.size());
+    bool meetsQuick = quickSlotCount > 0 && first < firstQuickSlot + quickSlotCount && firstQuickSlot < first + count;
+    firstAutomaticSlot = first;
+    automaticSlotCount = whole && !meetsQuick ? count : 0;
+}
+
+bool SaveCatalog::isAutomatic(int slot) const
+{
+    return slot >= firstAutomaticSlot && slot < firstAutomaticSlot + automaticSlotCount;
 }
 
 const SaveCatalog::Entry& SaveCatalog::entry(int slot) const
@@ -409,7 +423,7 @@ void SaveCatalog::updateRecords()
 int SaveCatalog::freeManual() const
 {
     for (int slot = 0; slot < static_cast<int>(entries.size()); slot++) {
-        if (!isQuick(slot) && !entries[slot].present) {
+        if (!isQuick(slot) && !isAutomatic(slot) && !entries[slot].present) {
             return slot;
         }
     }
@@ -430,8 +444,21 @@ int SaveCatalog::newest() const
 
 int SaveCatalog::nextQuick(const std::function<bool(int)>& canReplace) const
 {
+    return freeOrOldest(firstQuickSlot, quickSlotCount, canReplace);
+}
+
+int SaveCatalog::nextAutomatic(int first, int count, const std::function<bool(int)>& canReplace) const
+{
+    if (count <= 0 || !isAutomatic(first) || !isAutomatic(first + count - 1)) {
+        return -1;
+    }
+    return freeOrOldest(first, count, canReplace);
+}
+
+int SaveCatalog::freeOrOldest(int first, int count, const std::function<bool(int)>& canReplace) const
+{
     int oldest = -1;
-    for (int slot = firstQuickSlot; slot < firstQuickSlot + quickSlotCount; slot++) {
+    for (int slot = first; slot < first + count; slot++) {
         const Entry& current = entries[slot];
         if (!current.present) {
             return slot;
@@ -574,7 +601,7 @@ bool SaveCatalog::move(int from, int to)
 
 int SaveCatalog::makePermanent(int slot)
 {
-    if (slot < 0 || slot >= static_cast<int>(entries.size()) || !isQuick(slot) || entries[slot].identity == 0) {
+    if (slot < 0 || slot >= static_cast<int>(entries.size()) || (!isQuick(slot) && !isAutomatic(slot)) || entries[slot].identity == 0) {
         return -1;
     }
 
@@ -618,7 +645,7 @@ int SaveCatalog::freeOutside(int firstA, int countA, int firstB, int countB) con
     for (int slot = 0; slot < static_cast<int>(entries.size()); slot++) {
         bool inA = slot >= firstA && slot < firstA + countA;
         bool inB = slot >= firstB && slot < firstB + countB;
-        if (!inA && !inB && !entries[slot].present) {
+        if (!inA && !inB && !isAutomatic(slot) && !entries[slot].present) {
             return slot;
         }
     }

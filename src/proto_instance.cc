@@ -403,17 +403,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
             }
         } else {
             int crippledMsgIdOffset = critterIsCrippled(target) ? -2 : 0;
-            int healthLevel;
-
-            const int maximumHitPoints = critterGetStat(target, STAT_MAXIMUM_HIT_POINTS);
-            const int currentHitPoints = critterGetStat(target, STAT_CURRENT_HIT_POINTS);
-            if (maximumHitPoints <= 0 || currentHitPoints <= 0 || critterIsDead(target)) {
-                healthLevel = 0;
-            } else if (currentHitPoints == maximumHitPoints) {
-                healthLevel = 4;
-            } else {
-                healthLevel = (currentHitPoints * 3) / maximumHitPoints + 1;
-            }
+            int healthLevel = critterGetHealthLevel(target);
 
             MessageListItem hpMessageListItem;
             hpMessageListItem.num = 500 + healthLevel;
@@ -2427,6 +2417,30 @@ int objectAttemptPlacementPartyMember(Object* obj, int tile, MapElevation elevat
     objectSetLocation(obj, destinationTile, elevation, nullptr);
 
     return 0;
+}
+
+int critterGetHealthLevel(Object* critter)
+{
+    const int maximumHitPoints = critterGetStat(critter, STAT_MAXIMUM_HIT_POINTS);
+    const int currentHitPoints = critterGetStat(critter, STAT_CURRENT_HIT_POINTS);
+    if (maximumHitPoints <= 0 || currentHitPoints <= 0 || critterIsDead(critter)) {
+        return 0;
+    }
+    if (currentHitPoints == maximumHitPoints) {
+        return 4;
+    }
+    return (currentHitPoints * 3) / maximumHitPoints + 1;
+}
+
+const char* critterGetHealthText(Object* critter)
+{
+    int level = critterGetHealthLevel(critter);
+    MessageListItem messageListItem;
+    messageListItem.num = 500 + level;
+    if (level > 4 || !messageListGetItem(&gProtoMessageList, &messageListItem)) {
+        return "";
+    }
+    return messageListItem.text;
 }
 
 } // namespace fallout

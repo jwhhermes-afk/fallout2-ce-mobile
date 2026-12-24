@@ -20,6 +20,7 @@
 #include "mui_screens.h"
 #include "object.h"
 #include "player_commands.h"
+#include "proto_instance.h"
 #include "svga.h"
 #include "tactical_view.h"
 #include "tile.h"
@@ -33,6 +34,7 @@ namespace fallout {
 namespace {
 
     const MuiColor kDanger = muiRgb(0xE0584F);
+    const MuiColor kWounded = muiRgb(0xE8C547);
     const MuiColor kPill = muiRgb(0x0B120D, 230);
 
     // Game modes of screens covering the map (as for the HUD).
@@ -324,8 +326,9 @@ namespace {
         return right;
     }
 
-    // Small label: optional icon, optional text.
-    void drawPill(MuiContext& ui, float x, float centerY, bool centered, MuiIcon icon, bool hasIcon, const std::u32string& text, MuiColor color, MuiColor textColor)
+    // Small label: optional icon, optional text, optional [note] after it in
+    // its own color. Centered ones are kept on the screen.
+    void drawPill(MuiContext& ui, float x, float centerY, bool centered, MuiIcon icon, bool hasIcon, const std::u32string& text, MuiColor color, MuiColor textColor, const std::u32string& note = std::u32string(), MuiColor noteColor = MuiColor())
     {
         float size = ui.dp(13.0f);
         float height = ui.dp(22.0f);
@@ -333,6 +336,13 @@ namespace {
         float iconSize = ui.dp(13.0f);
         float textWidth = text.empty() ? 0.0f : muiTextWidth(text, size);
         float width = padding * 2.0f + (hasIcon ? iconSize : 0.0f) + (hasIcon && !text.empty() ? ui.dp(3.0f) : 0.0f) + textWidth;
+        float noteWidth = note.empty() ? 0.0f : muiTextWidth(note, size);
+        float noteGap = note.empty() ? 0.0f : ui.dp(6.0f);
+        width += noteGap + noteWidth;
+        if (centered && !note.empty()) {
+            float half = width / 2.0f;
+            x = std::clamp(x, half, std::max(half, ui.screenRect().w - half));
+        }
 
         MuiRect rect = { centered ? x - width / 2.0f : x, centerY - height / 2.0f, width, height };
         muiFillRoundRect(rect, height / 2.0f, kPill);
@@ -346,6 +356,22 @@ namespace {
         if (!text.empty()) {
             muiDrawTextAligned(text, { cursor, rect.y, textWidth + 1.0f, rect.h }, size, textColor, MuiAlign::Start, MuiAlign::Center);
         }
+        if (!note.empty()) {
+            muiDrawTextAligned(note, { rect.right() - padding - noteWidth, rect.y, noteWidth + 1.0f, rect.h }, size, noteColor, MuiAlign::Start, MuiAlign::Center);
+        }
+    }
+
+    // How hurt [target] looks, in the game's words ("Severely wounded"):
+    // exact hit points stay the Awareness perk's. Nothing for doors.
+    std::u32string healthText(Object* target, MuiColor* color)
+    {
+        if (ProtoId(target).objectType() != OBJ_TYPE_CRITTER) {
+            return std::u32string();
+        }
+
+        int level = critterGetHealthLevel(target);
+        *color = level <= 1 ? kDanger : (level == 2 ? kWounded : muiTheme().text);
+        return muiDecodeGameText(critterGetHealthText(target));
     }
 
     std::u32string toText(const std::string& text)
@@ -471,12 +497,14 @@ namespace {
                 placed = true;
             }
 
+            MuiColor healthColor = theme.text;
+            std::u32string health = healthText(gAttackTarget, &healthColor);
             int chance;
             if (placed && playerGetHitChance(gAttackTarget, &chance)) {
                 // No chance: dashes, like the game's called shot window.
-                drawPill(ui, pill.x, pill.y, true, MuiIcon::Aim, false, toText(chance >= 0 ? std::to_string(chance) + "%" : "--"), theme.accent, theme.text);
+                drawPill(ui, pill.x, pill.y, true, MuiIcon::Aim, false, toText(chance >= 0 ? std::to_string(chance) + "%" : "--"), theme.accent, theme.text, health, healthColor);
             } else if (placed) {
-                drawPill(ui, pill.x, pill.y, true, MuiIcon::Cancel, true, std::u32string(), kDanger, kDanger);
+                drawPill(ui, pill.x, pill.y, true, MuiIcon::Cancel, true, std::u32string(), kDanger, kDanger, health, healthColor);
             }
         }
     }

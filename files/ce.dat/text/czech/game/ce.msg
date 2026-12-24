@@ -427,6 +427,13 @@
 {523}{}{Otevírat dveøe po cestì}
 {524}{}{Mimo boj, jako pøi klepnutí na dveøe}
 
+# Automatic saves: the save list's badge, the setting, the messages.
+{529}{}{Auto}
+{530}{}{Automatické ukládání}
+{531}{}{Pøi vstupu na mapu a opuštìní aplikace. Zùstává posledních 10, oddìlenì od vašich}
+{532}{}{Automaticky uloženo.}
+{533}{}{Automatické uložení selhalo.}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s nemùže sebrat pøedmìt.}

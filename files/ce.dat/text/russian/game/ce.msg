@@ -438,6 +438,13 @@
 {527}{}{Вернуть рисунок игры}
 {528}{}{Не удалось сохранить рисунок}
 
+# Automatic saves: the save list's badge, the setting, the messages.
+{529}{}{Авто}
+{530}{}{Автосохранение}
+{531}{}{При входе на карту и при выходе из приложения. Хранятся последние 10, отдельно от ваших}
+{532}{}{Автосохранение сделано.}
+{533}{}{Автосохранение не удалось.}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s не может подобрать предмет.}

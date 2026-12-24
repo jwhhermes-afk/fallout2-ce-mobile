@@ -415,6 +415,20 @@ static int quickSaveSlots = 0;
 static int quickSaveFirstSlot = 0;
 static bool autoQuickSaveSlots = false;
 
+// CE: Automatic saves: the last page, the slots a manual save takes last.
+// All but the last one go round for the maps entered, the last one is the
+// save made on leaving the app (that often happens, it would push out the
+// others).
+static constexpr int kAutosaveSlots = 10;
+static constexpr int kAutosaveFirstSlot = saveLoadTotalSlots - kAutosaveSlots;
+static constexpr int kAutosaveLeaveSlot = saveLoadTotalSlots - 1;
+// A map's scripts and critters start in this time after it's entered.
+static constexpr unsigned int kAutosaveMapDelayMs = 700;
+static bool gAutosaving = false;
+static bool gAutosaveMapPending = false;
+static unsigned int gAutosaveMapTime = 0;
+static bool gAutosaveOnLeaveAllowed = false;
+
 // CE: Which slots hold saves, their order, where quick and new saves go and
 // what quick load loads (save_catalog.h).
 static SaveCatalog gSaveCatalog;
@@ -583,6 +597,7 @@ void _InitLoadSave()
     gameSaveRecords().configure(portDataPath("saves.txt"));
     gLoadSaveReady = true;
     gSaveCatalog.configure(saveRoot, saveLoadTotalSlots, quickSaveFirstSlot, quickSaveSlots, &gameSaveRecords());
+    gSaveCatalog.setAutomaticRange(kAutosaveFirstSlot, kAutosaveSlots);
 
     // What the game is made of now, for the app's import of saves (its
     // compatibility marks).
@@ -597,6 +612,8 @@ void _InitLoadSave()
 // 0x47B85C
 void _ResetLoadSave()
 {
+    gAutosaveMapPending = false;
+
     // A new game starts a new session (loading a save resets the game too).
     if (!_loadingGame) {
         gSaveCatalog.resetSession();
@@ -698,6 +715,97 @@ static int lsgNextQuickSaveSlot()
         MobileSaveSlotInfo info;
         return lsgMobileGetSlotInfo(slot, &info) && info.state == MobileSaveSlotState::Occupied;
     });
+}
+
+// CE: The player is on the map or on their turn in combat, with nothing
+// under way that a save wouldn't keep.
+static bool autosaveIsPossible()
+{
+    return settings.enhancements.autosave
+        && muiIsEnabled()
+        && gLoadSaveReady
+        && !gAutosaving
+        && !_loadingGame
+        && !mapIsLoading()
+        && !mapHasTransition()
+        && !scriptsHasRequests()
+        && !gameUiIsDisabled()
+        && _game_user_wants_to_quit == GAME_QUIT_REQUEST_NONE
+        && gDude != nullptr
+        && (gDude->data.critter.combat.results & (DAM_DEAD | DAM_KNOCKED_OUT)) == DAM_NONE;
+}
+
+static bool autosaveWrite(int firstSlot, int count)
+{
+    int slot = -1;
+    // Also finds out when a write was interrupted: nothing is written then.
+    if (gSaveCatalog.refresh()) {
+        lsgInvalidateSlotCache();
+        slot = gSaveCatalog.nextAutomatic(firstSlot, count, [](int candidate) {
+            // Automatic saves have no description: one with it was put there
+            // by other means.
+            MobileSaveSlotInfo info;
+            return lsgMobileGetSlotInfo(candidate, &info)
+                && info.state == MobileSaveSlotState::Occupied
+                && info.description[0] == '\0';
+        });
+    }
+    if (slot == -1) {
+        actionLog("no slot for an automatic save");
+        return false;
+    }
+
+    ScopedGameMode gm(GameMode::kSaveGame);
+    MouseCursorType cursor = gameMouseGetCursor();
+    int previousSlot = _slot_cursor;
+    gAutosaving = true;
+
+    _ls_error_code = 0;
+    _patches = settings.system.master_patches_path.c_str();
+    bool saved = false;
+    if (loadSaveMessageListLoad()) {
+        lsgSetDescription(slot, "");
+        saved = lsgSaveInSlot(slot) == 0;
+        loadSaveMessageListReset();
+    }
+
+    gAutosaving = false;
+    _slot_cursor = previousSlot;
+    gameMouseSetCursor(cursor);
+    return saved;
+}
+
+void autosaveMapEntered()
+{
+    gAutosaveMapPending = true;
+    gAutosaveMapTime = getTicks();
+}
+
+void autosaveUpdate()
+{
+    if (!gAutosaveMapPending || getTicksSince(gAutosaveMapTime) < kAutosaveMapDelayMs || isInCombat() || !autosaveIsPossible()) {
+        return;
+    }
+
+    gAutosaveMapPending = false;
+    bool saved = autosaveWrite(kAutosaveFirstSlot, kAutosaveSlots - 1);
+    displayMonitorAddMessage(const_cast<char*>(saved ? muiText(532, "Autosaved.") : muiText(533, "Autosave failed.")));
+}
+
+void autosaveAllowOnLeave(bool allow)
+{
+    gAutosaveOnLeaveAllowed = allow;
+}
+
+void autosaveOnLeave()
+{
+    if (!gAutosaveOnLeaveAllowed || !autosaveIsPossible()) {
+        return;
+    }
+
+    if (!autosaveWrite(kAutosaveLeaveSlot, 1)) {
+        displayMonitorAddMessage(const_cast<char*>(muiText(533, "Autosave failed.")));
+    }
 }
 
 // SaveGame
@@ -2109,7 +2217,7 @@ static int lsgPerformSaveGame()
     bool saved = gSaveCatalog.write(_slot_cursor, []() {
         compatDirectoryEntryCacheClear();
         return lsgWriteGameFiles() == 0;
-    });
+    }, !gAutosaving);
 #ifdef __EMSCRIPTEN__
     if (saved) saveCompatibilityRecord(_slot_cursor);
     // The checkpoint is part of writing the save: the music stays paused as
@@ -2132,6 +2240,10 @@ static int lsgPerformSaveGame()
 #ifndef __EMSCRIPTEN__
     saveCompatibilityRecord(_slot_cursor);
 #endif
+
+    if (gAutosaving) {
+        return 0;
+    }
 
     // Game Saved.
     gLoadSaveMessageListItem.num = 140;
@@ -2779,6 +2891,11 @@ std::vector<std::string> lsgAllSaveDatPaths()
     return paths;
 }
 
+bool lsgMobileIsAutosaveSlot(int slot)
+{
+    return gSaveCatalog.isAutomatic(slot);
+}
+
 bool lsgMobileIsQuickSlot(int slot)
 {
     return gSaveCatalog.isQuick(slot);
@@ -2884,6 +3001,7 @@ void lsgWebRestoreQuickRange(int previousCount, int previousSession)
     char saveRoot[COMPAT_MAX_PATH];
     snprintf(saveRoot, sizeof(saveRoot), "%s/savegame", webGameUserRoot().c_str());
     gSaveCatalog.configure(saveRoot, saveLoadTotalSlots, quickSaveFirstSlot, previousCount, &gameSaveRecords());
+    gSaveCatalog.setAutomaticRange(kAutosaveFirstSlot, kAutosaveSlots);
     gSaveCatalog.refresh();
     if (previousSession >= 0) gSaveCatalog.loaded(previousSession);
     lsgInvalidateSlotCache();
@@ -2915,6 +3033,7 @@ bool lsgSetQuickSaveCount(int count, [[maybe_unused]] bool persist)
 
     quickSaveSlots = slots;
     autoQuickSaveSlots = quickSaveSlots > 0;
+    gSaveCatalog.setAutomaticRange(kAutosaveFirstSlot, kAutosaveSlots);
     settings.ui.auto_quick_save = pages;
 #ifdef __EMSCRIPTEN__
     // Slot moves and the new quick-slot count must land in the same checkpoint.

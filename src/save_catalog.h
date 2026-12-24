@@ -52,12 +52,21 @@ public:
     // and recovers interrupted writes. False when a recovery failed.
     bool refresh();
 
+    // [count] slots from [first] are the automatic saves' (after `configure`):
+    // neither manual nor quick saves go there. A range that isn't whole or
+    // meets the quick one is none.
+    void setAutomaticRange(int first, int count);
+    bool isAutomatic(int slot) const;
+    // Automatic save target in [count] slots from [first] of the range, as
+    // `nextQuick`: a free one, else the oldest ([canReplace] may refuse).
+    int nextAutomatic(int first, int count, const std::function<bool(int)>& canReplace = {}) const;
+
     bool isQuick(int slot) const;
     // The SAVE.DAT of [slot] (whether it's there or not).
     std::string saveDatPath(int slot) const;
     const Entry& entry(int slot) const;
 
-    // First free slot outside the quick range, -1 - none.
+    // First free slot outside the quick and automatic ranges, -1 - none.
     int freeManual() const;
 
     // The save made last (valid SAVE.DAT, the highest order), quick or
@@ -77,7 +86,7 @@ public:
     // times and record go along, quick load follows it. False - not moved.
     bool move(int from, int to);
 
-    // Makes quick save [slot] a manual one: moved to a free manual slot, its
+    // Makes quick or automatic save [slot] a manual one: moved to a free manual slot, its
     // place in the list stays. Returns the slot or -1.
     int makePermanent(int slot);
 
@@ -109,6 +118,8 @@ private:
     SaveRecords* records = nullptr;
     int firstQuickSlot = 0;
     int quickSlotCount = 0;
+    int firstAutomaticSlot = 0;
+    int automaticSlotCount = 0;
     std::vector<Entry> entries;
     // Folder names as they are on disk (the game accepts "slot01" too).
     std::vector<std::string> slotNames;
@@ -120,6 +131,7 @@ private:
     std::string transactionPath(int slot) const;
     std::string cleanupPath(int slot) const;
     bool recover(int slot);
+    int freeOrOldest(int first, int count, const std::function<bool(int)>& canReplace) const;
     // Valid quick saves, the newest first, and how many of them fit the
     // range [firstQuick, quickCount] (`setQuickRange`).
     std::vector<int> quickSavesNewestFirst() const;

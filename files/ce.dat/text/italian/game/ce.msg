@@ -427,6 +427,13 @@
 {523}{}{Apri le porte lungo la strada}
 {524}{}{Fuori dal combattimento, come un tocco sulla porta}
 
+# Automatic saves: the save list's badge, the setting, the messages.
+{529}{}{Auto}
+{530}{}{Salvataggio automatico}
+{531}{}{All'ingresso in una mappa e all'uscita dall'app. Restano gli ultimi 10, separati dai tuoi}
+{532}{}{Salvataggio automatico eseguito.}
+{533}{}{Salvataggio automatico non riuscito.}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s non può raccogliere l'oggetto.}

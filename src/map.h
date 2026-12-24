@@ -123,6 +123,8 @@ int mapSetTransition(MapTransition* transition);
 // file reading's progress, mustn't look at the world).
 bool mapIsLoading();
 int mapHandleTransition();
+// CE: Another map or the world map is next.
+bool mapHasTransition();
 int _map_save_in_game(bool isLeavingMap);
 bool mapExitScriptsRunning();
 int _map_save(bool isInGame = false);

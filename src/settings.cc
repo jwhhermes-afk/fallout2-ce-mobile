@@ -397,6 +397,7 @@ void initSettingsRegistry(bool isMapper)
 #define SECT enhancements
     SETTING(combat_speed_all_animations);
     SETTING(main_menu_continue);
+    SETTING(autosave);
     SETTING(worldmap_follow_party);
     SETTING(tactical_view);
     SETTING(combat_end_buttons_by_situation);

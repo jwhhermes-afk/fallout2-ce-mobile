@@ -427,6 +427,13 @@
 {523}{}{Abrir puertas por el camino}
 {524}{}{Fuera de combate, como al tocar la puerta}
 
+# Automatic saves: the save list's badge, the setting, the messages.
+{529}{}{Auto}
+{530}{}{Guardado automático}
+{531}{}{Al entrar en un mapa y al salir de la aplicación. Se guardan los últimos 10, aparte de los tuyos}
+{532}{}{Guardado automático hecho.}
+{533}{}{Error en el guardado automático.}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s no puede recoger el objeto.}

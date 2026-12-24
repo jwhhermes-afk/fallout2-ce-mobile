@@ -29,6 +29,22 @@ int lsgSaveGameToSlot(int slot, const char* description);
 int lsgLoadGameFromSlot(int slot);
 int lsgLoadGame(LoadSaveMode mode);
 
+// CE: Automatic saves (`[enhancements] autosave`, touch UI) to slots of their
+// own: when a map is entered - once its scripts are done and nothing is
+// going on (combat, a dialog) - and when the app is left while the player
+// is in control, for Android may close it then. Quick load doesn't take
+// them, the main menu's Continue does.
+
+// A map was entered by walking or travelling: `autosaveUpdate` will save.
+void autosaveMapEntered();
+// Main loop.
+void autosaveUpdate();
+// The game waits for the player's input on the map: it may be saved from
+// there (`autosaveOnLeave`).
+void autosaveAllowOnLeave(bool allow);
+void autosaveOnLeave();
+bool lsgMobileIsAutosaveSlot(int slot);
+
 // CE: Saves for the mobile save/load screen (mui_loadsave.cc), opened by
 // `lsgSaveGame` / `lsgLoadGame` under the mobile UI. Slots are the game's
 // zero-based slots; placement, order and quick load are the save catalog's
@@ -79,7 +95,7 @@ int lsgMobileSaveGame(int slot, const char* description);
 int lsgMobileLoadGame(int slot);
 // Removes the slot with all its files (maps, mod files, previews).
 bool lsgMobileDeleteSlot(int slot);
-// Makes quick save [slot] a manual one (moved to a free manual slot with
+// Makes quick or automatic save [slot] a manual one (moved to a free manual slot with
 // all its files, its place in the list stays). Returns its slot or -1.
 int lsgMakeQuickSavePermanent(int slot);
 

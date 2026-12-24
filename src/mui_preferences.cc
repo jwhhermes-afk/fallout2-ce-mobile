@@ -181,6 +181,8 @@ namespace {
     constexpr int kTextCombatEndButtonsNote = 522;
     constexpr int kTextDoorsWhenNeeded = 523;
     constexpr int kTextDoorsWhenNeededNote = 524;
+    constexpr int kTextAutosave = 530;
+    constexpr int kTextAutosaveNote = 531;
 
     // The port's number of quick saves (one page, the phone's config); CE's
     // own default is none.
@@ -212,6 +214,7 @@ namespace {
         PreferenceValues preferences;
         bool allAnimations;
         bool mainMenuContinue;
+        bool autosave;
         bool worldmapFollow;
         bool tacticalView;
         bool combatEndButtonsBySituation;
@@ -248,6 +251,7 @@ namespace {
         values.preferences = preferencesGetValues();
         values.allAnimations = settings.enhancements.combat_speed_all_animations;
         values.mainMenuContinue = settings.enhancements.main_menu_continue;
+        values.autosave = settings.enhancements.autosave;
         values.worldmapFollow = settings.enhancements.worldmap_follow_party;
         values.tacticalView = settings.enhancements.tactical_view;
         values.combatEndButtonsBySituation = settings.enhancements.combat_end_buttons_by_situation;
@@ -285,6 +289,7 @@ namespace {
         values.preferences = preferencesGetDefaults();
         values.allAnimations = EnhancementSettings().combat_speed_all_animations;
         values.mainMenuContinue = EnhancementSettings().main_menu_continue;
+        values.autosave = EnhancementSettings().autosave;
         values.worldmapFollow = EnhancementSettings().worldmap_follow_party;
         values.tacticalView = EnhancementSettings().tactical_view;
         values.combatEndButtonsBySituation = EnhancementSettings().combat_end_buttons_by_situation;
@@ -383,6 +388,7 @@ namespace {
         const auto applyPort = [](const Values& values) {
             settings.enhancements.combat_speed_all_animations = values.allAnimations;
             settings.enhancements.main_menu_continue = values.mainMenuContinue;
+            settings.enhancements.autosave = values.autosave;
             settings.enhancements.worldmap_follow_party = values.worldmapFollow;
             settings.enhancements.tactical_view = values.tacticalView;
             settings.enhancements.combat_end_buttons_by_situation = values.combatEndButtonsBySituation;
@@ -622,6 +628,12 @@ namespace {
             rows.push_back(row);
         }
         header(Section::Game, kTextGroupSaves, "Saves");
+        {
+            Row row { Section::Game, RowKind::Toggle, kTextAutosave, "Autosave", Origin::Port, kTextAutosaveNote, "On entering a map and leaving the app. The last 10 are kept, apart from your saves" };
+            row.get = [](const Values& values) { return values.autosave ? 1.0f : 0.0f; };
+            row.set = [](Values& values, float value) { values.autosave = value != 0.0f; };
+            rows.push_back(row);
+        }
         {
             Row row { Section::Game, RowKind::Toggle, kTextMainMenuContinue, "Continue in the main menu", Origin::Port, kTextMainMenuContinueNote, "Loads the save made last" };
             row.get = [](const Values& values) { return values.mainMenuContinue ? 1.0f : 0.0f; };

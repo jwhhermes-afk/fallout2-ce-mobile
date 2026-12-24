@@ -427,6 +427,13 @@
 {523}{}{Otwieraj drzwi po drodze}
 {524}{}{Poza walk¹, jak przy dotkniêciu drzwi}
 
+# Automatic saves: the save list's badge, the setting, the messages.
+{529}{}{Auto}
+{530}{}{Autozapis}
+{531}{}{Po wejœciu na mapê i wyjœciu z aplikacji. Zostaje 10 ostatnich, osobno od twoich}
+{532}{}{Wykonano autozapis.}
+{533}{}{Autozapis nie powiód³ siê.}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s nie mo¿e podnieœæ przedmiotu.}

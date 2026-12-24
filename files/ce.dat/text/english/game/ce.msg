@@ -436,6 +436,13 @@
 {527}{}{Game's picture}
 {528}{}{The picture couldn't be saved}
 
+# Automatic saves: the save list's badge, the setting, the messages.
+{529}{}{Auto}
+{530}{}{Autosave}
+{531}{}{On entering a map and leaving the app. The last 10 are kept, apart from your saves}
+{532}{}{Autosaved.}
+{533}{}{Autosave failed.}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s cannot pick up the item.}

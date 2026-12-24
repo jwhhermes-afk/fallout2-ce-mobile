@@ -46,6 +46,11 @@ int objectUnjamAll();
 int objectAttemptPlacement(Object* obj, int tile, MapElevation elevation, int radius);
 int objectAttemptPlacementPartyMember(Object* obj, int tile, MapElevation elevation);
 
+// CE: How hurt [critter] looks, 0 (dead) - 4 (unhurt), as looking at it tells
+// without the Awareness perk, and the game's words for it.
+int critterGetHealthLevel(Object* critter);
+const char* critterGetHealthText(Object* critter);
+
 } // namespace fallout
 
 #endif /* PROTOTYPE_INSTANCES_H */

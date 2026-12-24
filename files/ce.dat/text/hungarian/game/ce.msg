@@ -427,6 +427,13 @@
 {523}{}{Ajtók kinyitása útközben}
 {524}{}{Harcon kívül, mint egy koppintásnál az ajtóra}
 
+# Automatic saves: the save list's badge, the setting, the messages.
+{529}{}{Auto}
+{530}{}{Automatikus mentés}
+{531}{}{Pályára lépéskor és az alkalmazás elhagyásakor. Az utolsó 10 marad meg, a tieidtõl külön}
+{532}{}{Automatikusan mentve.}
+{533}{}{Az automatikus mentés nem sikerült.}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s nem tudja felvenni a tárgyat.}

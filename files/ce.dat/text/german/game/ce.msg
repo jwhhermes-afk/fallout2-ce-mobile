@@ -427,6 +427,13 @@
 {523}{}{Türen unterwegs öffnen}
 {524}{}{Außerhalb des Kampfes, wie ein Tippen auf die Tür}
 
+# Automatic saves: the save list's badge, the setting, the messages.
+{529}{}{Auto}
+{530}{}{Automatisch speichern}
+{531}{}{Beim Betreten einer Karte und Verlassen der App. Die letzten 10 bleiben, getrennt von deinen}
+{532}{}{Automatisch gespeichert.}
+{533}{}{Automatisches Speichern fehlgeschlagen.}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s kann das Objekt nicht nehmen.}

@@ -58,6 +58,7 @@ namespace {
     constexpr int kTextNoRoom = 242;
     constexpr int kTextPermanentFailed = 243;
     constexpr int kTextDeleteTitle = 244;
+    constexpr int kTextAutomatic = 529;
     constexpr int kTextOtherGame = 329;
     constexpr int kTextModUpdated = 330;
     constexpr int kTextModAdded = 331;
@@ -225,6 +226,8 @@ namespace {
         void select(int slot);
         std::u32string placeOf(const MobileSaveSlotInfo& info) const;
         std::u32string titleOf(const MobileSaveSlotInfo& info) const;
+        // Who made the save, if not the player by hand (the row's badge).
+        std::u32string kindOf(int slot) const;
 
         void buildTabs(MuiContext& ui, const MuiRect& list);
         void buildList(MuiContext& ui, const MuiRect& list);
@@ -388,6 +391,14 @@ namespace {
 
     // Description, otherwise where it was made; broken saves as the game's
     // list shows them.
+    std::u32string LoadSaveScreen::kindOf(int slot) const
+    {
+        if (lsgMobileIsAutosaveSlot(slot)) {
+            return text(kTextAutomatic, "Auto");
+        }
+        return lsgMobileIsQuickSlot(slot) ? text(kTextQuick, "Quick") : std::u32string();
+    }
+
     std::u32string LoadSaveScreen::titleOf(const MobileSaveSlotInfo& info) const
     {
         switch (info.state) {
@@ -579,9 +590,9 @@ namespace {
             muiDrawTextAligned(muiDecodeUtf8(number.c_str()), { rect.x + ui.dp(4.0f), rect.y, numberWidth, rect.h }, ui.dp(12.0f), theme.textDim, MuiAlign::End, MuiAlign::Center);
 
             float badgeRight = rect.right() - ui.dp(2.0f);
-            if (lsgMobileIsQuickSlot(slot)) {
+            if (std::u32string kind = kindOf(slot); !kind.empty()) {
                 textWidth -= badgeWidth;
-                muiDrawTextAligned(text(kTextQuick, "Quick"), { badgeRight - badgeWidth, rect.y, badgeWidth, rect.h }, ui.dp(10.0f), theme.accent, MuiAlign::Center, MuiAlign::Center);
+                muiDrawTextAligned(kind, { badgeRight - badgeWidth, rect.y, badgeWidth, rect.h }, ui.dp(10.0f), theme.accent, MuiAlign::Center, MuiAlign::Center);
                 badgeRight -= badgeWidth;
             }
 
@@ -638,9 +649,9 @@ namespace {
 
         float textX = thumbnail.right() + ui.dp(12.0f);
         float right = rect.right() - ui.dp(8.0f);
-        if (lsgMobileIsQuickSlot(row.slot)) {
+        if (std::u32string kind = kindOf(row.slot); !kind.empty()) {
             float badgeWidth = ui.dp(64.0f);
-            muiDrawTextAligned(text(kTextQuick, "Quick"), { right - badgeWidth, rect.y, badgeWidth, rect.h }, ui.dp(12.0f), theme.accent, MuiAlign::End, MuiAlign::Center);
+            muiDrawTextAligned(kind, { right - badgeWidth, rect.y, badgeWidth, rect.h }, ui.dp(12.0f), theme.accent, MuiAlign::End, MuiAlign::Center);
             right -= badgeWidth + ui.dp(4.0f);
         }
 
@@ -689,7 +700,7 @@ namespace {
         float smallSize = ui.dp(tall ? 15.0f : 12.0f);
         MuiRect action = { inner.x, inner.bottom() - actionHeight, inner.w, actionHeight };
         MuiRect above = tall ? MuiRect { inner.x, action.y - ui.dp(54.0f), inner.w, ui.dp(44.0f) } : MuiRect { inner.x, action.y - ui.dp(41.0f), inner.w, ui.dp(35.0f) };
-        bool isQuick = info != nullptr && info->state == MobileSaveSlotState::Occupied && lsgMobileIsQuickSlot(selected);
+        bool isQuick = info != nullptr && info->state == MobileSaveSlotState::Occupied && (lsgMobileIsQuickSlot(selected) || lsgMobileIsAutosaveSlot(selected));
         bool hasAbove = (saving && isNew) || isQuick || (saving && newSlot == -1);
 
         // The save on a green screen, the buttons on the metal under it.

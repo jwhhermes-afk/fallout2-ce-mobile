@@ -317,6 +317,9 @@ struct EnhancementSettings {
     bool combat_speed_all_animations = true;
     // Mobile main menu: Continue loads the save made last.
     bool main_menu_continue = true;
+    // The game saves itself when a map is entered and when the app is left,
+    // to slots of its own (loadsave.h `autosaveUpdate`).
+    bool autosave = true;
     // Mobile world map: the camera goes with the travelling party (until the
     // map is moved by a finger).
     bool worldmap_follow_party = true;
