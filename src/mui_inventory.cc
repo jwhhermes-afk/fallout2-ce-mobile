@@ -74,13 +74,6 @@ namespace {
         }
     }
 
-    // Green screen of the list, the figure and the info. Its frame is thin and
-    // goes into the gaps around, so what's on it is as large as without one.
-    void drawThinScreen(MuiContext& ui, const MuiRect& rect)
-    {
-        muiDrawScreen(rect.inset(-ui.dp(3.0f)), ui.dp(0.5f));
-    }
-
     // The icon on dark glass: its drawn picture, a little larger for its
     // details, or the line one.
     void drawIcon(MuiIcon icon, float x, float y, float size, MuiColor color)
@@ -428,7 +421,7 @@ namespace {
             dragged = items[dragPayload].item;
         }
 
-        drawThinScreen(ui, rect);
+        muiDrawThinScreen(rect, ui.dp(1.0f));
         if (target) {
             muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(2.0f), theme.accent);
         }
@@ -597,7 +590,7 @@ namespace {
     {
         const MuiTheme& theme = muiTheme();
         figureRect = figure;
-        drawThinScreen(ui, figure);
+        muiDrawThinScreen(figure, ui.dp(1.0f));
 
         // Horizontal swipe turns the character the same way, tap shows the
         // character summary again.
@@ -849,7 +842,7 @@ namespace {
         infoRect = rect;
 
         if (ui.dragging(nullptr)) {
-            drawThinScreen(ui, rect);
+            muiDrawThinScreen(rect, ui.dp(1.0f));
             muiFillRoundRect(rect, ui.dp(6.0f), kDropZone);
             muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(2.0f), kWarning);
             float iconSize = ui.dp(34.0f);
@@ -860,7 +853,7 @@ namespace {
         }
 
         ui.region(rect);
-        drawThinScreen(ui, rect);
+        muiDrawThinScreen(rect, ui.dp(1.0f));
         ui.mark("inventory.info", rect);
 
         // Examining runs scripts, only when the item or its state changes.

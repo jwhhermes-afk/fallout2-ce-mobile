@@ -91,6 +91,10 @@ bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, Uint8 alpha 
 inline constexpr float kMuiScreenPadding = 14.0f;
 void muiDrawScreen(const MuiRect& rect, float dp);
 
+// The same with a thin frame that goes into the gaps around [rect] (3 dp), so
+// what's on it is as large as without one.
+void muiDrawThinScreen(const MuiRect& rect, float dp);
+
 // Signal lamp.
 void muiDrawLamp(float x, float y, float radius, bool on);
 // The amber one: something changed here.

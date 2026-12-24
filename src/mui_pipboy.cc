@@ -1,6 +1,7 @@
 #include "mui.h"
 #include "mui_icons.h"
 #include "mui_map_view.h"
+#include "mui_metal.h"
 #include "mui_notify.h"
 #include "mui_screens.h"
 
@@ -30,8 +31,8 @@ namespace fallout {
 namespace {
 
     const MuiColor kBackground = muiRgb(0x060A07);
-    const MuiColor kListBackground = muiRgb(0x0B120D);
-    const MuiColor kSelected = muiRgb(0x16301D);
+    // Chosen row, over the green screen.
+    const MuiColor kSelected = muiRgb(0x4CC45C, 56);
     const MuiColor kWarning = muiRgb(0xFF6E5E);
 
     // Texts in `game\ce.msg`.
@@ -89,6 +90,13 @@ namespace {
         int year;
         gameTimeGetDate(&month, &day, &year);
         return number(day, 2) + U"." + number(month, 2) + U"." + number(year);
+    }
+
+    // Green screen of a list or its content.
+    void greenScreen(MuiContext& ui, const MuiRect& rect)
+    {
+        ui.region(rect);
+        muiDrawThinScreen(rect, ui.dp(1.0f));
     }
 
     enum class Section {
@@ -265,6 +273,8 @@ namespace {
 
     void PipboyScreen::build(MuiContext& ui)
     {
+        ui.metal = true;
+        ui.glassTabs = true;
         now = ui.now;
 
         if (fullscreen && playingMovie != -1) {
@@ -354,8 +364,7 @@ namespace {
         for (const auto& chip : chips) {
             float width = muiTextWidth(chip.first, size) + padding * 2.0f;
             MuiRect chipRect = { x, rect.y, width, rect.h };
-            muiFillRoundRect(chipRect, ui.dp(6.0f), kListBackground);
-            muiStrokeRoundRect(chipRect, ui.dp(6.0f), ui.dp(1.0f), theme.panelBorder);
+            muiDrawGlass(chipRect, ui.dp(1.0f), ui.dp(5.0f));
             muiDrawTextAligned(chip.first, chipRect, size, chip.second, MuiAlign::Center, MuiAlign::Center);
             x += width + ui.dp(tall ? 8.0f : 6.0f);
         }
@@ -363,8 +372,6 @@ namespace {
 
     void PipboyScreen::buildSections(MuiContext& ui, const MuiRect& rect)
     {
-        const MuiTheme& theme = muiTheme();
-
         const struct {
             const char* id;
             int text;
@@ -390,11 +397,14 @@ namespace {
             bool active = static_cast<int>(section) == index;
             bool pressed;
             bool tapped = ui.touchable(sections[index].id, tabRect, &pressed);
-            muiFillRoundRect(tabRect, ui.dp(6.0f), pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button));
-            muiStrokeRoundRect(tabRect, ui.dp(6.0f), ui.dp(1.0f), active || pressed ? theme.accent : theme.buttonBorder);
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.lit = active;
+            float offset;
+            MuiColor color = muiDrawKey(tabRect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
             const std::u32string& label = labels[index];
             float size = muiFitTextSize(label, tabRect.w - ui.dp(10.0f), tabRow.textSize, ui.dp(10.0f));
-            muiDrawTextAligned(label, tabRect, size, active && !pressed ? theme.buttonPrimaryText : theme.buttonText, MuiAlign::Center, MuiAlign::Center);
+            muiDrawTextAligned(label, { tabRect.x, tabRect.y + offset, tabRect.w, tabRect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
 
             if (tapped && !active) {
                 _gsound_red_butt_press(-1, 0);
@@ -422,7 +432,7 @@ namespace {
     void PipboyScreen::listRows(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::vector<std::u32string>& names, const std::vector<std::u32string>& details, int* selected)
     {
         const MuiTheme& theme = muiTheme();
-        ui.panel(rect);
+        greenScreen(ui, rect);
 
         MuiRect inner = rect.inset(ui.dp(tall ? 8.0f : 6.0f));
         float rowHeight = ui.dp(tall ? 48.0f : 38.0f);
@@ -458,7 +468,7 @@ namespace {
 
     void PipboyScreen::drawEmpty(MuiContext& ui, const MuiRect& rect, const std::u32string& text)
     {
-        ui.panel(rect);
+        greenScreen(ui, rect);
         MuiRect inner = rect.inset(ui.dp(tall ? 20.0f : 14.0f));
         float size = ui.dp(tall ? 16.0f : 14.0f);
         float y = inner.y;
@@ -481,7 +491,7 @@ namespace {
     void PipboyScreen::drawText(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& title, const std::vector<std::u32string>& paragraphs)
     {
         const MuiTheme& theme = muiTheme();
-        ui.panel(rect);
+        greenScreen(ui, rect);
 
         MuiRect inner = tall ? rect.inset(ui.dp(20.0f), ui.dp(16.0f)) : rect.inset(ui.dp(12.0f), ui.dp(10.0f));
         float titleSize = ui.dp(tall ? 20.0f : 16.0f);
@@ -546,7 +556,7 @@ namespace {
         const PipboyQuestLocation& location = locations[quest];
         resetDetail(ui, std::string("quests.") + location.name);
 
-        ui.panel(detail);
+        greenScreen(ui, detail);
         MuiRect inner = tall ? detail.inset(ui.dp(20.0f), ui.dp(16.0f)) : detail.inset(ui.dp(12.0f), ui.dp(10.0f));
         float titleSize = ui.dp(tall ? 20.0f : 16.0f);
         float size = ui.dp(tall ? 16.0f : 14.0f);
@@ -654,7 +664,7 @@ namespace {
         mapEntry = std::min(mapEntry, static_cast<int>(locations[mapLocation].maps.size()) - 1);
 
         // Accordion: the chosen location open.
-        ui.panel(list);
+        greenScreen(ui, list);
         MuiRect inner = list.inset(ui.dp(tall ? 8.0f : 6.0f));
         float rowHeight = ui.dp(tall ? 48.0f : 38.0f);
         float subHeight = ui.dp(tall ? 42.0f : 34.0f);
@@ -723,7 +733,7 @@ namespace {
             mapView.setTiles(key, tiles, HEX_GRID_WIDTH, tiles.empty() ? 0 : HEX_GRID_HEIGHT);
         }
 
-        ui.panel(detail);
+        greenScreen(ui, detail);
         mapView.build(ui, "pipboy.map", detail.inset(ui.dp(4.0f)), {});
     }
 
@@ -750,7 +760,7 @@ namespace {
             finishMovie();
         }
 
-        ui.panel(detail);
+        greenScreen(ui, detail);
         MuiRect inner = detail.inset(ui.dp(tall ? 16.0f : 12.0f));
         float titleSize = ui.dp(tall ? 20.0f : 16.0f);
         std::u32string title = gameText(videos[video].name);
@@ -762,7 +772,7 @@ namespace {
 
         if (playingMovie == -1) {
             // Not playing: black screen with the play button.
-            muiFillRoundRect(screen, ui.dp(6.0f), muiRgb(0x000000));
+            muiDrawGlass(screen, ui.dp(1.0f), ui.dp(6.0f));
             float buttonSize = ui.dp(64.0f);
             MuiRect play = { screen.centerX() - buttonSize / 2.0f, screen.centerY() - buttonSize / 2.0f, buttonSize, buttonSize };
             bool pressed;
@@ -771,8 +781,11 @@ namespace {
                 pending = Pending::Video;
                 pendingValue = videos[video].movie;
             }
-            muiFillCircle(play.centerX(), play.centerY(), buttonSize / 2.0f, pressed ? theme.buttonPressed : theme.buttonPrimary);
-            muiDrawIcon(MuiIcon::Play, play.centerX() + ui.dp(2.0f), play.centerY(), buttonSize * 0.42f, theme.buttonPrimaryText);
+            MuiKeyState state;
+            state.pressed = pressed;
+            float offset;
+            MuiColor color = muiDrawKey(play, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
+            muiDrawIcon(MuiIcon::Play, play.centerX() + ui.dp(2.0f), play.centerY() + offset, buttonSize * 0.42f, color);
 
             std::u32string label = ceText(kTextPlay, "Play");
             muiDrawTextAligned(label, { inner.x, screen.bottom() + ui.dp(8.0f), inner.w, controlsHeight }, ui.dp(13.0f), theme.textDim, MuiAlign::Center, MuiAlign::Center);
@@ -799,12 +812,13 @@ namespace {
 
     bool PipboyScreen::playerButton(MuiContext& ui, const std::string& id, const MuiRect& rect, MuiIcon icon)
     {
-        const MuiTheme& theme = muiTheme();
         bool pressed;
         bool tapped = ui.touchable(id, rect, &pressed);
-        muiFillRoundRect(rect, ui.dp(6.0f), pressed ? theme.buttonPressed : theme.button);
-        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
-        muiDrawIcon(icon, rect.centerX(), rect.centerY(), rect.h * 0.46f, theme.accent);
+        MuiKeyState state;
+        state.pressed = pressed;
+        float offset;
+        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
+        muiDrawIcon(icon, rect.centerX(), rect.centerY() + offset, rect.h * 0.46f, color);
         if (tapped) {
             _gsound_red_butt_press(-1, 0);
         }
@@ -852,22 +866,22 @@ namespace {
 
     bool PipboyScreen::restButton(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, const std::u32string& detail, bool enabled)
     {
-        const MuiTheme& theme = muiTheme();
         bool pressed;
         bool tapped = ui.touchable(id, rect, &pressed);
-        muiFillRoundRect(rect, ui.dp(6.0f), pressed ? theme.buttonPressed : theme.button);
-        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
-
-        MuiColor color = enabled ? theme.buttonText : theme.buttonText.withAlpha(90);
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.disabled = !enabled;
+        float offset;
+        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
         float size = muiFitTextSize(label, rect.w - ui.dp(8.0f), ui.dp(tall ? 16.0f : 14.0f), ui.dp(10.0f));
         if (detail.empty()) {
-            muiDrawTextAligned(label, rect, size, color, MuiAlign::Center, MuiAlign::Center);
+            muiDrawTextAligned(label, { rect.x, rect.y + offset, rect.w, rect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
         } else {
             float detailSize = ui.dp(tall ? 12.5f : 11.0f);
             float total = muiLineHeight(size) + muiLineHeight(detailSize);
-            float y = rect.centerY() - total / 2.0f;
+            float y = rect.centerY() - total / 2.0f + offset;
             muiDrawTextAligned(label, { rect.x, y, rect.w, muiLineHeight(size) }, size, color, MuiAlign::Center, MuiAlign::Start);
-            muiDrawTextAligned(detail, { rect.x, y + muiLineHeight(size), rect.w, muiLineHeight(detailSize) }, detailSize, enabled ? theme.textDim : theme.textDim.withAlpha(90), MuiAlign::Center, MuiAlign::Start);
+            muiDrawTextAligned(detail, { rect.x, y + muiLineHeight(size), rect.w, muiLineHeight(detailSize) }, detailSize, color.withAlpha(static_cast<Uint8>(color.a * 0.75f)), MuiAlign::Center, MuiAlign::Start);
         }
         return tapped && enabled;
     }
@@ -881,7 +895,7 @@ namespace {
         bool canRest = pipboyCanRest();
         int time = gameTimeGetHour();
 
-        ui.panel(left);
+        greenScreen(ui, left);
         MuiRect inner = left.inset(ui.dp(12.0f));
         float clockSize = std::min(ui.dp(48.0f), inner.w / 4.0f);
         float y = inner.y + ui.dp(12.0f);
@@ -902,9 +916,12 @@ namespace {
                 _gsound_red_butt_press(-1, 0);
                 pipboyStopRest();
             }
-            muiFillRoundRect(stop, ui.dp(6.0f), pressed ? theme.buttonPressed : theme.button);
-            muiStrokeRoundRect(stop, ui.dp(6.0f), ui.dp(1.2f), kWarning);
-            muiDrawTextAligned(ceText(kTextStop, "Stop"), stop, ui.dp(15.0f), kWarning, MuiAlign::Center, MuiAlign::Center);
+            MuiKeyState state;
+            state.pressed = pressed;
+            float offset;
+            MuiColor color = muiDrawKey(stop, ui.dp(1.0f), MuiKeyKind::Danger, state, &offset);
+            stop.y += offset;
+            muiDrawTextAligned(ceText(kTextStop, "Stop"), stop, ui.dp(15.0f), color, MuiAlign::Center, MuiAlign::Center);
             ui.isInteractive = false;
         } else if (!canRest) {
             std::u32string text = gameText(pipboyGetText(kPipboyCannotRest));
@@ -916,7 +933,7 @@ namespace {
             }
         }
 
-        ui.panel(right);
+        greenScreen(ui, right);
         MuiRect options = right.inset(ui.dp(10.0f));
         float headingSize = ui.dp(tall ? 13.0f : 11.5f);
         float headingHeight = ui.dp(tall ? 26.0f : 20.0f);

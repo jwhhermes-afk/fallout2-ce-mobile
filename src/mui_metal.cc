@@ -388,6 +388,11 @@ void muiDrawScreen(const MuiRect& rect, float dp)
     muiDrawGlass(rect.inset(8.0f * dp), dp, 7.0f * dp);
 }
 
+void muiDrawThinScreen(const MuiRect& rect, float dp)
+{
+    muiDrawScreen(rect.inset(-3.0f * dp), 0.5f * dp);
+}
+
 void muiDrawSwitch(const MuiRect& rect, float dp, bool on, bool pressed)
 {
     float height = std::min(rect.h, 28.0f * dp);
