@@ -1,5 +1,6 @@
 #include "mui.h"
 #include "mui_icons.h"
+#include "mui_metal.h"
 #include "mui_screens.h"
 
 #include <stdio.h>
@@ -48,6 +49,19 @@ namespace {
     std::u32string gameText(const std::string& text)
     {
         return muiDecodeGameText(text.c_str());
+    }
+
+    // Key with a green glass on it for a text, the glass wider than
+    // `muiDrawGlassKey` has. [offset] is how far the text moves down.
+    void drawTextKey(MuiContext& ui, const MuiRect& rect, bool pressed, float* offset)
+    {
+        MuiKeyState state;
+        state.pressed = pressed;
+        muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, offset);
+        MuiRect glass = rect.inset(ui.dp(2.8f));
+        glass.y += *offset;
+        glass.h -= *offset;
+        muiDrawGlass(glass, ui.dp(1.0f), ui.dp(5.0f), pressed);
     }
 
     // The world map as the game's world: its terrain, explored parts, towns,
@@ -392,8 +406,7 @@ namespace {
         std::u32string gas = muiDecodeGameText(muiText(kTextGas, "Gas"));
         float width = std::max(muiTextWidth(text, size), state.inCar ? ui.dp(150.0f) : 0.0f) + padding * 2.0f;
         MuiRect chip = { rect.x, rect.y, width, rect.h };
-        muiFillRoundRect(chip, ui.dp(theme.radius), theme.panel.withAlpha(235));
-        muiStrokeRoundRect(chip, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.panelBorder);
+        muiDrawThinScreen(chip, ui.dp(1.0f));
         ui.mark("worldmap.status", chip);
 
         if (!state.inCar) {
@@ -409,6 +422,7 @@ namespace {
         float labelWidth = muiTextWidth(gas, labelSize) + ui.dp(6.0f);
         muiDrawTextAligned(gas, gasLine, labelSize, theme.textDim, MuiAlign::Start, MuiAlign::Center);
         MuiRect bar = { gasLine.x + labelWidth, gasLine.centerY() - ui.dp(3.0f), gasLine.w - labelWidth, ui.dp(6.0f) };
+        muiFillRoundRect(bar, ui.dp(3.0f), muiRgb(0x030A05));
         muiStrokeRoundRect(bar, ui.dp(3.0f), ui.dp(1.0f), theme.panelBorder);
         muiFillRoundRect({ bar.x, bar.y, bar.w * state.fuel, bar.h }, ui.dp(3.0f), state.fuel > 0.15f ? kFuel : kEncounter);
     }
@@ -441,8 +455,8 @@ namespace {
         float gap = ui.dp(kTownsGap);
         float contentHeight = state.destinations.size() * (rowHeight + gap);
 
-        muiFillRoundRect(panel, ui.dp(theme.radius), theme.panel.withAlpha(255));
-        muiStrokeRoundRect(panel, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.accent);
+        // Its edge past the panel: the towns' keys keep off the frame.
+        muiDrawPlate(panel.inset(-ui.dp(6.0f)), ui.dp(1.0f), true);
 
         // A tap beside it only closes it (the party doesn't go there).
         if (ui.tappedOutside(panel)) {
@@ -450,14 +464,21 @@ namespace {
         }
 
         MuiRect header = { panel.x + inset, panel.y + inset, panel.w - inset * 2.0f, headerHeight };
-        muiDrawTextAligned(muiDecodeGameText(muiText(kTextTowns, "Towns")), { header.x + ui.dp(4.0f), header.y, header.w, header.h }, ui.dp(15.0f), theme.text, MuiAlign::Start, MuiAlign::Center);
         MuiRect close = { header.right() - headerHeight, header.y, headerHeight, headerHeight };
+        // On glass: green doesn't read on the metal.
+        MuiRect title = { header.x, header.y, close.x - header.x - ui.dp(4.0f), header.h };
+        muiDrawGlass(title.inset(0.0f, ui.dp(1.0f)), ui.dp(1.0f), ui.dp(5.0f));
+        muiDrawTextAligned(muiDecodeGameText(muiText(kTextTowns, "Towns")), title.inset(ui.dp(10.0f), 0.0f), ui.dp(15.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
         bool closePressed = false;
         if (ui.touchable("worldmap.towns.close", close, &closePressed)) {
             _gsound_red_butt_press(-1, 0);
             townsOpen = false;
         }
-        muiDrawIcon(MuiIcon::Cancel, close.centerX(), close.centerY(), ui.dp(18.0f), closePressed ? theme.accent : theme.text);
+        MuiKeyState closeState;
+        closeState.pressed = closePressed;
+        float closeOffset;
+        MuiColor closeColor = muiDrawKey(close, ui.dp(1.0f), MuiKeyKind::Dark, closeState, &closeOffset);
+        muiDrawIcon(MuiIcon::Cancel, close.centerX(), close.centerY() + closeOffset, ui.dp(18.0f), closeColor);
 
         MuiRect list = { panel.x + inset, header.bottom() + ui.dp(4.0f), panel.w - inset * 2.0f, panel.bottom() - header.bottom() - ui.dp(4.0f) - inset };
         float offset = ui.scroll("worldmap.towns.list", list, contentHeight);
@@ -488,9 +509,12 @@ namespace {
                 ask(MuiWorldmapActionType::TravelToArea, 0.0f, 0.0f, area);
             }
 
-            MuiColor border = destination ? kDestination : theme.buttonBorder;
-            muiFillRoundRect(row, ui.dp(theme.radius - 2.0f), pressed ? theme.buttonPressed : theme.button);
-            muiStrokeRoundRect(row, ui.dp(theme.radius - 2.0f), ui.dp(1.0f), border);
+            // Lit where the party is, amber where it goes.
+            MuiKeyState rowState;
+            rowState.pressed = pressed && !here;
+            rowState.lit = here;
+            float rowOffset;
+            MuiColor color = muiDrawKey(row, ui.dp(1.0f), destination && !here ? MuiKeyKind::Amber : MuiKeyKind::Cream, rowState, &rowOffset);
 
             std::u32string tag;
             if (here) {
@@ -501,14 +525,15 @@ namespace {
                 tag = muiDecodeGameText(muiText(kTextVisited, "visited"));
             }
 
-            MuiRect text = row.inset(ui.dp(10.0f), 0.0f);
+            MuiRect text = row.inset(ui.dp(12.0f), 0.0f);
+            text.y += rowOffset;
             float tagSize = ui.dp(11.0f);
             float tagWidth = tag.empty() ? 0.0f : muiTextWidth(tag, tagSize) + ui.dp(8.0f);
             std::u32string name = areaName(area);
             MuiRect nameRect = { text.x, text.y, text.w - tagWidth, text.h };
-            muiDrawTextAligned(name, nameRect, muiFitTextSize(name, nameRect.w, ui.dp(14.0f), ui.dp(10.0f)), destination ? kDestination : theme.text, MuiAlign::Start, MuiAlign::Center);
+            muiDrawTextAligned(name, nameRect, muiFitTextSize(name, nameRect.w, ui.dp(14.0f), ui.dp(10.0f)), color, MuiAlign::Start, MuiAlign::Center);
             if (!tag.empty()) {
-                muiDrawTextAligned(tag, text, tagSize, destination ? kDestination : theme.textDim, MuiAlign::End, MuiAlign::Center);
+                muiDrawTextAligned(tag, text, tagSize, color.withAlpha(200), MuiAlign::End, MuiAlign::Center);
             }
         }
         muiPopClip();
@@ -543,6 +568,7 @@ namespace {
     void WorldmapScreen::build(MuiContext& ui)
     {
         const MuiTheme& theme = muiTheme();
+        ui.metal = true;
         wmMobileGetState(&state);
 
         MuiRect screen = ui.screenRect();
@@ -588,9 +614,14 @@ namespace {
             townsOpen = false;
             ask(MuiWorldmapActionType::Menu);
         }
-        muiFillRoundRect(menu, ui.dp(theme.radius), menuPressed ? theme.buttonPressed : theme.panel.withAlpha(235));
-        muiStrokeRoundRect(menu, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.panelBorder);
-        muiDrawIcon(MuiIcon::Menu, menu.centerX(), menu.centerY(), ui.dp(24.0f), theme.accent);
+        // The same picture as on the HUD.
+        MuiKeyState menuState;
+        menuState.pressed = menuPressed;
+        float menuOffset;
+        muiDrawGlassKey(menu, ui.dp(1.0f), menuState, &menuOffset);
+        if (!muiDrawIconPicture(MuiIcon::Menu, menu.centerX(), menu.centerY() + menuOffset, size * 0.72f)) {
+            muiDrawIcon(MuiIcon::Menu, menu.centerX(), menu.centerY() + menuOffset, ui.dp(24.0f), theme.accent);
+        }
 
         buildStatus(ui, { menu.right() + ui.dp(8.0f), menu.y, 0.0f, size });
 
@@ -604,10 +635,12 @@ namespace {
                 _gsound_red_butt_press(-1, 0);
                 townsOpen = true;
             }
-            muiFillRoundRect(towns, ui.dp(theme.radius), townsPressed ? theme.buttonPressed : theme.panel.withAlpha(235));
-            muiStrokeRoundRect(towns, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.panelBorder);
-            muiDrawIcon(MuiIcon::Map, towns.x + ui.dp(22.0f), towns.centerY(), ui.dp(20.0f), theme.accent);
-            muiDrawTextAligned(townsLabel, { towns.x + ui.dp(40.0f), towns.y, towns.w - ui.dp(46.0f), towns.h }, ui.dp(15.0f), theme.text, MuiAlign::Start, MuiAlign::Center);
+            float offset;
+            drawTextKey(ui, towns, townsPressed, &offset);
+            if (!muiDrawIconPicture(MuiIcon::Map, towns.x + ui.dp(22.0f), towns.centerY() + offset, ui.dp(28.0f))) {
+                muiDrawIcon(MuiIcon::Map, towns.x + ui.dp(22.0f), towns.centerY() + offset, ui.dp(20.0f), theme.accent);
+            }
+            muiDrawTextAligned(townsLabel, { towns.x + ui.dp(40.0f), towns.y + offset, towns.w - ui.dp(46.0f), towns.h }, ui.dp(15.0f), theme.text, MuiAlign::Start, MuiAlign::Center);
         }
 
         // "Enter" stays under the open list, which covers it where they meet
@@ -665,7 +698,10 @@ namespace {
     void TownMapScreen::build(MuiContext& ui)
     {
         const MuiTheme& theme = muiTheme();
+        ui.metal = true;
+        ui.glassTabs = true;
         muiFillRect(ui.screenRect(), kFogUnknown);
+        muiDrawPlate(ui.screenRect(), ui.dp(1.0f), true);
 
         MuiRect content;
         MuiRect rail;
@@ -682,15 +718,17 @@ namespace {
         if (texture != nullptr && width > 0 && height > 0) {
             picture = muiFitRect(content, static_cast<float>(width), static_cast<float>(height));
             scale = picture.w / width;
+            muiDrawThinScreen(picture, ui.dp(1.0f));
             muiDrawTexture(texture, picture);
+        } else {
+            muiDrawThinScreen(content, ui.dp(1.0f));
         }
 
         // The town's name, framed, over the picture's top left.
         std::u32string name = gameText(view.name);
         float nameSize = ui.dp(16.0f);
         MuiRect title = { content.x, content.y, muiTextWidth(name, nameSize) + ui.dp(28.0f), ui.dp(44.0f) };
-        muiFillRoundRect(title, ui.dp(theme.radius), theme.panel.withAlpha(235));
-        muiStrokeRoundRect(title, ui.dp(theme.radius), ui.dp(theme.borderWidth), theme.accent);
+        muiDrawThinScreen(title, ui.dp(1.0f));
         muiDrawTextAligned(name, title, nameSize, theme.text, MuiAlign::Center, MuiAlign::Center);
 
         // Entrances: a mark with its name under it; both enter.
@@ -711,12 +749,12 @@ namespace {
                 finished = true;
             }
 
-            muiFillCircle(x, y, markRadius, pressed ? theme.accent : theme.panel);
-            muiStrokeCircle(x, y, markRadius, ui.dp(2.5f), theme.accent);
+            // A signal lamp in a dark socket, brighter under a finger.
+            muiDrawLamp(x, y, markRadius * (pressed ? 0.95f : 0.8f), true);
             if (!label.empty()) {
-                muiFillRoundRect(labelRect, ui.dp(6.0f), pressed ? theme.buttonPressed : theme.panel.withAlpha(235));
-                muiStrokeRoundRect(labelRect, ui.dp(6.0f), ui.dp(1.0f), theme.buttonBorder);
-                muiDrawTextAligned(label, labelRect, labelSize, theme.text, MuiAlign::Center, MuiAlign::Center);
+                float offset;
+                drawTextKey(ui, labelRect, pressed, &offset);
+                muiDrawTextAligned(label, { labelRect.x, labelRect.y + offset, labelRect.w, labelRect.h }, labelSize, theme.text, MuiAlign::Center, MuiAlign::Center);
             }
         }
     }

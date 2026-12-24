@@ -1,6 +1,7 @@
 #include "mui.h"
 #include "mui_icons.h"
 #include "mui_map_view.h"
+#include "mui_metal.h"
 #include "mui_notify.h"
 #include "mui_screens.h"
 
@@ -23,7 +24,6 @@ namespace fallout {
 namespace {
 
     const MuiColor kBackground = muiRgb(0x060A07);
-    const MuiColor kListBackground = muiRgb(0x0B120D);
     const MuiColor kDude = muiRgb(0xFF5A4A);
     const MuiColor kExit = muiRgb(0xFFB000);
     const MuiColor kCritter = muiRgb(0xFF3B30);
@@ -75,24 +75,25 @@ namespace {
 
     bool AutomapScreen::toggle(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, bool on, bool enabled)
     {
-        const MuiTheme& theme = muiTheme();
         bool pressed;
         bool tapped = ui.touchable(id, rect, &pressed);
-        MuiColor fill = pressed ? theme.buttonPressed : (on ? theme.buttonPrimary : theme.button);
-        MuiColor text = on && !pressed ? theme.buttonPrimaryText : theme.buttonText;
-        if (!enabled && !on) {
-            text = text.withAlpha(90);
-        }
-        muiFillRoundRect(rect, ui.dp(6.0f), fill);
-        muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(1.0f), on || pressed ? theme.accent : theme.buttonBorder);
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.lit = on;
+        state.disabled = !enabled && !on;
+        float offset;
+        MuiColor text = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
         float size = muiFitTextSize(label, rect.w - ui.dp(12.0f), ui.dp(tall ? 16.0f : 14.0f), ui.dp(10.0f));
-        muiDrawTextAligned(label, rect, size, text, MuiAlign::Center, MuiAlign::Center);
+        muiDrawTextAligned(label, { rect.x, rect.y + offset, rect.w, rect.h }, size, text, MuiAlign::Center, MuiAlign::Center);
         return tapped;
     }
 
     void AutomapScreen::build(MuiContext& ui)
     {
         const MuiTheme& theme = muiTheme();
+        ui.metal = true;
+        ui.glassTabs = true;
+
         // Opaque over the map, or a window over it.
         MuiScreenFrame frame = muiScreenFrame(ui, kBackground);
         const MuiRect& content = frame.content;
@@ -124,8 +125,8 @@ namespace {
                 }
                 float width = muiTextWidth(chip.first, size) + padding * 2.0f;
                 MuiRect rect = { x, header.y, width, header.h };
-                muiFillRoundRect(rect, ui.dp(6.0f), kListBackground);
-                muiStrokeRoundRect(rect, ui.dp(6.0f), ui.dp(1.0f), theme.panelBorder);
+                // A little lower than the keys beside it.
+                muiDrawGlass(rect.inset(0.0f, ui.dp(1.0f)), ui.dp(1.0f), ui.dp(5.0f));
                 muiDrawTextAligned(chip.first, rect, size, chip.second, MuiAlign::Center, MuiAlign::Center);
                 x += width + gap;
             }
@@ -158,7 +159,8 @@ namespace {
 
         float bodyGap = ui.dp(tall ? 10.0f : 8.0f);
         MuiRect body = { content.x, header.bottom() + bodyGap, content.w, content.bottom() - header.bottom() - bodyGap };
-        ui.panel(body);
+        ui.region(body);
+        muiDrawThinScreen(body, ui.dp(1.0f));
 
         if (viewDirty) {
             viewDirty = false;
