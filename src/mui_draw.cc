@@ -522,6 +522,31 @@ void muiFillRoundRect(const MuiRect& rect, float radius, MuiColor color)
     fillPolygon(points, rect.centerX(), rect.centerY(), color);
 }
 
+void muiFillRoundRectVertical(const MuiRect& rect, float radius, MuiColor top, MuiColor bottom)
+{
+    if (rect.w <= 0.0f || rect.h <= 0.0f) {
+        return;
+    }
+
+    auto at = [&](float x, float y) {
+        float t = std::clamp((y - rect.y) / rect.h, 0.0f, 1.0f);
+        auto mix = [t](Uint8 a, Uint8 b) { return static_cast<Uint8>(a + (b - a) * t); };
+        return vertex(x, y, { mix(top.r, bottom.r), mix(top.g, bottom.g), mix(top.b, bottom.b), mix(top.a, bottom.a) });
+    };
+
+    std::vector<SDL_FPoint> points;
+    roundRectOutline(rect, radius, points, roundRectSegments(radius));
+    gVertices.clear();
+    for (size_t index = 0; index < points.size(); index++) {
+        const SDL_FPoint& a = points[index];
+        const SDL_FPoint& b = points[(index + 1) % points.size()];
+        gVertices.push_back(at(rect.centerX(), rect.centerY()));
+        gVertices.push_back(at(a.x, a.y));
+        gVertices.push_back(at(b.x, b.y));
+    }
+    SDL_RenderGeometry(gRenderer, nullptr, gVertices.data(), static_cast<int>(gVertices.size()), nullptr, 0);
+}
+
 void muiFillRoundRect(const MuiRect& rect, float left, float right, MuiColor color)
 {
     std::vector<SDL_FPoint> points;

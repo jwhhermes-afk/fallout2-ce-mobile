@@ -1,5 +1,7 @@
 # Fallout 2 CE Mobile (F2 Touch, unofficial)
 
+> **This is a modified copy** of [imbaner/fallout2-ce-mobile](https://github.com/imbaner/fallout2-ce-mobile): the `pipboy` branch restyles the interface.
+
 [Русская версия](README.ru.md)
 
 **A touch port for your own copy of Fallout 2.** Every screen of the game is rebuilt for fingers: no cursor, nothing to switch. An Android app, and a web app for iPhone and iPad that installs to the Home Screen and plays offline. Phones and tablets, in landscape. Built on [Fallout 2: Community Engine](https://github.com/fallout2-ce/fallout2-ce). Free. **Beta.**

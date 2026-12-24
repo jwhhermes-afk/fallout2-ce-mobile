@@ -1,5 +1,7 @@
 # Fallout 2 CE Mobile (F2 Touch, неофициальная)
 
+> **Это изменённая копия** проекта [imbaner/fallout2-ce-mobile](https://github.com/imbaner/fallout2-ce-mobile): в ветке `pipboy` переделывается внешний вид интерфейса. Подробности в [PAMYATKA.md](PAMYATKA.md).
+
 [English version](README.md)
 
 **Сенсорный порт для вашей копии Fallout 2.** Все экраны игры переделаны под пальцы: без курсора, ничего не нужно переключать. Приложение для Android и веб-приложение для iPhone и iPad, которое ставится на экран «Домой» и работает без интернета. Телефоны и планшеты, альбомная ориентация. Основан на [Fallout 2: Community Engine](https://github.com/fallout2-ce/fallout2-ce). Бесплатно. **Бета.**

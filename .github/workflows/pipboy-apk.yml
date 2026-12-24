@@ -1,0 +1,61 @@
+# Сборка APK своей версии (ветка pipboy). Готовый файл: вкладка Actions,
+# последняя сборка, раздел Artifacts.
+name: Pipboy APK
+
+on:
+  push:
+    branches:
+      - pipboy
+  workflow_dispatch:
+
+concurrency:
+  group: pipboy-apk
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clone
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Restore signing key
+        id: key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: pipboy-debug-key-v1
+
+      - name: Create signing key
+        if: steps.key.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.android
+          rm -f ~/.android/debug.keystore
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build
+        run: |
+          cd os/android
+          ./gradlew assemblePhone -PabiFilters=arm64-v8a -Pfallout2ce.phoneIdSuffix=.pipboy
+          mkdir -p ../../out/apk
+          cp app/build/outputs/apk/phone/*.apk ../../out/apk/fallout2-pipboy-arm64.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fallout2-pipboy-apk
+          path: out/apk/fallout2-pipboy-arm64.apk
+          retention-days: 30

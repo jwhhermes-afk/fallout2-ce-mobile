@@ -68,6 +68,8 @@ SDL_Renderer* muiDrawGetRenderer();
 void muiFillRect(const MuiRect& rect, MuiColor color);
 void muiFillRoundRect(const MuiRect& rect, float radius, MuiColor color);
 void muiStrokeRoundRect(const MuiRect& rect, float radius, float thickness, MuiColor color);
+// Shading from [top] down to [bottom].
+void muiFillRoundRectVertical(const MuiRect& rect, float radius, MuiColor top, MuiColor bottom);
 // Corners rounded by [left] at the left, [right] at the right.
 void muiFillRoundRect(const MuiRect& rect, float left, float right, MuiColor color);
 void muiStrokeRoundRect(const MuiRect& rect, float left, float right, float thickness, MuiColor color);

@@ -1,0 +1,255 @@
+#include "mui_metal.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+namespace fallout {
+
+namespace {
+
+    constexpr int kGrainSize = 256;
+
+    float hashNoise(int x, int y, int period, unsigned int seed)
+    {
+        unsigned int value = static_cast<unsigned int>(((x % period) + period) % period) * 374761393u
+            + static_cast<unsigned int>(((y % period) + period) % period) * 668265263u + seed * 2246822519u;
+        value = (value ^ (value >> 13)) * 1274126177u;
+        return static_cast<float>((value ^ (value >> 16)) & 0xFFFF) / 65535.0f;
+    }
+
+    // Smooth noise repeating over the grain, [cells] across it.
+    float smoothNoise(int x, int y, int cells, unsigned int seed)
+    {
+        float fx = static_cast<float>(x) * cells / kGrainSize;
+        float fy = static_cast<float>(y) * cells / kGrainSize;
+        int ix = static_cast<int>(fx);
+        int iy = static_cast<int>(fy);
+        float tx = fx - ix;
+        float ty = fy - iy;
+        tx = tx * tx * (3.0f - 2.0f * tx);
+        ty = ty * ty * (3.0f - 2.0f * ty);
+        float top = hashNoise(ix, iy, cells, seed) * (1.0f - tx) + hashNoise(ix + 1, iy, cells, seed) * tx;
+        float bottom = hashNoise(ix, iy + 1, cells, seed) * (1.0f - tx) + hashNoise(ix + 1, iy + 1, cells, seed) * tx;
+        return top * (1.0f - ty) + bottom * ty;
+    }
+
+    // Wear over the metal: rust spots with chipped edges, stains, scratches.
+    const std::vector<unsigned char>& grainPixels()
+    {
+        static std::vector<unsigned char> pixels;
+        if (!pixels.empty()) {
+            return pixels;
+        }
+
+        pixels.resize(kGrainSize * kGrainSize * 4);
+        for (int y = 0; y < kGrainSize; y++) {
+            for (int x = 0; x < kGrainSize; x++) {
+                float patches = smoothNoise(x, y, 5, 1) * 0.55f + smoothNoise(x, y, 14, 2) * 0.3f + smoothNoise(x, y, 48, 3) * 0.15f;
+                float stains = smoothNoise(x, y, 8, 4) * 0.6f + smoothNoise(x, y, 32, 5) * 0.4f;
+                float speck = hashNoise(x, y, kGrainSize, 6);
+
+                unsigned char* pixel = &pixels[(y * kGrainSize + x) * 4];
+                if (patches > 0.665f) {
+                    // Rust, darker towards the middle.
+                    float depth = std::min((patches - 0.665f) * 9.0f, 1.0f);
+                    pixel[0] = static_cast<unsigned char>(112 - depth * 34 + speck * 16);
+                    pixel[1] = static_cast<unsigned char>(62 - depth * 22 + speck * 10);
+                    pixel[2] = static_cast<unsigned char>(36 - depth * 14 + speck * 6);
+                    pixel[3] = static_cast<unsigned char>(90 + depth * 90);
+                } else if (patches > 0.652f) {
+                    // Bare metal at the chip's edge.
+                    pixel[0] = 176;
+                    pixel[1] = 168;
+                    pixel[2] = 140;
+                    pixel[3] = 60;
+                } else if (stains > 0.5f) {
+                    pixel[0] = pixel[1] = pixel[2] = 0;
+                    pixel[3] = static_cast<unsigned char>(std::min((stains - 0.5f) * 150.0f, 40.0f) + speck * 14.0f);
+                } else {
+                    pixel[0] = pixel[1] = 255;
+                    pixel[2] = 220;
+                    pixel[3] = static_cast<unsigned char>(std::min((0.5f - stains) * 50.0f, 14.0f) + speck * 9.0f);
+                }
+            }
+        }
+
+        // Scratches: short thin light lines.
+        for (int index = 0; index < 26; index++) {
+            float x = hashNoise(index, 1, 997, 7) * kGrainSize;
+            float y = hashNoise(index, 2, 997, 7) * kGrainSize;
+            float angle = hashNoise(index, 3, 997, 7) * 3.14159265f;
+            int length = 5 + static_cast<int>(hashNoise(index, 4, 997, 7) * 22.0f);
+            for (int step = 0; step < length; step++) {
+                int px = (static_cast<int>(x + std::cos(angle) * step) + kGrainSize) % kGrainSize;
+                int py = (static_cast<int>(y + std::sin(angle) * step) + kGrainSize) % kGrainSize;
+                unsigned char* pixel = &pixels[(py * kGrainSize + px) * 4];
+                pixel[0] = 206;
+                pixel[1] = 200;
+                pixel[2] = 172;
+                pixel[3] = 46;
+            }
+        }
+        return pixels;
+    }
+
+    void drawGrain(const MuiRect& rect, float dp, Uint8 alpha)
+    {
+        SDL_Texture* texture = muiRgbaTexture("metal.grain", grainPixels().data(), kGrainSize, kGrainSize, 1);
+        if (texture == nullptr || rect.w <= 0.0f || rect.h <= 0.0f) {
+            return;
+        }
+
+        // The grain stays with the place on the screen, so neighbours differ.
+        SDL_SetTextureScaleMode(texture, SDL_ScaleModeLinear);
+        float scale = std::max(dp * 0.75f, 1.0f);
+        float tile = kGrainSize * scale;
+        muiPushClip(rect);
+        for (float y = std::floor(rect.y / tile) * tile; y < rect.bottom(); y += tile) {
+            for (float x = std::floor(rect.x / tile) * tile; x < rect.right(); x += tile) {
+                muiDrawTexture(texture, { x, y, tile, tile }, { 255, 255, 255, alpha });
+            }
+        }
+        muiPopClip();
+    }
+
+    MuiColor scaled(MuiColor color, float factor)
+    {
+        auto channel = [factor](Uint8 value) {
+            return static_cast<Uint8>(std::clamp(value * factor, 0.0f, 255.0f));
+        };
+        return { channel(color.r), channel(color.g), channel(color.b), color.a };
+    }
+
+    void drawScrew(float x, float y, float radius, float angle, Uint8 alpha)
+    {
+        muiFillCircle(x, y + radius * 0.15f, radius * 1.25f, muiRgb(0x15140F, alpha));
+        muiFillCircle(x, y, radius, muiRgb(0x9A957F, alpha));
+        muiFillCircle(x + radius * 0.12f, y + radius * 0.16f, radius * 0.84f, muiRgb(0x66624F, alpha));
+        float dx = std::cos(angle) * radius * 0.72f;
+        float dy = std::sin(angle) * radius * 0.72f;
+        muiDrawLine(x - dx, y - dy, x + dx, y + dy, std::max(radius * 0.32f, 1.0f), muiRgb(0x1D1B14, alpha));
+    }
+
+} // namespace
+
+MuiColor muiDrawKey(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKeyState& state, float* offset)
+{
+    bool pressed = state.pressed && !state.disabled;
+    float radius = std::min(4.0f * dp, std::min(rect.w, rect.h) * 0.18f);
+    float socket = std::clamp(std::min(rect.w, rect.h) * 0.06f, 1.5f * dp, 3.0f * dp);
+
+    if (state.lit) {
+        // Light falling on the metal around.
+        for (int step = 3; step >= 1; step--) {
+            muiFillRoundRect(rect.inset(-step * 1.6f * dp), radius + step * 1.6f * dp, muiRgb(0x5CFF6E, 26));
+        }
+    }
+
+    // Socket: dark, its lower edge catching the light.
+    muiFillRoundRect({ rect.x, rect.y + dp, rect.w, rect.h }, radius + dp, muiRgb(0x8C876F, 110));
+    muiFillRoundRect(rect, radius + dp, muiRgb(0x12110C));
+
+    MuiColor top;
+    MuiColor bottom;
+    MuiColor content;
+    if (state.lit) {
+        top = muiRgb(0x8DF598);
+        bottom = muiRgb(0x4CC45C);
+        content = muiRgb(0x06210B);
+    } else if (kind == MuiKeyKind::Cream) {
+        top = muiRgb(0xCFC7AA);
+        bottom = muiRgb(0x958D73);
+        content = muiRgb(0x1B1810);
+    } else {
+        top = muiRgb(0x5E584A);
+        bottom = muiRgb(0x38342B);
+        content = kind == MuiKeyKind::Amber ? muiRgb(0xF2B23E) : (kind == MuiKeyKind::Danger ? muiRgb(0xFF8E72) : muiRgb(0xE2DABA));
+    }
+
+    float factor = state.disabled ? 0.62f : (pressed ? 0.8f : 1.0f);
+    top = scaled(top, factor);
+    bottom = scaled(bottom, factor);
+    if (pressed) {
+        std::swap(top, bottom);
+    }
+
+    float down = pressed ? 1.2f * dp : 0.0f;
+    if (offset != nullptr) {
+        *offset = down;
+    }
+
+    MuiRect face = rect.inset(socket);
+    face.y += down;
+    face.h -= down;
+
+    // Bevel: lit above, dark below; the other way when pushed in.
+    float edge = std::max(1.4f * dp, 1.0f);
+    muiFillRoundRectVertical(face, radius, scaled(top, pressed ? 0.55f : 1.3f), scaled(bottom, pressed ? 1.15f : 0.5f));
+    MuiRect plate = face.inset(edge);
+    muiFillRoundRectVertical(plate, std::max(radius - edge, 0.0f), top, bottom);
+    drawGrain(plate.inset(dp), dp, state.lit ? 60 : (kind == MuiKeyKind::Cream ? 105 : 150));
+
+    if (kind == MuiKeyKind::Amber || kind == MuiKeyKind::Danger) {
+        muiStrokeRoundRect(face, radius, edge, content.withAlpha(state.disabled ? 90 : 190));
+    }
+
+    return state.disabled ? content.withAlpha(120) : content;
+}
+
+void muiDrawPlate(const MuiRect& rect, float dp, bool screws, Uint8 alpha)
+{
+    float radius = 7.0f * dp;
+    float edge = std::max(1.5f * dp, 1.0f);
+    muiFillRoundRect(rect, radius, muiRgb(0x0E0D09, alpha));
+    MuiRect outer = rect.inset(std::max(dp, 1.0f));
+    muiFillRoundRectVertical(outer, radius - dp, muiRgb(0x9C967C, alpha), muiRgb(0x26231A, alpha));
+    MuiRect body = outer.inset(edge);
+    muiFillRoundRectVertical(body, std::max(radius - dp - edge, 0.0f), muiRgb(0x686350, alpha), muiRgb(0x4A4638, alpha));
+    drawGrain(body.inset(dp), dp, static_cast<Uint8>(alpha * 0.9f));
+
+    if (screws && rect.w >= 60.0f * dp && rect.h >= 60.0f * dp) {
+        float size = 2.6f * dp;
+        float margin = 6.5f * dp;
+        drawScrew(rect.x + margin, rect.y + margin, size, 0.7f, alpha);
+        drawScrew(rect.right() - margin, rect.y + margin, size, 2.2f, alpha);
+        drawScrew(rect.x + margin, rect.bottom() - margin, size, 1.9f, alpha);
+        drawScrew(rect.right() - margin, rect.bottom() - margin, size, 0.3f, alpha);
+    }
+}
+
+void muiDrawGlass(const MuiRect& rect, float dp, float radius, bool lit, Uint8 alpha)
+{
+    // Rim: dark above, light below, as a hollow.
+    float rim = std::max(1.5f * dp, 1.0f);
+    muiFillRoundRectVertical(rect, radius, muiRgb(0x14130D, alpha), muiRgb(0x8C876F, alpha));
+    MuiRect glass = rect.inset(rim);
+    float inner = std::max(radius - rim, 0.0f);
+    muiFillRoundRect(glass, inner, muiRgb(0x030A05, alpha));
+    muiFillRoundRectVertical(glass.inset(dp), std::max(inner - dp, 0.0f),
+        lit ? muiRgb(0x12401F, alpha) : muiRgb(0x07160C, alpha),
+        lit ? muiRgb(0x0C2C15, alpha) : muiRgb(0x0B2112, alpha));
+
+    // Scan lines, far enough apart not to shimmer.
+    float step = std::max(std::round(3.0f * dp), 3.0f);
+    MuiRect lines = glass.inset(std::max(inner * 0.4f, 2.0f * dp), 2.0f * dp);
+    for (float y = lines.y; y < lines.bottom(); y += step) {
+        muiFillRect({ lines.x, y, lines.w, std::max(std::floor(dp * 0.5f), 1.0f) }, muiRgb(0x000000, 46));
+    }
+
+    if (lit) {
+        muiStrokeRoundRect(glass, inner, rim, muiRgb(0x5CE070, alpha));
+    }
+}
+
+void muiDrawLamp(float x, float y, float radius, bool on)
+{
+    muiFillCircle(x, y, radius * 1.5f, muiRgb(0x14130D));
+    if (on) {
+        muiFillCircle(x, y, radius * 2.2f, muiRgb(0x5CFF6E, 50));
+    }
+    muiFillCircle(x, y, radius, on ? muiRgb(0x6CF57A) : muiRgb(0x4A3C22));
+    muiFillCircle(x - radius * 0.3f, y - radius * 0.3f, radius * 0.35f, muiRgb(0xFFFFFF, on ? 190 : 70));
+}
+
+} // namespace fallout
