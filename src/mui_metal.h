@@ -2,6 +2,7 @@
 #define FALLOUT_MUI_METAL_H_
 
 #include "mui_draw.h"
+#include "mui_icons.h"
 
 namespace fallout {
 
@@ -73,6 +74,15 @@ void muiDrawPlate(const MuiRect& rect, float dp, bool screws, Uint8 alpha = 255)
 
 // Green glass sunk into the metal around it.
 void muiDrawGlass(const MuiRect& rect, float dp, float radius, bool lit = false, Uint8 alpha = 255);
+
+// Key with a green glass on it, for `muiDrawIconPicture`: a dark metal rim,
+// the glass lit when chosen.
+void muiDrawGlassKey(const MuiRect& rect, float dp, const MuiKeyState& state, float* offset = nullptr);
+
+// The icon's drawn picture (green, for dark glass only; cut by
+// tools/pipboy/slice_icons.py), centered at [x], [y]. false - this icon has
+// none, nothing is drawn: `muiDrawIcon`.
+bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, bool disabled = false);
 
 // Metal frame with screws around a green glass screen; the content goes at
 // least `kMuiScreenPadding` dp from its edges.

@@ -286,6 +286,79 @@ void muiDrawGlass(const MuiRect& rect, float dp, float radius, bool lit, Uint8 a
     }
 }
 
+void muiDrawGlassKey(const MuiRect& rect, float dp, const MuiKeyState& state, float* offset)
+{
+    MuiKeyState key;
+    key.pressed = state.pressed;
+    key.disabled = state.disabled;
+    float down;
+    muiDrawKey(rect, dp, MuiKeyKind::Dark, key, &down);
+    if (offset != nullptr) {
+        *offset = down;
+    }
+
+    MuiRect glass = rect.inset(std::min(4.5f * dp, std::min(rect.w, rect.h) * 0.12f));
+    glass.y += down;
+    glass.h -= down;
+    muiDrawGlass(glass, dp, 5.0f * dp, state.lit && !state.disabled);
+}
+
+// PNG of the icon, nullptr - there's none.
+static const char* iconPicturePath(MuiIcon icon)
+{
+    switch (icon) {
+    case MuiIcon::Menu:
+        return "art\\intrface\\pip_icon_menu.png";
+    case MuiIcon::QuickSave:
+        return "art\\intrface\\pip_icon_save.png";
+    case MuiIcon::QuickLoad:
+        return "art\\intrface\\pip_icon_load.png";
+    case MuiIcon::Inventory:
+        return "art\\intrface\\pip_icon_inventory.png";
+    case MuiIcon::Character:
+        return "art\\intrface\\pip_icon_character.png";
+    case MuiIcon::Pipboy:
+        return "art\\intrface\\pip_icon_pipboy.png";
+    case MuiIcon::Map:
+        return "art\\intrface\\pip_icon_map.png";
+    case MuiIcon::Skills:
+        return "art\\intrface\\pip_icon_skills.png";
+    case MuiIcon::Highlight:
+        return "art\\intrface\\pip_icon_highlight.png";
+    case MuiIcon::Sneak:
+        return "art\\intrface\\pip_icon_sneak.png";
+    case MuiIcon::Log:
+        return "art\\intrface\\pip_icon_log.png";
+    case MuiIcon::Aim:
+        return "art\\intrface\\pip_icon_aim.png";
+    case MuiIcon::ActionPoints:
+        return "art\\intrface\\pip_icon_action_points.png";
+    case MuiIcon::HitPoints:
+        return "art\\intrface\\pip_icon_hit_points.png";
+    case MuiIcon::Fist:
+        return "art\\intrface\\pip_icon_fist.png";
+    case MuiIcon::Kick:
+        return "art\\intrface\\pip_icon_kick.png";
+    default:
+        return nullptr;
+    }
+}
+
+bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, bool disabled)
+{
+    // Side of the pictures.
+    constexpr float kPictureSize = 256.0f;
+
+    const char* path = iconPicturePath(icon);
+    if (path == nullptr) {
+        return false;
+    }
+
+    // Without ends the whole picture stretches.
+    MuiNinePatch picture = { path, 0.0f, 0.0f, 0.0f, 0.0f };
+    return muiDrawNinePatch(picture, { x - size / 2.0f, y - size / 2.0f, size, size }, size / kPictureSize, muiRgb(0xFFFFFF, disabled ? 110 : 255));
+}
+
 void muiDrawScreen(const MuiRect& rect, float dp)
 {
     if (muiDrawNinePatch(kMuiScreen, rect, kMuiPatchScale * dp)) {
