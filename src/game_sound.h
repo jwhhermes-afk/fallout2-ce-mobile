@@ -100,7 +100,7 @@ int soundEffectsGetVolume();
 int backgroundSoundIsEnabled();
 void backgroundSoundSetVolume(int value);
 int backgroundSoundGetVolume();
-int _gsound_background_volume_get_set(int volume);
+void backgroundSoundSetDucked(bool ducked);
 void backgroundSoundSetEndCallback(SoundEndCallback* callback);
 int backgroundSoundLoad(const char* fileName, GameSoundReadLimitMode readLimitMode, GameSoundStorageType storageType, GameSoundLoopingMode loopingMode);
 int _gsound_background_play_level_music(const char* fileName, GameSoundReadLimitMode readLimitMode);

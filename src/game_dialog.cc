@@ -397,8 +397,9 @@ static int _gd_replyWin = -1;
 // 0x5187D4 gd_optionsWin
 static int _gd_optionsWin = -1;
 
-// 0x5187D8 gDialogMusicVol
-static int gameDialogOldMusicVolume = -1;
+// CE: The music to bring back after a dialog with a talking head, if something
+// stops it on the way.
+static bool gameDialogRestoreMusic = false;
 
 // 0x5187DC gdCenterTile
 static int gameDialogOldCenterTile = -1;
@@ -1138,13 +1139,10 @@ int _gdialogInitFromScript(const HeadFrmId& headFrmId, HeadFidget reaction)
     _gdialog_state = GAME_DIALOG_ACTIVE;
     _gmouse_disable_scrolling();
 
-    if (!headFrmId.valid()) {
-        // SFALL: Fix the music volume when entering the dialog.
-        gameDialogOldMusicVolume = _gsound_background_volume_get_set(gMusicVolume / 2);
-    } else {
-        gameDialogOldMusicVolume = -1;
-        backgroundSoundDelete();
-    }
+    // CE: The music plays on quietly under every dialog. The game stopped it
+    // for the ones with a talking head.
+    gameDialogRestoreMusic = headFrmId.valid() && backgoundSoundIsPlaying();
+    backgroundSoundSetDucked(true);
 
     _gdDialogWentOff = true;
 
@@ -1213,10 +1211,10 @@ int _gdialogExitFromScript()
         _gmouse_enable_scrolling();
     }
 
-    if (gameDialogOldMusicVolume == -1) {
+    backgroundSoundSetDucked(false);
+    if (gameDialogRestoreMusic && !backgoundSoundIsPlaying()) {
+        // Something stopped the music during the dialog, e.g. a movie.
         backgroundSoundRestart(GameSoundReadLimitMode::LimitBefore);
-    } else {
-        backgroundSoundSetVolume(gameDialogOldMusicVolume);
     }
 
     if (_boxesWereDisabled) {

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <vector>
 
 #include "animation_defs.h"
@@ -129,6 +130,15 @@ static int gMasterVolume = VOLUME_MAX;
 // 0x518E88 background_volume
 int gMusicVolume = VOLUME_MAX;
 
+// CE: The music under a dialog, as a share of the player's music volume. The
+// player's volume itself isn't touched, so nothing can save or show the lower
+// one. The level moves to its target bit by bit in `_gsound_bkg_proc`.
+static constexpr float kMusicDuckedLevel = 0.5f;
+static constexpr unsigned int kMusicDuckTime = 500;
+static float gMusicDuckLevel = 1.0f;
+static float gMusicDuckTarget = 1.0f;
+static unsigned int gMusicDuckTimestamp = 0;
+
 // 0x518E8C speech_volume
 static int gSpeechVolume = VOLUME_MAX;
 
@@ -199,6 +209,8 @@ static int gameSoundFindBackgroundSoundPath(char* dest, const char* src);
 static int gameSoundFindSpeechSoundPath(char* dest, const char* src);
 static int gameSoundFindAcmFile(char* dest, const char* directory, const char* name);
 static int backgroundSoundPlay();
+static int backgroundSoundGetPlaybackVolume();
+static void backgroundSoundUpdateDucking();
 static int speechPlay();
 static int _gsound_get_music_path(char** out_value, const char* key);
 static Sound* _gsound_get_sound_ready_for_effect();
@@ -403,6 +415,8 @@ void gameSoundReset()
     backgroundSoundDelete();
 
     _gsound_background_fade = 0;
+    gMusicDuckLevel = 1.0f;
+    gMusicDuckTarget = 1.0f;
 
     scriptSoundExit();
 
@@ -599,7 +613,7 @@ void backgroundSoundSetVolume(int volume)
 
     if (gMusicEnabled) {
         if (gBackgroundSound != nullptr) {
-            soundSetVolume(gBackgroundSound, (int)(gMusicVolume * 0.94));
+            soundSetVolume(gBackgroundSound, backgroundSoundGetPlaybackVolume());
         }
     }
 
@@ -618,12 +632,37 @@ int backgroundSoundGetVolume()
     return gMusicVolume;
 }
 
-//
-int _gsound_background_volume_get_set(int volume)
+// CE: Makes the music quieter while people talk, or brings it back.
+void backgroundSoundSetDucked(bool ducked)
 {
-    int oldMusicVolume = gMusicVolume;
-    backgroundSoundSetVolume(volume);
-    return oldMusicVolume;
+    gMusicDuckTarget = ducked ? kMusicDuckedLevel : 1.0f;
+    gMusicDuckTimestamp = getTicks();
+}
+
+static int backgroundSoundGetPlaybackVolume()
+{
+    return (int)(gMusicVolume * 0.94 * gMusicDuckLevel);
+}
+
+static void backgroundSoundUpdateDucking()
+{
+    if (gMusicDuckLevel == gMusicDuckTarget) {
+        return;
+    }
+
+    unsigned int now = getTicks();
+    float step = (1.0f - kMusicDuckedLevel) * getTicksBetween(now, gMusicDuckTimestamp) / kMusicDuckTime;
+    gMusicDuckTimestamp = now;
+
+    if (gMusicDuckLevel < gMusicDuckTarget) {
+        gMusicDuckLevel = std::min(gMusicDuckLevel + step, gMusicDuckTarget);
+    } else {
+        gMusicDuckLevel = std::max(gMusicDuckLevel - step, gMusicDuckTarget);
+    }
+
+    if (gMusicEnabled && gBackgroundSound != nullptr) {
+        soundSetVolume(gBackgroundSound, backgroundSoundGetPlaybackVolume());
+    }
 }
 
 // 0x450650
@@ -1700,6 +1739,7 @@ int soundPlayFile(const char* name)
 void _gsound_bkg_proc()
 {
     soundContinueAll();
+    backgroundSoundUpdateDucking();
 }
 
 // 0x451A08
@@ -2023,9 +2063,9 @@ int backgroundSoundPlay()
 
     if (_gsound_background_fade) {
         soundSetVolume(gBackgroundSound, 1);
-        result = _soundFade(gBackgroundSound, 2000, (int)(gMusicVolume * 0.94));
+        result = _soundFade(gBackgroundSound, 2000, backgroundSoundGetPlaybackVolume());
     } else {
-        soundSetVolume(gBackgroundSound, (int)(gMusicVolume * 0.94));
+        soundSetVolume(gBackgroundSound, backgroundSoundGetPlaybackVolume());
         result = soundPlay(gBackgroundSound);
     }
 
