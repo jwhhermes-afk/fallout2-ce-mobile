@@ -247,6 +247,10 @@ public:
     MuiRect screen;
     MuiRect safe;
     bool isInteractive = false;
+    // The worn metal look (mui_metal.h) for the screen being built: set at
+    // the start of its `build`, the widgets here and the shared parts of the
+    // game screens (frame, tabs, section list) follow it.
+    bool metal = false;
     MuiScreen* current = nullptr;
     unsigned int now = 0;
 };

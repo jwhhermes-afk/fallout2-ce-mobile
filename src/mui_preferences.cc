@@ -24,6 +24,7 @@
 #include "kb.h"
 #include "loadsave.h"
 #include "message.h"
+#include "mui_metal.h"
 #include "mui_notify.h"
 #include "mui_update.h"
 #include "platform_compat.h"
@@ -49,8 +50,7 @@ namespace fallout {
 namespace {
 
     const MuiColor kBackground = muiRgb(0x060A07);
-    const MuiColor kPanel = muiRgb(0x0B120D);
-    const MuiColor kRowLine = muiRgb(0x12301A);
+    const MuiColor kRowLine = muiRgb(0x24552F);
     const MuiColor kChanged = muiRgb(0xFFB000);
     const MuiColor kPortBadge = muiRgb(0xFFB000);
 
@@ -997,7 +997,7 @@ namespace {
 
     void PreferencesScreen::build(MuiContext& ui)
     {
-        const MuiTheme& theme = muiTheme();
+        ui.metal = true;
         // Opaque over the map, or a window over it (the title menu's
         // picture).
         MuiScreenFrame frame = muiScreenFrame(ui, kBackground, !inGame);
@@ -1011,6 +1011,8 @@ namespace {
         tall = muiIsTallContent(ui);
         float gap = ui.dp(tall ? 12.0f : 8.0f);
         float listWidth = tall ? std::floor(content.w * 0.26f) : std::max(ui.dp(130.0f), content.w * 0.22f);
+        // The section keys have no panel of their own.
+        listWidth -= ui.dp(tall ? 16.0f : 12.0f);
         MuiRect list = { content.x, content.y, listWidth, content.h };
         MuiRect panel = { list.right() + gap, content.y, content.right() - list.right() - gap, content.h };
 
@@ -1051,7 +1053,6 @@ namespace {
             ui.mark("prefs.about.notice", list);
         }
 
-        muiFillRoundRect(list, ui.dp(7.0f), kPanel);
         int current = static_cast<int>(std::find(shown.begin(), shown.end(), section) - shown.begin());
         int chosen = muiSectionList(ui, "prefs.sections", list, labels, current, marked, tall);
         if (chosen != current && chosen >= 0 && chosen < static_cast<int>(shown.size())) {
@@ -1062,10 +1063,15 @@ namespace {
             }
         }
 
-        // Settings over the buttons.
-        muiFillRoundRect(panel, ui.dp(7.0f), kPanel);
-        muiStrokeRoundRect(panel, ui.dp(7.0f), ui.dp(1.0f), theme.panelBorder);
-        MuiRect inner = tall ? panel.inset(ui.dp(18.0f), ui.dp(14.0f)) : panel.inset(ui.dp(8.0f));
+        // Settings on a glass screen, the keys on the metal under it.
+        bool hasButtons = section != Section::Files && section != Section::About;
+        float buttonHeight = ui.dp(tall ? 52.0f : 40.0f);
+        MuiRect glass = panel;
+        if (hasButtons) {
+            glass.h -= buttonHeight + gap;
+        }
+        muiDrawScreen(glass, ui.dp(1.0f));
+        MuiRect inner = glass.inset(ui.dp(tall ? 24.0f : kMuiScreenPadding), ui.dp(tall ? 20.0f : kMuiScreenPadding));
         if (section == Section::Files) {
             buildFiles(ui, inner);
             return;
@@ -1074,10 +1080,8 @@ namespace {
             buildAbout(ui, inner);
             return;
         }
-        float buttonHeight = ui.dp(tall ? 52.0f : 40.0f);
-        MuiRect buttons = { inner.x, inner.bottom() - buttonHeight, inner.w, buttonHeight };
-        MuiRect rowsRect = { inner.x, inner.y, inner.w, buttons.y - gap - inner.y };
-        buildRows(ui, rowsRect);
+        MuiRect buttons = { panel.x, panel.bottom() - buttonHeight, panel.w, buttonHeight };
+        buildRows(ui, inner);
 
         float buttonGap = ui.dp(tall ? 12.0f : 8.0f);
         MuiRect reset = { buttons.x, buttons.y, (buttons.w - buttonGap) / 2.0f, buttons.h };

@@ -1,4 +1,5 @@
 #include "mui.h"
+#include "mui_metal.h"
 #include "mui_notify.h"
 
 #include <algorithm>
@@ -499,6 +500,22 @@ bool MuiContext::button(const std::string& id, const MuiRect& rect, const std::u
     bool pressed;
     bool clicked = touchable(id, rect, &pressed);
 
+    if (metal) {
+        MuiKeyKind kind = MuiKeyKind::Dark;
+        if (style == MuiButtonStyle::Primary || style == MuiButtonStyle::AccentBorder) {
+            kind = MuiKeyKind::Amber;
+        } else if (style == MuiButtonStyle::Danger) {
+            kind = MuiKeyKind::Danger;
+        }
+        MuiKeyState state;
+        state.pressed = pressed;
+        float offset;
+        MuiColor color = muiDrawKey(rect, dp(1.0f), kind, state, &offset);
+        float size = muiFitTextSize(label, rect.w - dp(kTheme.padding), dp(kTheme.buttonTextSize), dp(10.0f));
+        muiDrawTextAligned(label, { rect.x, rect.y + offset, rect.w, rect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+        return clicked;
+    }
+
     bool primary = style == MuiButtonStyle::Primary;
     MuiColor fill = pressed ? kTheme.buttonPressed : (primary ? kTheme.buttonPrimary : kTheme.button);
     MuiColor textColor = primary && !pressed ? kTheme.buttonPrimaryText : kTheme.buttonText;
@@ -836,6 +853,11 @@ float MuiContext::slider(const std::string& id, const MuiRect& rect, float value
     }
 
     float ratio = maxValue > minValue ? std::clamp((value - minValue) / (maxValue - minValue), 0.0f, 1.0f) : 0.0f;
+    if (metal) {
+        muiDrawSlider(rect, dp(1.0f), ratio, pressed);
+        return value;
+    }
+
     float trackHeight = dp(6.0f);
     MuiRect track = { rect.x, rect.centerY() - trackHeight / 2.0f, rect.w, trackHeight };
     muiFillRoundRect(track, trackHeight / 2.0f, kTheme.button);
@@ -856,6 +878,11 @@ bool MuiContext::toggle(const std::string& id, const MuiRect& rect, bool* value)
     bool tapped = touchable(id, rect.inset(-dp(6.0f)), &pressed);
     if (tapped) {
         *value = !*value;
+    }
+
+    if (metal) {
+        muiDrawSwitch(rect, dp(1.0f), *value, pressed);
+        return tapped;
     }
 
     // Track with the knob at the side of the value.
@@ -928,12 +955,14 @@ bool MuiContext::segmented(const std::string& id, const MuiRect& rect, const std
         return false;
     }
 
-    MuiTabRow row = muiLayoutTabRow(rect, labels, 0.0f, dp(12.0f), dp(kTheme.buttonTextSize) * 0.9f, dp(10.0f));
+    MuiTabRow row = muiLayoutTabRow(rect, labels, 0.0f, dp(metal ? 16.0f : 12.0f), dp(kTheme.buttonTextSize) * 0.9f, dp(10.0f));
     float size = row.textSize;
 
     bool changed = false;
     float radius = dp(kTheme.radius);
-    muiFillRoundRect(rect, radius, kTheme.button);
+    if (!metal) {
+        muiFillRoundRect(rect, radius, kTheme.button);
+    }
 
     for (size_t index = 0; index < labels.size(); index++) {
         const MuiRect& cell = row.cells[index];
@@ -945,6 +974,17 @@ bool MuiContext::segmented(const std::string& id, const MuiRect& rect, const std
         }
 
         bool on = *selected == static_cast<int>(index);
+        if (metal) {
+            // Keys side by side, the chosen one lit.
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.lit = on;
+            float offset;
+            MuiColor color = muiDrawKey(cell, dp(1.0f), MuiKeyKind::Dark, state, &offset);
+            muiDrawTextAligned(labels[index], { cell.x, cell.y + offset, cell.w, cell.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+            continue;
+        }
+
         if (on || pressed) {
             muiFillRoundRect(cell.inset(dp(2.0f)), radius - dp(2.0f), pressed && !on ? kTheme.buttonPressed : kTheme.buttonPrimary);
         }
@@ -953,7 +993,9 @@ bool MuiContext::segmented(const std::string& id, const MuiRect& rect, const std
         muiDrawTextAligned(labels[index], cell, size, color, MuiAlign::Center, MuiAlign::Center);
     }
 
-    muiStrokeRoundRect(rect, radius, dp(1.0f), kTheme.buttonBorder);
+    if (!metal) {
+        muiStrokeRoundRect(rect, radius, dp(1.0f), kTheme.buttonBorder);
+    }
     return changed;
 }
 
@@ -1206,6 +1248,7 @@ void muiRender(SDL_Renderer* renderer)
         context.current = screen;
         context.pixelsPerDp = gPixelsPerDp;
         context.isInteractive = screen == top && screen->closeTime == 0;
+        context.metal = false;
         // A window fading in or out as a whole.
         if (screen->animated) {
             muiSetLayerAlpha(context.appear());
@@ -1219,6 +1262,7 @@ void muiRender(SDL_Renderer* renderer)
     context.current = nullptr;
     context.pixelsPerDp = gPixelsPerDp;
     context.isInteractive = false;
+    context.metal = false;
     muiNotifyRender(context);
 
     muiDrawEnd();

@@ -286,6 +286,63 @@ void muiDrawGlass(const MuiRect& rect, float dp, float radius, bool lit, Uint8 a
     }
 }
 
+void muiDrawScreen(const MuiRect& rect, float dp)
+{
+    if (muiDrawNinePatch(kMuiScreen, rect, kMuiPatchScale * dp)) {
+        return;
+    }
+    muiDrawPlate(rect, dp, false);
+    muiDrawGlass(rect.inset(8.0f * dp), dp, 7.0f * dp);
+}
+
+void muiDrawSwitch(const MuiRect& rect, float dp, bool on, bool pressed)
+{
+    float height = std::min(rect.h, 28.0f * dp);
+    float width = std::min(rect.w, 52.0f * dp);
+    MuiRect groove = { rect.right() - width, rect.centerY() - height / 2.0f, width, height };
+    muiDrawGlass(groove, dp, 5.0f * dp, on);
+
+    float size = height - 2.0f * dp;
+    float knobX = on ? groove.right() - size - dp : groove.x + dp;
+    MuiKeyState state;
+    state.pressed = pressed;
+    state.lit = on;
+    muiDrawKey({ knobX, groove.y + dp, size, size }, dp, MuiKeyKind::Cream, state);
+}
+
+void muiDrawSlider(const MuiRect& rect, float dp, float ratio, bool pressed)
+{
+    float height = 12.0f * dp;
+    MuiRect groove = { rect.x, rect.centerY() - height / 2.0f, rect.w, height };
+    muiDrawGlass(groove, dp, 4.0f * dp);
+
+    float x = rect.x + rect.w * ratio;
+    MuiRect light = groove.inset(3.0f * dp);
+    light.w = x - light.x;
+    if (light.w > 0.0f) {
+        muiFillRoundRectVertical(light, 2.0f * dp, muiRgb(0x7CF58A), muiRgb(0x3FA84E));
+    }
+
+    float knobWidth = 24.0f * dp;
+    float knobHeight = std::min(rect.h, 32.0f * dp);
+    MuiRect knob = { x - knobWidth / 2.0f, rect.centerY() - knobHeight / 2.0f, knobWidth, knobHeight };
+    MuiKeyState state;
+    state.pressed = pressed;
+    float offset;
+    MuiColor color = muiDrawKey(knob, dp, MuiKeyKind::Cream, state, &offset);
+    float notch = std::max(1.5f * dp, 1.0f);
+    for (int index = -1; index <= 1; index++) {
+        muiFillRect({ x + index * 3.5f * dp - notch / 2.0f, knob.centerY() - 6.0f * dp + offset, notch, 12.0f * dp }, color.withAlpha(150));
+    }
+}
+
+void muiDrawChangedLamp(float x, float y, float radius)
+{
+    muiFillCircle(x, y, radius * 1.4f, muiRgb(0x14130D));
+    muiFillCircle(x, y, radius, muiRgb(0xFFB000));
+    muiFillCircle(x - radius * 0.3f, y - radius * 0.3f, radius * 0.35f, muiRgb(0xFFFFFF, 190));
+}
+
 void muiDrawLamp(float x, float y, float radius, bool on)
 {
     muiFillCircle(x, y, radius * 1.5f, muiRgb(0x14130D));

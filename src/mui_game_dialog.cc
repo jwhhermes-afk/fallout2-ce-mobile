@@ -16,6 +16,7 @@
 #include "item.h"
 #include "kb.h"
 #include "message.h"
+#include "mui_metal.h"
 #include "mui_notify.h"
 #include "object.h"
 #include "pipboy.h"
@@ -952,6 +953,9 @@ MuiScreenFrame muiScreenFrame(MuiContext& ui, MuiColor background, bool overTitl
     MuiScreenFrame frame = muiScreenFrameLayout(ui);
     if (!frame.windowed) {
         muiFillRect(ui.screenRect(), background);
+        if (ui.metal) {
+            muiDrawPlate(ui.screenRect(), ui.dp(1.0f), true);
+        }
         return frame;
     }
 
@@ -978,8 +982,12 @@ MuiScreenFrame muiScreenFrame(MuiContext& ui, MuiColor background, bool overTitl
     const MuiTheme& theme = muiTheme();
     MuiColor fill = background.withAlpha(kWindowAlpha);
     float radius = ui.dp(kWindowRadiusDp);
-    muiFillRoundRect(frame.window, radius, fill);
-    muiStrokeRoundRect(frame.window, radius, ui.dp(theme.borderWidth), theme.panelBorder);
+    if (ui.metal) {
+        muiDrawPlate(frame.window, ui.dp(1.0f), true);
+    } else {
+        muiFillRoundRect(frame.window, radius, fill);
+        muiStrokeRoundRect(frame.window, radius, ui.dp(theme.borderWidth), theme.panelBorder);
+    }
 
     // Like the game menu: a tap past the window's edge closes it, only a
     // finger missing a tab sideways doesn't.
@@ -1033,9 +1041,15 @@ int muiDialogTabs(MuiContext& ui, const MuiRect& column, MuiDialogTab active, bo
 int muiSectionList(MuiContext& ui, const std::string& idPrefix, const MuiRect& column, const std::vector<std::u32string>& labels, int selected, const std::vector<bool>& marked, bool roomy)
 {
     const MuiTheme& theme = muiTheme();
-    ui.panel(column);
-
-    MuiRect inner = column.inset(ui.dp(roomy ? 8.0f : 6.0f));
+    // Keys of the metal look stand on the metal of the frame, as large as
+    // the flat ones in their panel.
+    float inset = ui.dp(roomy ? 8.0f : 6.0f);
+    MuiRect inner = ui.metal ? column.inset(0.0f, inset) : column.inset(inset);
+    if (ui.metal) {
+        ui.region(column);
+    } else {
+        ui.panel(column);
+    }
     float gap = ui.dp(4.0f);
     float height = std::min(ui.dp(roomy ? 56.0f : 46.0f), (inner.h - gap * (labels.size() - 1)) / std::max<size_t>(labels.size(), 1));
     float radius = ui.dp(theme.radius);
@@ -1048,6 +1062,25 @@ int muiSectionList(MuiContext& ui, const std::string& idPrefix, const MuiRect& c
         if (ui.touchable(idPrefix + "." + std::to_string(index), rect, &pressed) && !on) {
             _gsound_red_butt_press(-1, 0);
             result = static_cast<int>(index);
+        }
+
+        if (ui.metal) {
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.lit = on;
+            float offset;
+            MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
+            float side = ui.dp(roomy ? 16.0f : 12.0f);
+            float lamp = ui.dp(4.0f);
+            bool lampOn = index < marked.size() && marked[index];
+            if (lampOn) {
+                muiDrawChangedLamp(rect.x + side + lamp, rect.centerY() + offset, lamp);
+                side += lamp * 2.0f + ui.dp(4.0f);
+            }
+            MuiRect textRect = { rect.x + side, rect.y + offset, rect.w - side * 2.0f, rect.h };
+            float size = muiFitTextSize(labels[index], textRect.w, ui.dp(roomy ? 17.0f : 15.0f), ui.dp(11.0f));
+            muiDrawTextAligned(labels[index], textRect, size, color, MuiAlign::Center, MuiAlign::Center);
+            continue;
         }
 
         if (on || pressed) {
@@ -1207,11 +1240,20 @@ bool muiTabButton(MuiContext& ui, const std::string& id, const MuiRect& rect, Mu
 
     bool pressed;
     bool tapped = ui.touchable(id, rect, &pressed);
-    MuiColor fill = pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button);
-    MuiColor iconColor = active && !pressed ? theme.buttonPrimaryText : theme.accent;
-    muiFillRoundRect(rect, ui.dp(theme.radius), fill);
-    muiStrokeRoundRect(rect, ui.dp(theme.radius), ui.dp(theme.borderWidth), pressed || active ? theme.accent : theme.buttonBorder);
-    muiDrawIcon(icon, rect.centerX(), rect.centerY(), rect.w * 0.46f, iconColor);
+    if (ui.metal) {
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.lit = active;
+        float offset;
+        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
+        muiDrawIcon(icon, rect.centerX(), rect.centerY() + offset, rect.w * 0.46f, color);
+    } else {
+        MuiColor fill = pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button);
+        MuiColor iconColor = active && !pressed ? theme.buttonPrimaryText : theme.accent;
+        muiFillRoundRect(rect, ui.dp(theme.radius), fill);
+        muiStrokeRoundRect(rect, ui.dp(theme.radius), ui.dp(theme.borderWidth), pressed || active ? theme.accent : theme.buttonBorder);
+        muiDrawIcon(icon, rect.centerX(), rect.centerY(), rect.w * 0.46f, iconColor);
+    }
 
     if (tapped && !active) {
         if (sound) {

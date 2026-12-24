@@ -74,8 +74,23 @@ void muiDrawPlate(const MuiRect& rect, float dp, bool screws, Uint8 alpha = 255)
 // Green glass sunk into the metal around it.
 void muiDrawGlass(const MuiRect& rect, float dp, float radius, bool lit = false, Uint8 alpha = 255);
 
+// Metal frame with screws around a green glass screen; the content goes at
+// least `kMuiScreenPadding` dp from its edges.
+inline constexpr float kMuiScreenPadding = 14.0f;
+void muiDrawScreen(const MuiRect& rect, float dp);
+
 // Signal lamp.
 void muiDrawLamp(float x, float y, float radius, bool on);
+// The amber one: something changed here.
+void muiDrawChangedLamp(float x, float y, float radius);
+
+// On / off switch at the right end of [rect]: a key sliding in a glass
+// groove, both lit when on.
+void muiDrawSwitch(const MuiRect& rect, float dp, bool on, bool pressed);
+
+// Slider over [rect] at [ratio] (0-1): a grooved key on a glass groove lit
+// up to it.
+void muiDrawSlider(const MuiRect& rect, float dp, float ratio, bool pressed);
 
 } // namespace fallout
 
