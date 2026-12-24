@@ -1,0 +1,37 @@
+# Временная проверка подписей, в pipboy не попадает.
+name: Signing check
+on:
+  push:
+    branches: [claude/project-thread-tp3sqs]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - name: Certificates of the built APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          for run in 51603014682 51605482024 51606999622 51610171700 51611006299; do
+            gh run download $run -R $GITHUB_REPOSITORY -n fallout2-pipboy-apk -D /tmp/$run
+            echo "RUN $run"
+            $BT/aapt2 dump badging /tmp/$run/*.apk | head -1
+            $BT/apksigner verify --print-certs /tmp/$run/*.apk | grep -E 'DN|SHA-256'
+          done
+      - name: Where Gradle looks for the key
+        run: |
+          echo "XDG=$XDG_CONFIG_HOME USERHOME=$ANDROID_USER_HOME"
+          mkdir -p ~/.android; rm -f ~/.android/debug.keystore
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Test"
+          cd os/android
+          ./gradlew -q signingReport -Pfallout2ce.phoneIdSuffix=.pipboy | grep -A8 'Variant: phone$'
+          printf 'storeFile=%s\nstorePassword=android\nkeyAlias=androiddebugkey\nkeyPassword=android\n' "$HOME/.android/debug.keystore" > debug-keystore.properties
+          echo "WITH EXPLICIT FILE"
+          ./gradlew -q signingReport -Pfallout2ce.phoneIdSuffix=.pipboy | grep -A8 'Variant: phone$'
