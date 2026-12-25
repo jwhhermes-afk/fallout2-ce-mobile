@@ -5893,6 +5893,23 @@ int inventoryOpenLooting(Object* looter, Object* target)
         }
     };
 
+    // Another body at the tile, shown with the arrows, has something to take.
+    auto otherBodyHasItems = [&]() {
+        for (int index = 0; index < critterCount; index++) {
+            if (critters[index] == target) {
+                continue;
+            }
+
+            const Inventory& inventory = critters[index]->data.inventory;
+            for (int itemIndex = 0; itemIndex < inventory.length; itemIndex++) {
+                if (!itemIsHidden(inventory.items[itemIndex].item)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+
     // Stealing results of a move, as for moves with the mouse.
     auto countSteal = [&](InventoryMoveResult rc, int stealXpOverride) {
         if (rc == INVENTORY_MOVE_RESULT_CAUGHT_STEALING) {
@@ -5967,6 +5984,13 @@ int inventoryOpenLooting(Object* looter, Object* target)
                         if (quantity != 0) {
                             itemMove(rightOwner, _inven_dude, item, quantity);
                         }
+                    }
+
+                    // Nothing is left to take: the screen closes by itself. It
+                    // stays open when a filter hides some items, in an opened
+                    // bag, and when another body here still has something.
+                    if (_target_curr_stack == 0 && _target_pud->length == 0 && !otherBodyHasItems()) {
+                        gLootCloseRequested = true;
                     }
                 } else {
                     // Sorry, you cannot carry that much.

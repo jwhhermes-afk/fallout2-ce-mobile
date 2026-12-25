@@ -1780,7 +1780,6 @@ static const DevAutotestStep kDevAutotestPromoTownSteps[] = {
     { DEV_AUTOTEST_ACTION_WAIT_WIDGET, 600, 0, 0, 40, "pt17b_opened", "loot.take_all" },
     { DEV_AUTOTEST_ACTION_MUI_DRAG, 0, 0, 0, 50, "pt18_take_armor", "loot.right.pid.349", "loot.left" },
     { DEV_AUTOTEST_ACTION_MUI_TAP, 0, 0, 0, 50, "pt19_take_all", "loot.take_all" },
-    { DEV_AUTOTEST_ACTION_MUI_TAP, 0, 0, 0, 40, "pt20_loot_closed", "loot.back" },
     { DEV_AUTOTEST_ACTION_HUD_TAP, HUD_ELEMENT(Highlight), 0, 0, 30, "pt21_highlight_off" },
     { DEV_AUTOTEST_ACTION_HUD_TAP, HUD_ELEMENT(Inventory), 0, 0, 50, "pt30_inventory" },
     { DEV_AUTOTEST_ACTION_MUI_DRAG, 0, 0, 0, 70, "pt31_power_armor_on", "inventory.pid.349", "inventory.slot.armor" },
@@ -3006,6 +3005,8 @@ static const DevAutotestStep kDevAutotestLootSteps[] = {
     { DEV_AUTOTEST_ACTION_MUI_TAP, 0, 0, 0, 30, "l17_close_bag", "loot.container.right" },
     { DEV_AUTOTEST_ACTION_MUI_TAP, 0, 0, 0, 30, "l18_take_all", "loot.take_all" },
     { DEV_AUTOTEST_ACTION_LOG_INVENTORY, 0, 0, 0, 1, "l18b_log" },
+    // Everything taken: the screen closed by itself.
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CORPSE, 0, 0, 0, 240, "l18c_open_again" },
     { DEV_AUTOTEST_ACTION_MUI_TAP, 0, 0, 0, 20, "l19_filter_drugs", "loot.filter.left.4" },
     { DEV_AUTOTEST_ACTION_MUI_TAP, 0, 0, 0, 30, "l20_give_all", "loot.give_all" },
     { DEV_AUTOTEST_ACTION_LOG_INVENTORY, 0, 0, 0, 1, "l20b_log" },
