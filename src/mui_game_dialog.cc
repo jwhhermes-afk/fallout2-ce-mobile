@@ -160,6 +160,9 @@ namespace {
         // Review requested by the barter screen's review tab.
         bool reviewPending = false;
 
+        // The text's size, 1 - 100% (`fitTextScale`).
+        float textScale = 1.0f;
+
         bool partyOpen = false;
         bool partyPending = false;
 
@@ -209,6 +212,7 @@ namespace {
         void build(MuiContext& ui) override;
 
     private:
+        float fitTextScale(MuiContext& ui, const MuiRect& reply, bool tall) const;
         void buildHead(MuiContext& ui, const MuiRect& rect);
         void buildIconButtons(MuiContext& ui, const MuiRect& column);
         void buildReply(MuiContext& ui, const MuiRect& rect, bool tall);
@@ -267,6 +271,8 @@ namespace {
         buildHead(ui, { left.x, left.y, left.w, headHeight });
         MuiRect below = { left.x, left.y + headHeight + gap, left.w, left.h - headHeight - gap };
 
+        textScale = fitTextScale(ui, below, tall);
+
         PartyControlView partyView;
         if (partyOpen && gameDialogGetPartyControlView(&partyView)) {
             buildPartyMember(ui, below, partyView, tall);
@@ -281,6 +287,26 @@ namespace {
         }
 
         buildIconButtons(ui, iconColumn);
+    }
+
+    // The dialog text size setting, bigger than usual only while the reply's
+    // panel (the smallest one) shows three lines under the name and a long
+    // word in a line.
+    float TalkScreen::fitTextScale(MuiContext& ui, const MuiRect& reply, bool tall) const
+    {
+        float scale = settings.touch.dialog_text_size / 100.0f;
+        MuiRect content = tall ? reply.inset(ui.dp(18.0f), ui.dp(12.0f)) : reply.inset(ui.dp(12.0f), ui.dp(10.0f));
+        while (scale > 1.0f) {
+            float size = ui.dp(tall ? 18.0f : 17.0f) * scale;
+            float lineHeight = std::max(muiLineHeight(size), ui.dp(tall ? 27.0f : 0.0f) * scale);
+            float nameHeight = std::max(muiLineHeight(ui.dp(tall ? 16.0f : 15.0f) * scale), ui.dp(tall ? 24.0f : 0.0f) * scale);
+            if (nameHeight + ui.dp(4.0f) + lineHeight * 3.0f <= content.h
+                && muiTextWidth(U"0000000000000000", size) <= content.w) {
+                break;
+            }
+            scale = std::max(scale - 0.05f, 1.0f);
+        }
+        return scale;
     }
 
     void TalkScreen::buildHead(MuiContext& ui, const MuiRect& rect)
@@ -339,15 +365,16 @@ namespace {
         const MuiTheme& theme = muiTheme();
         greenScreen(ui, rect);
 
-        float size = ui.dp(tall ? 18.0f : 17.0f);
-        float lineHeight = std::max(muiLineHeight(size), ui.dp(tall ? 27.0f : 0.0f));
+        float size = ui.dp(tall ? 18.0f : 17.0f) * textScale;
+        float lineHeight = std::max(muiLineHeight(size), ui.dp(tall ? 27.0f : 0.0f) * textScale);
         MuiRect content = tall ? rect.inset(ui.dp(18.0f), ui.dp(12.0f)) : rect.inset(ui.dp(12.0f), ui.dp(10.0f));
 
         // Speaker name as the header.
         if (gGameDialogSpeaker != nullptr) {
-            float nameSize = ui.dp(tall ? 16.0f : 15.0f);
-            float nameHeight = std::max(muiLineHeight(nameSize), ui.dp(tall ? 24.0f : 0.0f));
-            muiDrawTextAligned(muiDecodeGameText(objectGetName(gGameDialogSpeaker)), { content.x, content.y, content.w, nameHeight }, nameSize, theme.accent, MuiAlign::Start, MuiAlign::Center);
+            float nameSize = ui.dp(tall ? 16.0f : 15.0f) * textScale;
+            float nameHeight = std::max(muiLineHeight(nameSize), ui.dp(tall ? 24.0f : 0.0f) * textScale);
+            std::u32string name = muiDecodeGameText(objectGetName(gGameDialogSpeaker));
+            muiDrawTextAligned(name, { content.x, content.y, content.w, nameHeight }, muiFitTextSize(name, content.w, nameSize, ui.dp(11.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
             content.y += nameHeight + ui.dp(4.0f);
             content.h -= nameHeight + ui.dp(4.0f);
         }
@@ -374,12 +401,12 @@ namespace {
 
         // In windows the scroll bar gets its room at the right.
         MuiRect rect = tall ? MuiRect { area.x, area.y, area.w - ui.dp(12.0f), area.h } : area;
-        float size = ui.dp(tall ? 17.0f : 16.0f);
+        float size = ui.dp(tall ? 17.0f : 16.0f) * textScale;
         float paddingX = ui.dp(tall ? 18.0f : 10.0f);
         float paddingY = ui.dp(tall ? 12.0f : 7.0f);
         float gap = ui.dp(tall ? 8.0f : 6.0f);
         float minHeight = ui.dp(tall ? 52.0f : 46.0f);
-        float lineHeight = std::max(muiLineHeight(size), ui.dp(tall ? 26.0f : 0.0f));
+        float lineHeight = std::max(muiLineHeight(size), ui.dp(tall ? 26.0f : 0.0f) * textScale);
         float textWidth = rect.w - paddingX * 2.0f;
 
         int count = gameDialogGetOptionCount();
@@ -864,7 +891,7 @@ namespace {
         const MuiTheme& theme = muiTheme();
         greenScreen(ui, rect);
 
-        float size = ui.dp(16.0f);
+        float size = ui.dp(16.0f) * textScale;
         float lineHeight = muiLineHeight(size);
         float paragraphGap = ui.dp(8.0f);
         MuiRect content = rect.inset(ui.dp(12.0f), ui.dp(10.0f));

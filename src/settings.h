@@ -415,6 +415,10 @@ struct TouchSettings {
     // Mobile UI's font: 0 - classic (the game's dialog font redrawn), 1 -
     // modern (PT Mono).
     int font = 0;
+    // Talk screen's text (the reply, the answers, the review) in percent, on
+    // top of the interface size. Bigger only as far as the reply's panel
+    // holds it (mui_game_dialog.cc, `fitTextScale`).
+    int dialog_text_size = 100;
 };
 
 struct MapperSettings {

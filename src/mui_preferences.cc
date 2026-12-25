@@ -187,6 +187,8 @@ namespace {
     constexpr int kTextDoorsWhenNeededNote = 524;
     constexpr int kTextAutosave = 530;
     constexpr int kTextAutosaveNote = 531;
+    constexpr int kTextDialogTextSize = 541;
+    constexpr int kTextDialogTextSizeNote = 542;
 
     // The port's number of quick saves (one page, the phone's config); CE's
     // own default is none.
@@ -212,6 +214,10 @@ namespace {
     constexpr int kInterfaceSizeMin = 60;
     constexpr int kInterfaceSizeMax = 150;
 
+    // Dialog text size range, %.
+    constexpr int kDialogTextSizeMin = 80;
+    constexpr int kDialogTextSizeMax = 160;
+
     // Everything the screen edits: the game's preferences (also kept in
     // saves) and this port's / CE's settings from fallout2.cfg.
     struct Values {
@@ -235,6 +241,7 @@ namespace {
         int layout;
         bool windowsTapOutside;
         int font;
+        int dialogTextSize;
         int mapFilter;
         bool autoOpenDoors;
         bool walkWhenSneaking;
@@ -272,6 +279,7 @@ namespace {
         values.layout = settings.touch.layout;
         values.windowsTapOutside = settings.touch.windows_tap_outside;
         values.font = settings.touch.font;
+        values.dialogTextSize = settings.touch.dialog_text_size;
         values.mapFilter = settings.world_view.filter;
         values.autoOpenDoors = settings.qol.auto_open_doors;
         values.walkWhenSneaking = settings.qol.walk_when_sneaking;
@@ -310,6 +318,7 @@ namespace {
         values.layout = TouchSettings().layout;
         values.windowsTapOutside = TouchSettings().windows_tap_outside;
         values.font = TouchSettings().font;
+        values.dialogTextSize = TouchSettings().dialog_text_size;
         values.mapFilter = WorldViewSettings().filter;
         QolSettings qol;
         values.autoOpenDoors = qol.auto_open_doors;
@@ -410,6 +419,7 @@ namespace {
             settings.touch.windows_tap_outside = values.windowsTapOutside;
             // The text is made again in it (`muiTextWidth`, `muiDrawText`).
             settings.touch.font = values.font;
+            settings.touch.dialog_text_size = values.dialogTextSize;
             settings.world_view.filter = values.mapFilter;
             worldViewSetFilter(values.mapFilter);
             settings.qol.auto_open_doors = values.autoOpenDoors;
@@ -804,6 +814,15 @@ namespace {
             row.optionsFromCe = true;
             row.get = [](const Values& values) { return static_cast<float>(values.font); };
             row.set = [](Values& values, float value) { values.font = static_cast<int>(value); };
+            rows.push_back(row);
+        }
+        {
+            Row row { Section::Display, RowKind::Slider, kTextDialogTextSize, "Text size in dialogs", Origin::Port, kTextDialogTextSizeNote, "What they say and your answers. What doesn't fit scrolls" };
+            row.minValue = static_cast<float>(kDialogTextSizeMin);
+            row.maxValue = static_cast<float>(kDialogTextSizeMax);
+            row.format = [](float value) { return std::to_string(static_cast<int>(std::lround(value))) + "%"; };
+            row.get = [](const Values& values) { return static_cast<float>(values.dialogTextSize); };
+            row.set = [](Values& values, float value) { values.dialogTextSize = static_cast<int>(std::lround(value / 5.0f) * 5); };
             rows.push_back(row);
         }
         {

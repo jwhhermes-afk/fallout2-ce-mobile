@@ -444,6 +444,10 @@
 {539}{}{Sprawdzam Dysk Google...}
 {540}{}{Dysk Google niedostêpny}
 
+# Settings: the talk screen's text size.
+{541}{}{Rozmiar tekstu w dialogach}
+{542}{}{S³owa rozmówcy i twoje odpowiedzi. Reszta siê przewija}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s nie mo¿e podnieœæ przedmiotu.}

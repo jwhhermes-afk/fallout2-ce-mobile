@@ -444,6 +444,10 @@
 {539}{}{Kontroluji Disk Google...}
 {540}{}{Disk Google není dostupný}
 
+# Settings: the talk screen's text size.
+{541}{}{Velikost textu v rozhovorech}
+{542}{}{Slova postavy a vaše odpovìdi. Co se nevejde, lze posouvat}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s nemùže sebrat pøedmìt.}

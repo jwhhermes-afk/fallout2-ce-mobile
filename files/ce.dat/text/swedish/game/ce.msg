@@ -444,6 +444,10 @@
 {539}{}{Kontrollerar Google Drive...}
 {540}{}{Google Drive är inte tillgängligt}
 
+# Settings: the talk screen's text size.
+{541}{}{Textstorlek i dialoger}
+{542}{}{Deras ord och dina svar. Det som inte får plats rullas}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s kan inte plocka upp föremålet.}

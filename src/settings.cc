@@ -424,6 +424,7 @@ void initSettingsRegistry(bool isMapper)
     SETTING_P(layout, clamp(0, 2));
     SETTING(windows_tap_outside);
     SETTING_P(font, clamp(0, 1));
+    SETTING_P(dialog_text_size, clamp(80, 160));
 #undef SECT
 
 #define SECT world_view

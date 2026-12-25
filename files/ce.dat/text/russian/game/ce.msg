@@ -455,6 +455,10 @@
 {539}{}{Проверяю Google Диск...}
 {540}{}{Google Диск недоступен}
 
+# Settings: the talk screen's text size.
+{541}{}{Размер текста в диалогах}
+{542}{}{Слова собеседника и ваши ответы. Что не поместилось, листается}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s не может подобрать предмет.}
