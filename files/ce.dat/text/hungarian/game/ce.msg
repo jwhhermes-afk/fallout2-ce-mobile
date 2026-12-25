@@ -434,6 +434,16 @@
 {532}{}{Automatikusan mentve.}
 {533}{}{Az automatikus mentés nem sikerült.}
 
+# Saves of another device (Google Drive): the save list's badge, the message,
+# the setting, the main menu.
+{534}{}{Felhõ}
+{535}{}{Mentés érkezett a másik eszközrõl: lásd Betöltés.}
+{536}{}{Mentések a Google Drive-on}
+{537}{}{Ugyanazok telefonon és táblagépen}
+{538}{}{Beállítás}
+{539}{}{Google Drive ellenõrzése...}
+{540}{}{A Google Drive nem elérhetõ}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s nem tudja felvenni a tárgyat.}

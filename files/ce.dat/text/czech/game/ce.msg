@@ -434,6 +434,16 @@
 {532}{}{Automaticky uloženo.}
 {533}{}{Automatické uložení selhalo.}
 
+# Saves of another device (Google Drive): the save list's badge, the message,
+# the setting, the main menu.
+{534}{}{Cloud}
+{535}{}{Pøišla uložená hra z druhého zaøízení: viz Naèíst.}
+{536}{}{Uložené hry na Disku Google}
+{537}{}{Stejné v telefonu i tabletu}
+{538}{}{Nastavit}
+{539}{}{Kontroluji Disk Google...}
+{540}{}{Disk Google není dostupný}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s nemùže sebrat pøedmìt.}

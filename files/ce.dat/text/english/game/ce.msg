@@ -443,6 +443,16 @@
 {532}{}{Autosaved.}
 {533}{}{Autosave failed.}
 
+# Saves of another device (Google Drive): the save list's badge, the message,
+# the setting, the main menu.
+{534}{}{Cloud}
+{535}{}{A save from your other device is here: see Load game.}
+{536}{}{Saves on Google Drive}
+{537}{}{The same on your phone and tablet}
+{538}{}{Set up}
+{539}{}{Checking Google Drive...}
+{540}{}{Google Drive isn't available}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s cannot pick up the item.}

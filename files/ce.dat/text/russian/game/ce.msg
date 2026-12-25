@@ -445,6 +445,16 @@
 {532}{}{Автосохранение сделано.}
 {533}{}{Автосохранение не удалось.}
 
+# Saves of another device (Google Drive): the save list's badge, the message,
+# the setting, the main menu.
+{534}{}{Облако}
+{535}{}{Пришло сохранение с другого устройства: оно в списке загрузки.}
+{536}{}{Сохранения на Google Диске}
+{537}{}{Одни и те же на телефоне и планшете}
+{538}{}{Настроить}
+{539}{}{Проверяю Google Диск...}
+{540}{}{Google Диск недоступен}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s не может подобрать предмет.}

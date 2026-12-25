@@ -85,6 +85,8 @@ set(FALLOUT_ENGINE_SOURCES
     "src/ce_save_game.cc"
     "src/ce_save_game.h"
     "src/card_art.cc"
+    "src/cloud_saves.cc"
+    "src/cloud_saves.h"
     "src/card_art.h"
     "src/card_art_ink.cc"
     "src/card_art_ink.h"

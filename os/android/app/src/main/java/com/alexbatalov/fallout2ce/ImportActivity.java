@@ -30,12 +30,16 @@ public class ImportActivity extends Activity {
     private static final int REQUEST_FOLDER = 1;
     private static final int REQUEST_ARCHIVE = 2;
     private static final int REQUEST_EXPORT = 3;
+    private static final int REQUEST_CLOUD_CREATE = 4;
+    private static final int REQUEST_CLOUD_CHOOSE = 5;
 
     // What it is opened for (the game's "Game files" settings): the game's
     // files (none), the saves' import or export.
     static final String MODE = "mode";
     static final String MODE_SAVES_IMPORT = "saves_import";
     static final String MODE_SAVES_EXPORT = "saves_export";
+    // The file the saves are shared through (CloudSaves).
+    static final String MODE_CLOUD = "cloud";
     // Opened from the list of games (GamesActivity): the game of this id
     // (a new one: ADD), the system's picker of PICK (PICK_FOLDER or
     // PICK_ARCHIVE) opened at once; back returns to the list.
@@ -112,6 +116,8 @@ public class ImportActivity extends Activity {
         mode = getIntent().getStringExtra(MODE);
         if (MODE_SAVES_EXPORT.equals(mode)) {
             startExport(null);
+        } else if (MODE_CLOUD.equals(mode)) {
+            showCloud(null);
         } else {
             showWelcome();
             String pick = savedInstanceState == null ? getIntent().getStringExtra(PICK) : null;
@@ -126,7 +132,7 @@ public class ImportActivity extends Activity {
     }
 
     private boolean savesMode() {
-        return MODE_SAVES_IMPORT.equals(mode) || MODE_SAVES_EXPORT.equals(mode);
+        return MODE_SAVES_IMPORT.equals(mode) || MODE_SAVES_EXPORT.equals(mode) || MODE_CLOUD.equals(mode);
     }
 
     private void applyFont(View view) {
@@ -135,7 +141,7 @@ public class ImportActivity extends Activity {
 
     private void show(String messageText, String detailsText, String primaryText, View.OnClickListener onPrimary,
         String secondaryText, View.OnClickListener onSecondary) {
-        title.setText(savesMode() ? R.string.saves_title : R.string.import_title);
+        title.setText(MODE_CLOUD.equals(mode) ? R.string.cloud_title : savesMode() ? R.string.saves_title : R.string.import_title);
         // Opened from the game (not the first install): back to it, but not
         // while copying (its own cancel).
         backToGame.setVisibility((replacing || savesMode() || fromList) && !busy ? View.VISIBLE : View.GONE);
@@ -197,6 +203,15 @@ public class ImportActivity extends Activity {
                 export(uri);
             } else {
                 finishExport();
+            }
+            return;
+        }
+        if (requestCode == REQUEST_CLOUD_CREATE || requestCode == REQUEST_CLOUD_CHOOSE) {
+            Uri uri = resultCode == Activity.RESULT_OK && resultData != null ? resultData.getData() : null;
+            if (uri != null) {
+                syncCloud(uri, requestCode == REQUEST_CLOUD_CREATE);
+            } else {
+                showCloud(null);
             }
             return;
         }
@@ -866,6 +881,88 @@ public class ImportActivity extends Activity {
                     after.run();
                 } : null);
             });
+        }).start();
+    }
+
+    // The shared file of the saves: which it is and when it was last synced
+    // ([note] above it: how the sync just made went), or how to choose it.
+    private void showCloud(String note) {
+        busy = false;
+        onBack = null;
+        CloudSaves.Link link = CloudSaves.link(game);
+        if (link == null) {
+            show(note != null ? note : getString(R.string.cloud_welcome), getString(R.string.cloud_how),
+                getString(R.string.cloud_create), v -> createCloudFile(),
+                getString(R.string.cloud_choose), v -> chooseCloudFile());
+            return;
+        }
+
+        StringBuilder text = new StringBuilder();
+        if (note != null) {
+            text.append(note).append("\n\n");
+        }
+        text.append(getString(R.string.cloud_file, link.name)).append('\n');
+        text.append(link.synced > 0
+            ? getString(R.string.cloud_synced, android.text.format.DateUtils.formatDateTime(this, link.synced,
+                android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_TIME))
+            : getString(R.string.cloud_never));
+        if (link.failed) {
+            text.append('\n').append(getString(R.string.cloud_last_failed));
+        }
+        if (link.onDevice) {
+            text.append("\n\n").append(getString(R.string.cloud_on_device));
+        }
+        show(text.toString(), getString(R.string.cloud_linked_how),
+            getString(R.string.cloud_sync), v -> syncCloud(null, false),
+            getString(R.string.cloud_unlink), v -> {
+                CloudSaves.unlink(this, game);
+                showCloud(getString(R.string.cloud_unlinked));
+            });
+    }
+
+    private void createCloudFile() {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        intent.putExtra(Intent.EXTRA_TITLE, getString(R.string.cloud_file_name));
+        startActivityForResult(intent, REQUEST_CLOUD_CREATE);
+    }
+
+    private void chooseCloudFile() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, REQUEST_CLOUD_CHOOSE);
+    }
+
+    // [uri]: the file just chosen (it becomes the shared one when it is one),
+    // null: the one there is.
+    private void syncCloud(Uri uri, boolean created) {
+        busy = true;
+        onBack = null;
+        show(getString(R.string.cloud_syncing), null, null, null, null, null);
+        progress.setVisibility(View.VISIBLE);
+        progress.setIndeterminate(true);
+
+        new Thread(() -> {
+            String note;
+            try {
+                SharedSaves.Result result = uri != null
+                    ? CloudSaves.link(this, game, uri, displayName(uri), created)
+                    : CloudSaves.sync(this, game);
+                note = result.shared == 0 ? getString(R.string.cloud_empty)
+                    : getString(R.string.cloud_done, result.received, result.shared);
+            } catch (SharedSaves.NotSavesException e) {
+                note = getString(R.string.cloud_wrong_file);
+            } catch (SecurityException e) {
+                Log.w(TAG, "shared file closed to the app", e);
+                note = getString(R.string.cloud_no_access);
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "saves not synced", e);
+                note = getString(R.string.cloud_failed, String.valueOf(e.getMessage()));
+            }
+            String text = note;
+            runOnUiThread(() -> showCloud(text));
         }).start();
     }
 

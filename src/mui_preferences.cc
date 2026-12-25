@@ -11,6 +11,7 @@
 
 #include "app_update.h"
 #include "app_version.h"
+#include "cloud_saves.h"
 #include "db.h"
 #include "dbox.h"
 #include "debug.h"
@@ -157,6 +158,9 @@ namespace {
     constexpr int kTextReplaceButton = 352;
     constexpr int kTextImportButton = 353;
     constexpr int kTextExportButton = 354;
+    constexpr int kTextCloudSaves = 536;
+    constexpr int kTextCloudSavesNote = 537;
+    constexpr int kTextCloudButton = 538;
     constexpr int kTextDeleteButton = 355;
     constexpr int kTextKarmaChanges = 356;
     constexpr int kTextKarmaChangesNote = 357;
@@ -460,6 +464,7 @@ namespace {
         ReplaceGame,
         ImportSaves,
         ExportSaves,
+        CloudSaves,
         DeleteSaves,
     };
 
@@ -1299,12 +1304,16 @@ namespace {
             { FilesAction::ReplaceGame, "prefs.files.replace", kTextReplaceGame, "Replace game", kTextReplaceGameNote, "New build or new mods; saves and settings stay", kTextReplaceButton, "Replace" },
             { FilesAction::ImportSaves, "prefs.files.import", kTextImportSaves, "Import saves", kTextImportSavesNote, "From a folder or an archive: add or replace all", kTextImportButton, "Import" },
             { FilesAction::ExportSaves, "prefs.files.export", kTextExportSaves, "Export saves", kTextExportSavesNote, "All saves in one archive", kTextExportButton, "Export" },
+            { FilesAction::CloudSaves, "prefs.files.cloud", kTextCloudSaves, "Saves on Google Drive", kTextCloudSavesNote, "The same on your phone and tablet", kTextCloudButton, "Set up" },
             { FilesAction::DeleteSaves, "prefs.files.delete", kTextDeleteSaves, "Delete all saves", kTextDeleteSavesNote, "Export them first if they may be needed", kTextDeleteButton, "Delete" },
         };
         // Where the app keeps a list of games, replacing a game's files is
         // done there (the game closed): its "Replace files" (game_card.h).
         std::vector<const Action*> shown;
         for (const Action& action : kActions) {
+            if (action.action == FilesAction::CloudSaves && !cloudSavesSupported()) {
+                continue;
+            }
             if (action.action != FilesAction::ReplaceGame || gameCardName().empty()) {
                 shown.push_back(&action);
             }
@@ -1386,6 +1395,12 @@ namespace {
         // committed library and actual settings.
         if (action == FilesAction::ImportSaves || action == FilesAction::ExportSaves) {
             muiExchangeSaves(action == FilesAction::ImportSaves);
+            return;
+        }
+
+        // Over the game, as they are.
+        if (action == FilesAction::CloudSaves) {
+            openGameFiles("cloud");
             return;
         }
 

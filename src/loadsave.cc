@@ -422,6 +422,10 @@ static bool autoQuickSaveSlots = false;
 static constexpr int kAutosaveSlots = 10;
 static constexpr int kAutosaveFirstSlot = saveLoadTotalSlots - kAutosaveSlots;
 static constexpr int kAutosaveLeaveSlot = saveLoadTotalSlots - 1;
+// CE: Slots before them for saves of the player's other device (cloud_saves.h;
+// SharedSaves.java puts them there).
+static constexpr int kCloudSlots = 10;
+static constexpr int kCloudFirstSlot = kAutosaveFirstSlot - kCloudSlots;
 // A map's scripts and critters start in this time after it's entered.
 static constexpr unsigned int kAutosaveMapDelayMs = 700;
 static bool gAutosaving = false;
@@ -597,7 +601,7 @@ void _InitLoadSave()
     gameSaveRecords().configure(portDataPath("saves.txt"));
     gLoadSaveReady = true;
     gSaveCatalog.configure(saveRoot, saveLoadTotalSlots, quickSaveFirstSlot, quickSaveSlots, &gameSaveRecords());
-    gSaveCatalog.setAutomaticRange(kAutosaveFirstSlot, kAutosaveSlots);
+    gSaveCatalog.setAutomaticRange(kCloudFirstSlot, kCloudSlots + kAutosaveSlots);
 
     // What the game is made of now, for the app's import of saves (its
     // compatibility marks).
@@ -2891,6 +2895,11 @@ std::vector<std::string> lsgAllSaveDatPaths()
     return paths;
 }
 
+bool lsgMobileIsCloudSlot(int slot)
+{
+    return slot >= kCloudFirstSlot && slot < kCloudFirstSlot + kCloudSlots && gSaveCatalog.isAutomatic(slot);
+}
+
 bool lsgMobileIsAutosaveSlot(int slot)
 {
     return gSaveCatalog.isAutomatic(slot);
@@ -3001,7 +3010,7 @@ void lsgWebRestoreQuickRange(int previousCount, int previousSession)
     char saveRoot[COMPAT_MAX_PATH];
     snprintf(saveRoot, sizeof(saveRoot), "%s/savegame", webGameUserRoot().c_str());
     gSaveCatalog.configure(saveRoot, saveLoadTotalSlots, quickSaveFirstSlot, previousCount, &gameSaveRecords());
-    gSaveCatalog.setAutomaticRange(kAutosaveFirstSlot, kAutosaveSlots);
+    gSaveCatalog.setAutomaticRange(kCloudFirstSlot, kCloudSlots + kAutosaveSlots);
     gSaveCatalog.refresh();
     if (previousSession >= 0) gSaveCatalog.loaded(previousSession);
     lsgInvalidateSlotCache();
@@ -3033,7 +3042,7 @@ bool lsgSetQuickSaveCount(int count, [[maybe_unused]] bool persist)
 
     quickSaveSlots = slots;
     autoQuickSaveSlots = quickSaveSlots > 0;
-    gSaveCatalog.setAutomaticRange(kAutosaveFirstSlot, kAutosaveSlots);
+    gSaveCatalog.setAutomaticRange(kCloudFirstSlot, kCloudSlots + kAutosaveSlots);
     settings.ui.auto_quick_save = pages;
 #ifdef __EMSCRIPTEN__
     // Slot moves and the new quick-slot count must land in the same checkpoint.

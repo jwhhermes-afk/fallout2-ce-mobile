@@ -9,6 +9,7 @@
 #include "art.h"
 #include "autorun.h"
 #include "character_selector.h"
+#include "cloud_saves.h"
 #include "color.h"
 #include "content_config.h"
 #include "credits.h"
@@ -16,6 +17,7 @@
 #include "db.h"
 #include "debug.h"
 #include "dev_autotest.h"
+#include "display_monitor.h"
 #include "draw.h"
 #include "endgame.h"
 #include "error_report.h"
@@ -540,6 +542,11 @@ static void mainLoop()
 
         // CE: The save of a map just entered, once its scripts are done.
         autosaveUpdate();
+
+        // CE: Saves of the player's other device that came meanwhile.
+        if (cloudSavesUpdate() > 0) {
+            displayMonitorAddMessage(const_cast<char*>(muiText(535, "A save from your other device is here: see Load game.")));
+        }
 
         // CE: A map that didn't load (error_report.h).
         errorReportShowPending();

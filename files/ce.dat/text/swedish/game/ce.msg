@@ -434,6 +434,16 @@
 {532}{}{Autosparat.}
 {533}{}{Autosparningen misslyckades.}
 
+# Saves of another device (Google Drive): the save list's badge, the message,
+# the setting, the main menu.
+{534}{}{Moln}
+{535}{}{En sparning från din andra enhet har kommit: se Ladda.}
+{536}{}{Sparningar på Google Drive}
+{537}{}{Samma på telefon och surfplatta}
+{538}{}{Ställ in}
+{539}{}{Kontrollerar Google Drive...}
+{540}{}{Google Drive är inte tillgängligt}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s kan inte plocka upp föremålet.}

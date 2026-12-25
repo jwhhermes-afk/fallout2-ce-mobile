@@ -131,4 +131,27 @@
     <string name="card_art_saved">Saved to the gallery, album %s</string>
     <string name="card_art_failed">This picture can\'t be used: no lines found on it</string>
     <string name="card_art_no_picker">There\'s no app to choose a picture with</string>
+
+    <!-- Saves on several devices (CloudSaves). -->
+    <string name="cloud_title">Google Drive</string>
+    <string name="cloud_file_name">F2 Pip saves.zip</string>
+    <string name="cloud_welcome">The same saves on your phone and tablet: through one shared file on your Google Drive.</string>
+    <string name="cloud_how">First device: "Create file", choose Google Drive at the left of the window that opens and press Save.\n\nSecond device: "Choose file" and find the same file on Drive. It isn\'t created a second time.\n\nBoth devices need the same game with the same mods.</string>
+    <string name="cloud_create">Create file</string>
+    <string name="cloud_choose">Choose file</string>
+    <string name="cloud_file">File: %s</string>
+    <string name="cloud_synced">Last synced: %s</string>
+    <string name="cloud_never">Not synced yet</string>
+    <string name="cloud_last_failed">The last try failed.</string>
+    <string name="cloud_on_device">The file is on this device, not on Google Drive: another device won\'t see it. Press "Disconnect" and choose Drive.</string>
+    <string name="cloud_linked_how">Syncs by itself: when the game starts and when you leave it. The file keeps the 10 newest saves. Saves of the other device are marked "Cloud" in the list and don\'t replace yours.</string>
+    <string name="cloud_sync">Sync now</string>
+    <string name="cloud_unlink">Disconnect</string>
+    <string name="cloud_unlinked">Disconnected. The saves and the file on Drive stay.</string>
+    <string name="cloud_syncing">Syncing the saves…</string>
+    <string name="cloud_done">Done. Received from the other device: %1$d. In the file: %2$d.</string>
+    <string name="cloud_empty">Connected. No saves yet.</string>
+    <string name="cloud_wrong_file">This isn\'t a file of the game\'s saves. It wasn\'t changed, choose another.</string>
+    <string name="cloud_no_access">No access to the file: it may be deleted. Press "Disconnect" and choose it again.</string>
+    <string name="cloud_failed">It didn\'t work: %s. Check the internet connection and try again.</string>
 </resources>

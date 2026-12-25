@@ -42,6 +42,8 @@ final class GameSaves {
     static final String COMPOSITION = "game-composition.txt";
     static final String CHARSET = "game-charset.txt";
 
+    static final String INFO_HEADER = "# Fallout 2 CE: the saves' records (src/save_records.h), \"quick\" - a quick save.\n";
+
     static final int TOTAL_SLOTS = 1000;
     static final int SLOTS_PER_PAGE = 10;
 
@@ -924,7 +926,7 @@ final class GameSaves {
             total += sizeOf(folder);
         }
 
-        StringBuilder info = new StringBuilder("# Fallout 2 CE: the saves' records (src/save_records.h), \"quick\" - a quick save.\n");
+        StringBuilder info = new StringBuilder(INFO_HEADER);
         long[] done = { 0 };
         byte[] buffer = new byte[256 * 1024];
         try (ZipOutputStream zip = new ZipOutputStream(out)) {
@@ -934,19 +936,7 @@ final class GameSaves {
                 String name = slotName(slot);
                 addFolder(zip, folder, "SAVEGAME/" + name + "/", buffer, done, total, progress);
 
-                File saveDat = childIgnoringCase(folder, "SAVE.DAT");
-                String id = saveId(saveDat);
-                Record record = known.get(slot);
-                long created = saveDat.lastModified() / 1000;
-                long order = created * 1000000;
-                String made = "";
-                if (record != null && record.id.equals(id)) {
-                    created = record.created > 0 ? record.created : created;
-                    order = record.order > 0 ? record.order : order;
-                    made = record.composition.equals(CURRENT) ? composition : record.composition;
-                }
-                info.append(name).append('\t').append(id).append('\t').append(created).append('\t').append(order).append('\t')
-                    .append(made).append('\t').append(slot >= quick[0] && slot < quick[0] + quick[1] ? "quick" : "").append('\n');
+                info.append(infoLine(name, recordOf(folder, known.get(slot), composition), slot >= quick[0] && slot < quick[0] + quick[1]));
             }
             zip.putNextEntry(new ZipEntry(INFO));
             zip.write(info.toString().getBytes(StandardCharsets.UTF_8));
@@ -955,7 +945,53 @@ final class GameSaves {
         return saves.size();
     }
 
-    private static void addFolder(ZipOutputStream zip, File folder, String prefix, byte[] buffer, long[] done, long total, Progress progress) throws IOException {
+    // What INFO says of the save in [folder]: [known], its slot's record, when
+    // it is this save's, else by its file. [composition]: the game's now.
+    static Record recordOf(File folder, Record known, String composition) {
+        File saveDat = childIgnoringCase(folder, "SAVE.DAT");
+        Record record = new Record();
+        if (saveDat == null) {
+            return record;
+        }
+        record.id = saveId(saveDat);
+        record.created = saveDat.lastModified() / 1000;
+        record.order = record.created * 1000000;
+        if (known != null && known.id.equals(record.id)) {
+            record.created = known.created > 0 ? known.created : record.created;
+            record.order = known.order > 0 ? known.order : record.order;
+            record.composition = known.composition.equals(CURRENT) ? composition : known.composition;
+        }
+        return record;
+    }
+
+    static String infoLine(String name, Record record, boolean quick) {
+        return name + '\t' + record.id + '\t' + record.created + '\t' + record.order + '\t'
+            + record.composition + '\t' + (quick ? "quick" : "") + '\n';
+    }
+
+    // The identity of the save in [folder], "" without one.
+    static String idOf(File folder) {
+        File saveDat = childIgnoringCase(folder, "SAVE.DAT");
+        return saveDat != null ? saveId(saveDat) : "";
+    }
+
+    // The game's automatic saves have no description (src/loadsave.cc).
+    static boolean isAutomatic(File folder) {
+        File saveDat = childIgnoringCase(folder, "SAVE.DAT");
+        if (saveDat == null) {
+            return false;
+        }
+        byte[] head = new byte[131];
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new FileInputStream(saveDat))) {
+            in.readFully(head);
+        } catch (IOException e) {
+            return false;
+        }
+        Header header = parseHeader(head, head.length, StandardCharsets.ISO_8859_1);
+        return header.valid && header.description.isEmpty();
+    }
+
+    static void addFolder(ZipOutputStream zip, File folder, String prefix, byte[] buffer, long[] done, long total, Progress progress) throws IOException {
         File[] children = folder.listFiles();
         if (children == null) {
             return;

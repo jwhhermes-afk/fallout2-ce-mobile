@@ -132,6 +132,13 @@
             android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
         </activity>
+
+        <!-- The saves to the shared file once the game is left (CloudSaves):
+             its own process, for the game's ends with its activity. -->
+        <service android:name=".CloudSavesJob"
+            android:process=":cloud"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
     </application>
 
 </manifest>

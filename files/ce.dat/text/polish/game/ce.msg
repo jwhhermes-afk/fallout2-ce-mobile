@@ -434,6 +434,16 @@
 {532}{}{Wykonano autozapis.}
 {533}{}{Autozapis nie powiód³ siê.}
 
+# Saves of another device (Google Drive): the save list's badge, the message,
+# the setting, the main menu.
+{534}{}{Chmura}
+{535}{}{Jest zapis z drugiego urz¹dzenia: zobacz Wczytaj.}
+{536}{}{Zapisy na Dysku Google}
+{537}{}{Te same na telefonie i tablecie}
+{538}{}{Ustaw}
+{539}{}{Sprawdzam Dysk Google...}
+{540}{}{Dysk Google niedostêpny}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s nie mo¿e podnieœæ przedmiotu.}

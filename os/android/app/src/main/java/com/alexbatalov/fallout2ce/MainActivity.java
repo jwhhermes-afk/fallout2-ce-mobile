@@ -299,6 +299,9 @@ public class MainActivity extends SDLActivity {
     protected void onResume() {
         super.onResume();
         UpdateManager.resumed(true);
+        if (!noExit) {
+            CloudSaves.gameShown(this, game);
+        }
         // Frames stop while it's away: counted from now.
         watchdog.reset(SystemClock.uptimeMillis());
         watchHandler.removeCallbacks(watch);
@@ -313,6 +316,14 @@ public class MainActivity extends SDLActivity {
         }
         UpdateManager.resumed(false);
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        if (!noExit) {
+            CloudSaves.gameLeft(this, game);
+        }
+        super.onStop();
     }
 
     // The game shows no new frames: what it is and the report, from the
@@ -506,6 +517,15 @@ public class MainActivity extends SDLActivity {
                 finish();
             }
         });
+    }
+
+    // Called from native code (cloud_saves.cc) on the game's thread.
+    public int cloudSavesState() {
+        return CloudSaves.state();
+    }
+
+    public int cloudSavesCommit() {
+        return CloudSaves.commit(game);
     }
 
     // Called from native code (card_art.cc): the choice of a picture for the

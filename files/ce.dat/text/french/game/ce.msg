@@ -434,6 +434,16 @@
 {532}{}{Sauvegarde automatique effectuée.}
 {533}{}{Échec de la sauvegarde automatique.}
 
+# Saves of another device (Google Drive): the save list's badge, the message,
+# the setting, the main menu.
+{534}{}{Cloud}
+{535}{}{Une sauvegarde de l'autre appareil est arrivée : voir Charger.}
+{536}{}{Sauvegardes sur Google Drive}
+{537}{}{Les mêmes sur téléphone et tablette}
+{538}{}{Configurer}
+{539}{}{Vérification de Google Drive...}
+{540}{}{Google Drive indisponible}
+
 # The message when a party member or another critter cannot pick up an item
 # (the player's message is 905 in proto.msg).
 {1000}{}{%s ne peux pas prendre cet objet.}

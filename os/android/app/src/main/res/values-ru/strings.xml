@@ -129,4 +129,27 @@
     <string name="card_art_saved">Сохранено в галерею, альбом %s</string>
     <string name="card_art_failed">Эта картинка не подходит: на ней не нашлось линий</string>
     <string name="card_art_no_picker">Нет приложения, чтобы выбрать картинку</string>
+
+    <!-- Сохранения на нескольких устройствах (CloudSaves). -->
+    <string name="cloud_title">Google Диск</string>
+    <string name="cloud_file_name">F2 Pip сохранения.zip</string>
+    <string name="cloud_welcome">Одни и те же сохранения на телефоне и планшете: через один общий файл на вашем Google Диске.</string>
+    <string name="cloud_how">Первое устройство: «Создать файл», в открывшемся окне выберите слева Google Диск и нажмите «Сохранить».\n\nВторое устройство: «Выбрать файл» и найдите на Диске тот же файл. Второй раз создавать его не нужно.\n\nНа обоих устройствах должна стоять одна и та же игра с одними модами.</string>
+    <string name="cloud_create">Создать файл</string>
+    <string name="cloud_choose">Выбрать файл</string>
+    <string name="cloud_file">Файл: %s</string>
+    <string name="cloud_synced">Последний обмен: %s</string>
+    <string name="cloud_never">Обмена ещё не было</string>
+    <string name="cloud_last_failed">Последняя попытка не удалась.</string>
+    <string name="cloud_on_device">Файл лежит на этом устройстве, а не на Google Диске: другое устройство его не увидит. Нажмите «Отключить» и выберите Диск.</string>
+    <string name="cloud_linked_how">Обмен идёт сам: при запуске игры и когда вы из неё выходите. В файле 10 самых новых сохранений. Сохранения с другого устройства в списке отмечены «Облако», ваши они не заменяют.</string>
+    <string name="cloud_sync">Обменяться сейчас</string>
+    <string name="cloud_unlink">Отключить</string>
+    <string name="cloud_unlinked">Отключено. Сохранения и файл на Диске остались.</string>
+    <string name="cloud_syncing">Обмениваюсь сохранениями…</string>
+    <string name="cloud_done">Готово. Получено с другого устройства: %1$d. Всего в файле: %2$d.</string>
+    <string name="cloud_empty">Подключено. Сохранений пока нет.</string>
+    <string name="cloud_wrong_file">Это не файл с сохранениями игры. Я его не менял, выберите другой.</string>
+    <string name="cloud_no_access">Нет доступа к файлу: возможно, он удалён. Нажмите «Отключить» и выберите его заново.</string>
+    <string name="cloud_failed">Не получилось: %s. Проверьте интернет и попробуйте ещё раз.</string>
 </resources>

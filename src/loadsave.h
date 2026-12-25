@@ -43,7 +43,10 @@ void autosaveUpdate();
 // there (`autosaveOnLeave`).
 void autosaveAllowOnLeave(bool allow);
 void autosaveOnLeave();
+// (Or the slot of a save of another device.)
 bool lsgMobileIsAutosaveSlot(int slot);
+// Slot of a save of the player's other device (cloud_saves.h).
+bool lsgMobileIsCloudSlot(int slot);
 
 // CE: Saves for the mobile save/load screen (mui_loadsave.cc), opened by
 // `lsgSaveGame` / `lsgLoadGame` under the mobile UI. Slots are the game's

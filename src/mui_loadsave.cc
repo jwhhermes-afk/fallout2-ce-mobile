@@ -59,6 +59,7 @@ namespace {
     constexpr int kTextPermanentFailed = 243;
     constexpr int kTextDeleteTitle = 244;
     constexpr int kTextAutomatic = 529;
+    constexpr int kTextCloud = 534;
     constexpr int kTextOtherGame = 329;
     constexpr int kTextModUpdated = 330;
     constexpr int kTextModAdded = 331;
@@ -393,6 +394,9 @@ namespace {
     // list shows them.
     std::u32string LoadSaveScreen::kindOf(int slot) const
     {
+        if (lsgMobileIsCloudSlot(slot)) {
+            return text(kTextCloud, "Cloud");
+        }
         if (lsgMobileIsAutosaveSlot(slot)) {
             return text(kTextAutomatic, "Auto");
         }

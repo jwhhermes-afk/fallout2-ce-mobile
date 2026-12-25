@@ -8,6 +8,7 @@
 
 #include "app_update.h"
 #include "art.h"
+#include "cloud_saves.h"
 #include "fps_limiter.h"
 #include "game.h"
 #include "game_card.h"
@@ -42,6 +43,11 @@ namespace {
     constexpr int kTextIntro = 291;
     constexpr int kTextCredits = 292;
     constexpr int kTextChangeGame = 520;
+    constexpr int kTextCloudChecked = 539;
+    constexpr int kTextCloudFailed = 540;
+
+    // Continue waits this long for a save of the other device (cloud_saves.h).
+    constexpr unsigned int kCloudWaitMs = 15000;
 
     // The game's 640x480 menu picture (used only when the high resolution
     // one is missing) has its button plates drawn at the left: the part
@@ -83,12 +89,16 @@ namespace {
         unsigned int leaveTime = 0;
         bool pendingUpdate = false;
 
+        // The saves changed.
+        void readSaves();
+
     private:
         // The save Continue loads, -1 - none (or the button is off).
         int continueSlot = -1;
         // Load game only when there's a save to load (as Continue).
         bool hasSaves = false;
         std::u32string continuePlace;
+        unsigned int openTime = SDL_GetTicks();
 
         void buildButtons(MuiContext& ui, const MuiRect& column);
         void buildLinks(MuiContext& ui, const MuiRect& safe);
@@ -98,6 +108,12 @@ namespace {
     MainMenuScreen::MainMenuScreen()
     {
         modal = true;
+        readSaves();
+        gameCardStarted();
+    }
+
+    void MainMenuScreen::readSaves()
+    {
         hasSaves = lsgMobileNewestSlot() != -1;
 
         // Where the newest save is: on Continue, and on the game's card in
@@ -127,7 +143,6 @@ namespace {
         }
 
         gameCardWrite(place);
-        gameCardStarted();
     }
 
     void MainMenuScreen::build(MuiContext& ui)
@@ -180,8 +195,12 @@ namespace {
             MuiRect rect = { column.x, y, column.w, continueHeight };
             // The main one, lit.
             MuiKeyState state;
-            state.lit = true;
-            if (ui.touchable("mainmenu.continue", rect, &state.pressed)) {
+            // A newer save may be coming from the other device.
+            state.disabled = cloudSavesAreChecked() && SDL_GetTicks() - openTime < kCloudWaitMs;
+            state.lit = !state.disabled;
+            if (state.disabled) {
+                state.pressed = false;
+            } else if (ui.touchable("mainmenu.continue", rect, &state.pressed)) {
                 choice = MainMenuOption::Continue;
             }
             float offset;
@@ -191,8 +210,14 @@ namespace {
             MuiRect place = { title.x, title.bottom(), title.w, rect.bottom() - title.bottom() - ui.dp(6.0f) };
             std::u32string label = muiDecodeGameText(muiText(kTextContinue, "Continue"));
             muiDrawTextAligned(label, title, ui.dp(theme.buttonTextSize), text, MuiAlign::Center, MuiAlign::Center);
-            if (!continuePlace.empty()) {
-                muiDrawTextAligned(continuePlace, place, muiFitTextSize(continuePlace, place.w, ui.dp(11.0f), ui.dp(9.0f)), text.withAlpha(200), MuiAlign::Center, MuiAlign::Center);
+            std::u32string note = continuePlace;
+            if (state.disabled) {
+                note = muiDecodeGameText(muiText(kTextCloudChecked, "Checking Google Drive..."));
+            } else if (cloudSavesFailed()) {
+                note = muiDecodeGameText(muiText(kTextCloudFailed, "Google Drive isn't available"));
+            }
+            if (!note.empty()) {
+                muiDrawTextAligned(note, place, muiFitTextSize(note, place.w, ui.dp(11.0f), ui.dp(9.0f)), text.withAlpha(200), MuiAlign::Center, MuiAlign::Center);
             }
             y += continueHeight + gap;
         }
@@ -394,6 +419,10 @@ MainMenuOption muiMainMenuTakeChoice()
 {
     if (gMainMenuScreen == nullptr) {
         return MainMenuOption::Invalid;
+    }
+
+    if (cloudSavesUpdate() > 0) {
+        gMainMenuScreen->readSaves();
     }
 
     if (gMainMenuScreen->pendingUpdate) {
