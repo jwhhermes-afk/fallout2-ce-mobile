@@ -464,3 +464,8 @@
 {1005}{}{Aktionspunkte}
 {1006}{}{benötigte Stärke}
 {1007}{}{Gewicht}
+
+# The map screen: the town map, to go to another place in town;
+# 1009: not now.
+{1008}{}{Reisen in der Stadt}
+{1009}{}{In der Stadt reisen Sie nur dort, wo Sie rasten können.}

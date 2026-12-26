@@ -45,6 +45,7 @@
 #include "palette.h"
 #include "party_member.h"
 #include "perk.h"
+#include "pipboy.h"
 #include "proto_instance.h"
 #include "queue.h"
 #include "random.h"
@@ -57,6 +58,7 @@
 #include "string_parsers.h"
 #include "svga.h"
 #include "text_font.h"
+#include "text_object.h"
 #include "tile.h"
 #include "touch_controls.h"
 #include "window_manager.h"
@@ -3349,6 +3351,12 @@ int wmMapMarkVisited(Map mapIdx)
     wmAreaMarkVisited(areaIdx);
 
     return 0;
+}
+
+// CE: Whether the town map shows the entrance.
+static bool wmEntranceIsShown(const EntranceInfo* entrance)
+{
+    return entrance->state != 0 && entrance->x != -1 && entrance->y != -1;
 }
 
 // 0x4BFB64 wmMatchEntranceFromMap
@@ -6864,16 +6872,13 @@ void wmTownMap()
     wmWorldMapFunc(1);
 }
 
-// 0x4C485C wmTownMapFunc
 // CE: Mobile UI: the town map as its screen: the town's picture, its
-// entrances with their names (the game's rules for which show).
-static int wmTownMapMobile(Map* mapIdxPtr)
+// entrances with their names (the game's rules for which show). The entrance
+// at [currentIndex] is marked as the party's place, -1 - none. Returns the
+// entrance chosen, -1 - back.
+static int wmTownMapChooseMobile(City areaIdx, int currentIndex)
 {
-    if (wmGenData.currentAreaId == CITY_INVALID) {
-        return -1;
-    }
-
-    CityInfo* city = &(wmAreaInfoList[wmGenData.currentAreaId]);
+    CityInfo* city = &(wmAreaInfoList[areaIdx]);
 
     MuiTownMapView view;
     char name[40];
@@ -6881,9 +6886,13 @@ static int wmTownMapMobile(Map* mapIdxPtr)
     view.name = name;
     view.pictureFid = city->mapFid;
 
+    // The world map's own marker is there only while its window is.
+    FrmImage hotspotFrmImage;
+    hotspotFrmImage.lock(InterfaceFrameId::TownMapHotspot1);
+
     for (int index = 0; index < city->entrancesLength; index++) {
         EntranceInfo* entrance = &(city->entrances[index]);
-        if (entrance->state == 0 || entrance->x == -1 || entrance->y == -1) {
+        if (!wmEntranceIsShown(entrance)) {
             continue;
         }
 
@@ -6891,11 +6900,12 @@ static int wmTownMapMobile(Map* mapIdxPtr)
         // view; the marker's center.
         MuiTownMapEntrance item;
         item.index = index;
-        item.x = static_cast<float>(entrance->x - WM_VIEW_X + wmGenData.hotspotNormalFrmImage.getWidth() / 2);
-        item.y = static_cast<float>(entrance->y - WM_VIEW_Y + wmGenData.hotspotNormalFrmImage.getHeight() / 2);
+        item.x = static_cast<float>(entrance->x - WM_VIEW_X + hotspotFrmImage.getWidth() / 2);
+        item.y = static_cast<float>(entrance->y - WM_VIEW_Y + hotspotFrmImage.getHeight() / 2);
+        item.current = index == currentIndex;
 
         MessageListItem messageListItem;
-        messageListItem.num = 200 + 10 * wmGenData.currentAreaId + index;
+        messageListItem.num = 200 + 10 * areaIdx + index;
         if (messageListGetItem(&wmMsgFile, &messageListItem) && messageListItem.text != nullptr) {
             item.name = messageListItem.text;
         }
@@ -6904,13 +6914,134 @@ static int wmTownMapMobile(Map* mapIdxPtr)
     }
 
     int index = muiTownMapRun(view);
-    if (index >= 0 && index < city->entrancesLength) {
-        EntranceInfo* entrance = &(city->entrances[index]);
+    return index < city->entrancesLength ? index : -1;
+}
+
+// 0x4C485C wmTownMapFunc
+static int wmTownMapMobile(Map* mapIdxPtr)
+{
+    if (wmGenData.currentAreaId == CITY_INVALID) {
+        return -1;
+    }
+
+    int index = wmTownMapChooseMobile(wmGenData.currentAreaId, -1);
+    if (index >= 0) {
+        EntranceInfo* entrance = &(wmAreaInfoList[wmGenData.currentAreaId].entrances[index]);
         *mapIdxPtr = entrance->map;
         mapSetEnteringLocation(entrance->elevation, entrance->tile, entrance->rotation);
     }
 
     return 0;
+}
+
+// The town of the map the party is on, CITY_INVALID - none (the wasteland,
+// encounters).
+static City wmTownTravelGetArea()
+{
+    Map map = mapGetCurrentMap();
+    if (!mapIsValid(map) || !wmMapIsSaveable()) {
+        return CITY_INVALID;
+    }
+
+    // A map can be of several areas (Vault 13): the one entered comes first.
+    int entranceIdx;
+    if (cityIsValid(wmGenData.currentAreaId)
+        && wmMatchEntranceFromMap(wmGenData.currentAreaId, map, &entranceIdx) == 0) {
+        return wmGenData.currentAreaId;
+    }
+
+    City areaIdx;
+    if (wmTryMatchAreaContainingMapIdx(map, &areaIdx)) {
+        return areaIdx;
+    }
+
+    // A map inside the town that isn't an entrance of it.
+    return cityIsValid(wmGenData.currentAreaId) ? wmGenData.currentAreaId : CITY_INVALID;
+}
+
+TownTravelState wmTownTravelGetState()
+{
+    // Not over the inventory (the motion sensor used there shows the map), not
+    // before the Pip-Boy is worn (the Temple of Trials).
+    if (!muiIsEnabled()
+        || mapHasTransition()
+        || GameMode::isInGameMode(GameMode::kInventory)
+        || pipboyUnavailableReason() == PipboyUnavailable::NotWorn) {
+        return TownTravelState::None;
+    }
+
+    // The Enclave is left only as its story goes.
+    City areaIdx = wmTownTravelGetArea();
+    if (areaIdx == CITY_INVALID || areaIdx == CITY_ENCLAVE) {
+        return TownTravelState::None;
+    }
+
+    // As on the world map: a town with its picture, visited.
+    CityInfo* city = &(wmAreaInfoList[areaIdx]);
+    if (city->mapFid == -1 || city->visitedState != VisitedState::Visited) {
+        return TownTravelState::None;
+    }
+
+    for (int index = 0; index < city->entrancesLength; index++) {
+        if (wmEntranceIsShown(&(city->entrances[index]))) {
+            // The rules of rest, so that it is no way out of a fight.
+            return !isInCombat() && critterCanDudeRest() ? TownTravelState::Ready : TownTravelState::Blocked;
+        }
+    }
+
+    return TownTravelState::None;
+}
+
+static City wmTownTravelArea = CITY_INVALID;
+static int wmTownTravelEntrance = -1;
+
+bool wmTownTravelChoose()
+{
+    if (wmTownTravelGetState() != TownTravelState::Ready) {
+        return false;
+    }
+
+    City areaIdx = wmTownTravelGetArea();
+    int currentIndex;
+    wmMatchEntranceElevFromMap(areaIdx, mapGetCurrentMap(), gElevation, &currentIndex);
+
+    int index = wmTownMapChooseMobile(areaIdx, currentIndex);
+    if (index < 0) {
+        return false;
+    }
+
+    wmTownTravelArea = areaIdx;
+    wmTownTravelEntrance = index;
+    return true;
+}
+
+void wmTownTravelUpdate()
+{
+    if (wmTownTravelArea == CITY_INVALID) {
+        return;
+    }
+
+    City areaIdx = wmTownTravelArea;
+    EntranceInfo* entrance = &(wmAreaInfoList[areaIdx].entrances[wmTownTravelEntrance]);
+    wmTownTravelArea = CITY_INVALID;
+    wmTownTravelEntrance = -1;
+
+    // Something else happened first: a fight, a script's own transition.
+    if (isInCombat() || mapHasTransition() || _game_user_wants_to_quit != GAME_QUIT_REQUEST_NONE) {
+        return;
+    }
+
+    // As leaving to the world map and entering the town there.
+    gameMouseObjectsHide();
+    gameMouseSetCursor(MOUSE_CURSOR_NONE);
+    animationStop();
+    textObjectsReset();
+
+    Map map = entrance->map;
+    mapSetEnteringLocation(entrance->elevation, entrance->tile, entrance->rotation);
+    wmRunLocalMapEnterHook(&map);
+    mapLoadById(map);
+    wmTeleportToArea(areaIdx);
 }
 
 static int wmTownMapFunc(Map* mapIdxPtr)

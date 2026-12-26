@@ -464,3 +464,8 @@
 {1005}{}{pontos de ação}
 {1006}{}{força necessária}
 {1007}{}{peso}
+
+# The map screen: the town map, to go to another place in town;
+# 1009: not now.
+{1008}{}{Mover-se pela cidade}
+{1009}{}{Só pode mover-se pela cidade onde possa descansar.}

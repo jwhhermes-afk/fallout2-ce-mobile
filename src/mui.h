@@ -464,7 +464,8 @@ MuiWorldmapAction muiWorldmapTakeAction();
 void muiWorldmapMenuRun();
 
 // Town map (mui_worldmap.cc, worldmap.cc `wmTownMapFunc`): the town's picture
-// with its entrances. Returns the entrance chosen, -1 - back.
+// with its entrances. Fast travel in town shows it too. Returns the entrance
+// chosen, -1 - back.
 struct MuiTownMapEntrance {
     int index;
     // Where it is on the picture (its pixels).
@@ -472,6 +473,8 @@ struct MuiTownMapEntrance {
     float y;
     // Game text.
     std::string name;
+    // The party is there now (fast travel in town).
+    bool current = false;
 };
 
 struct MuiTownMapView {

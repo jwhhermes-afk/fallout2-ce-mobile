@@ -464,3 +464,8 @@
 {1005}{}{points d'action}
 {1006}{}{force requise}
 {1007}{}{poids}
+
+# The map screen: the town map, to go to another place in town;
+# 1009: not now.
+{1008}{}{Se déplacer en ville}
+{1009}{}{On ne peut se déplacer en ville que là où on peut se reposer.}

@@ -464,3 +464,8 @@
 {1005}{}{akciópont}
 {1006}{}{szükséges erõ}
 {1007}{}{súly}
+
+# The map screen: the town map, to go to another place in town;
+# 1009: not now.
+{1008}{}{Utazás a városban}
+{1009}{}{A városban csak ott utazhatsz, ahol pihenni is lehet.}

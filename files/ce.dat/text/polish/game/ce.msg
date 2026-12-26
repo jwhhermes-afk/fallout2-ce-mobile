@@ -464,3 +464,8 @@
 {1005}{}{punkty akcji}
 {1006}{}{wymagana si³a}
 {1007}{}{waga}
+
+# The map screen: the town map, to go to another place in town;
+# 1009: not now.
+{1008}{}{Podró¿ po mieœcie}
+{1009}{}{Po mieœcie mo¿na podró¿owaæ tylko tam, gdzie mo¿na odpocz¹æ.}

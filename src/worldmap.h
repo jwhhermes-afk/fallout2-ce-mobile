@@ -390,6 +390,22 @@ int wmAreaSetWorldPos(City areaIdx, int x, int y);
 int wmGetPartyWorldPos(int* xPtr, int* yPtr);
 int wmGetPartyCurArea(City* areaIdxPtr);
 void wmTownMap();
+
+// CE: Fast travel in town, from the map screen (mui_automap.cc): the town map
+// the world map shows on entering a town, without leaving to the world map.
+enum class TownTravelState {
+    // Nothing to show: not a town, or a place the story keeps the party in.
+    None,
+    // Not now: only where and when the game lets the player rest.
+    Blocked,
+    Ready,
+};
+
+TownTravelState wmTownTravelGetState();
+// Shows the town map; true - an entrance is chosen, the party goes there from
+// the main loop (`wmTownTravelUpdate`).
+bool wmTownTravelChoose();
+void wmTownTravelUpdate();
 int wmCarUseGas(int amount);
 int wmCarFillGas(int amount);
 int wmCarGasAmount();

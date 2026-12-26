@@ -750,11 +750,16 @@ namespace {
             }
 
             // A signal lamp in a dark socket, brighter under a finger.
-            muiDrawLamp(x, y, markRadius * (pressed ? 0.95f : 0.8f), true);
+            // Where the party is: an amber one.
+            if (entrance.current) {
+                muiDrawChangedLamp(x, y, markRadius * (pressed ? 0.95f : 0.8f));
+            } else {
+                muiDrawLamp(x, y, markRadius * (pressed ? 0.95f : 0.8f), true);
+            }
             if (!label.empty()) {
                 float offset;
                 drawTextKey(ui, labelRect, pressed, &offset);
-                muiDrawTextAligned(label, { labelRect.x, labelRect.y + offset, labelRect.w, labelRect.h }, labelSize, theme.text, MuiAlign::Center, MuiAlign::Center);
+                muiDrawTextAligned(label, { labelRect.x, labelRect.y + offset, labelRect.w, labelRect.h }, labelSize, entrance.current ? muiRgb(0xFFB000) : theme.text, MuiAlign::Center, MuiAlign::Center);
             }
         }
     }

@@ -464,3 +464,8 @@
 {1005}{}{handlingspoäng}
 {1006}{}{styrka som krävs}
 {1007}{}{vikt}
+
+# The map screen: the town map, to go to another place in town;
+# 1009: not now.
+{1008}{}{Res inom staden}
+{1009}{}{Du kan bara resa inom staden där du kan vila.}

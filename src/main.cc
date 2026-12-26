@@ -540,6 +540,9 @@ static void mainLoop()
 
         mapHandleTransition();
 
+        // CE: The place in town chosen on the map screen.
+        wmTownTravelUpdate();
+
         // CE: The save of a map just entered, once its scripts are done.
         autosaveUpdate();
 

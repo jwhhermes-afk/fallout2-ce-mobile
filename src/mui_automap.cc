@@ -5,6 +5,7 @@
 #include "mui_notify.h"
 #include "mui_screens.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "map.h"
 #include "object.h"
 #include "svga.h"
+#include "worldmap.h"
 
 namespace fallout {
 
@@ -31,6 +33,8 @@ namespace {
     // Texts in `game\ce.msg`.
     constexpr int kTextDetails = 212;
     constexpr int kTextMotionSensor = 213;
+    constexpr int kTextTownTravel = 1008;
+    constexpr int kTextTownTravelBlocked = 1009;
 
     // Map: the automap of the current map as the game's window shows it
     // (seen walls, scenery with details, the player, exit grids, critters
@@ -49,6 +53,9 @@ namespace {
         void reset();
         void build(MuiContext& ui) override;
         void back() override { finished = true; }
+
+        // The town map is asked for (shown from the screen's loop).
+        bool townTravelAsked = false;
 
     private:
         MuiMapView mapView;
@@ -71,6 +78,7 @@ namespace {
         finished = false;
         opened = false;
         viewDirty = true;
+        townTravelAsked = false;
     }
 
     bool AutomapScreen::toggle(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, bool on, bool enabled)
@@ -183,7 +191,41 @@ namespace {
             markers.push_back({ static_cast<float>(view.dudeX), static_cast<float>(view.dudeY), kDude, 4.0f });
         }
 
+        // Fast travel in town: a key over the map's corner. Its touch is taken
+        // before the map's gestures.
+        TownTravelState townTravel = wmTownTravelGetState();
+        bool pressed = false;
+        MuiRect travel;
+        std::u32string travelLabel;
+        float travelSize = ui.dp(tall ? 16.0f : 14.0f);
+        if (townTravel != TownTravelState::None) {
+            travelLabel = muiDecodeGameText(muiText(kTextTownTravel, "Travel in town"));
+            float width = std::min(muiTextWidth(travelLabel, travelSize) + ui.dp(36.0f), body.w * 0.6f);
+            float height = ui.dp(48.0f);
+            float margin = ui.dp(tall ? 14.0f : 10.0f);
+            travel = { body.right() - margin - width, body.bottom() - margin - height, width, height };
+            if (ui.touchable("automap.travel", travel, &pressed)) {
+                if (townTravel == TownTravelState::Ready) {
+                    _gsound_red_butt_press(-1, 0);
+                    townTravelAsked = true;
+                } else {
+                    soundPlayFile("iisxxxx1");
+                    muiNotify(muiText(kTextTownTravelBlocked, "You can travel in town only where you can rest."), MuiNoticeKind::Warning);
+                }
+            }
+        }
+
         mapView.build(ui, "automap.map", body.inset(ui.dp(4.0f)), markers);
+
+        if (townTravel != TownTravelState::None) {
+            MuiKeyState state;
+            state.pressed = pressed;
+            state.disabled = townTravel == TownTravelState::Blocked;
+            float offset;
+            MuiColor color = muiDrawKey(travel, ui.dp(1.0f), MuiKeyKind::Amber, state, &offset);
+            float fitted = muiFitTextSize(travelLabel, travel.w - ui.dp(16.0f), travelSize, ui.dp(10.0f));
+            muiDrawTextAligned(travelLabel, { travel.x, travel.y + offset, travel.w, travel.h }, fitted, color, MuiAlign::Center, MuiAlign::Center);
+        }
     }
 
 } // namespace
@@ -206,6 +248,14 @@ void muiAutomapScreenRun()
         case KEY_LOWERCASE_A:
             screen.back();
             break;
+        }
+
+        // The town map over this one; back returns here.
+        if (screen.townTravelAsked) {
+            screen.townTravelAsked = false;
+            if (wmTownTravelChoose()) {
+                screen.finished = true;
+            }
         }
 
         if (_game_user_wants_to_quit != GAME_QUIT_REQUEST_NONE) {
