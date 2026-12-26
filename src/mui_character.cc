@@ -59,6 +59,7 @@ namespace {
     constexpr int kTextRestorePicture = 527;
     constexpr int kTextPictureNotSaved = 528;
     constexpr int kTextSaveAllPictures = 543;
+    constexpr int kTextLoadAllPictures = 544;
     constexpr int kTextRace = 446;
     constexpr int kTextStyle = 447;
     constexpr int kTextGender = 448;
@@ -1587,16 +1588,18 @@ namespace {
     // The card's picture tapped: the player's own instead of the game's.
     void CharacterScreen::pictureMenu(const CharacterEditorCard& card, const MuiRect& rect)
     {
-        std::vector<MuiActionItem> items(4);
+        std::vector<MuiActionItem> items(5);
         items[0].icon = MuiIcon::QuickSave;
         items[0].label = ceText(kTextSavePicture, "Save to gallery");
         items[1].icon = MuiIcon::QuickSave;
         items[1].label = ceText(kTextSaveAllPictures, "Save all pictures");
         items[2].icon = MuiIcon::QuickLoad;
         items[2].label = ceText(kTextReplacePicture, "Replace picture");
-        items[3].icon = MuiIcon::Back;
-        items[3].label = ceText(kTextRestorePicture, "Game's picture");
-        items[3].enabled = cardArtExists(card.frmId);
+        items[3].icon = MuiIcon::QuickLoad;
+        items[3].label = ceText(kTextLoadAllPictures, "Load all from an archive");
+        items[4].icon = MuiIcon::Back;
+        items[4].label = ceText(kTextRestorePicture, "Game's picture");
+        items[4].enabled = cardArtExists(card.frmId);
 
         muiShowActionList("character.picture", items, rect, rect, [frmId = card.frmId, name = gameText(card.title.c_str())](int index) {
             switch (index) {
@@ -1614,6 +1617,9 @@ namespace {
                 cardArtChoose(frmId);
                 break;
             case 3:
+                cardArtChooseAll();
+                break;
+            case 4:
                 cardArtRemove(frmId);
                 break;
             }

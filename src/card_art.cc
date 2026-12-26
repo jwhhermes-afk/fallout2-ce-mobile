@@ -220,6 +220,17 @@ void cardArtChoose(const FrmId& frmId)
 #endif
 }
 
+void cardArtChooseAll()
+{
+#ifdef __ANDROID__
+    Bridge bridge;
+    jmethodID method = bridge.method("chooseCardArtArchive", "()V");
+    if (method != nullptr) {
+        bridge.env->CallVoidMethod(bridge.activity, method);
+    }
+#endif
+}
+
 void cardArtRemove(const FrmId& frmId)
 {
     remove(pathOf(frmId.fid()).c_str());
@@ -329,6 +340,16 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_alexbatalov_fallout2ce_MainActivi
     }
     fallout::gVersion++;
     return JNI_TRUE;
+}
+
+// Where the picture of the number in the game's list goes.
+extern "C" JNIEXPORT jstring JNICALL Java_com_alexbatalov_fallout2ce_MainActivity_nativeCardArtPath(JNIEnv* env, jclass clazz, jint index)
+{
+    if (index < 0 || index > fallout::FrmId::kMaxFrameId) {
+        return nullptr;
+    }
+    fallout::SkillDexFrmId frmId = static_cast<fallout::SkillDexFrameId>(index);
+    return env->NewStringUTF(fallout::pathOf(frmId.fid()).c_str());
 }
 
 // The archive of the game's pictures, off the game's thread: the name of the

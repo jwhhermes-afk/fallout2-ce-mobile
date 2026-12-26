@@ -534,6 +534,12 @@ public class MainActivity extends SDLActivity {
         runOnUiThread(() -> CardArt.choose(this, path));
     }
 
+    // Called from native code (card_art.cc): the choice of an archive with
+    // pictures for the character screen.
+    public void chooseCardArtArchive() {
+        runOnUiThread(() -> CardArt.chooseArchive(this));
+    }
+
     // Called from native code (card_art.cc): a picture (PNG) to the gallery.
     public boolean saveToGallery(String name, byte[] png) {
         return CardArt.saveToGallery(this, name, png);
@@ -551,6 +557,9 @@ public class MainActivity extends SDLActivity {
     static native int[] nativeCardArtOriginal(int index);
     static native void nativeCardArtOriginalsDone();
 
+    // card_art.cc: where the picture of the game's [index] goes.
+    static native String nativeCardArtPath(int index);
+
     // card_art.cc: the chosen picture's lines written to [path].
     static native boolean nativeSetCardArt(String path, int[] pixels, int width, int height);
 
@@ -564,6 +573,12 @@ public class MainActivity extends SDLActivity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == CardArt.REQUEST) {
             CardArt.chosen(this, resultCode == RESULT_OK && data != null ? data.getData() : null);
+            return;
+        }
+        if (requestCode == CardArt.REQUEST_ARCHIVE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                CardArt.archiveChosen(this, data.getData());
+            }
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);

@@ -132,6 +132,11 @@
     <string name="card_art_archive_making">Собираю архив…</string>
     <string name="card_art_archive_saved">Сохранено в «Загрузки»: %s</string>
     <string name="card_art_archive_failed">Не удалось сохранить архив</string>
+    <string name="card_art_loading">Загружаю рисунки…</string>
+    <string name="card_art_loaded">Поставлено рисунков: %d</string>
+    <string name="card_art_loaded_partly">Поставлено рисунков: %1$d, не подошло: %2$d</string>
+    <string name="card_art_loaded_none">Новых рисунков не нашлось. Имена должны начинаться с тех же цифр, что в сохранённом архиве: 000, 001…</string>
+    <string name="card_art_load_failed">Не удалось прочитать архив. Нужен файл .zip</string>
     <string name="card_art_no_picker">Нет приложения, чтобы выбрать картинку</string>
 
     <!-- Сохранения на нескольких устройствах (CloudSaves). -->

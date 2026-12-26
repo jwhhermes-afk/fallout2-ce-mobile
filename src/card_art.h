@@ -28,6 +28,11 @@ bool cardArtLoad(const FrmId& frmId, std::vector<unsigned char>& alpha, int* wid
 // `cardArtVersion` tells when.
 void cardArtChoose(const FrmId& frmId);
 
+// Opens the system's choice of an archive with pictures made of
+// `cardArtSaveAll`'s: each goes to the card of the number its name starts
+// with, the cards with none in the archive stay as they are.
+void cardArtChooseAll();
+
 // Back to the game's picture.
 void cardArtRemove(const FrmId& frmId);
 

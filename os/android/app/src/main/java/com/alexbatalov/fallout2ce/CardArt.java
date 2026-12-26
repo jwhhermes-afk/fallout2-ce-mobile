@@ -18,11 +18,16 @@ import android.widget.Toast;
 
 import java.io.BufferedOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Enumeration;
+import java.util.Locale;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 // The player's own pictures for the character screen (card_art.h): chosen
@@ -30,12 +35,15 @@ import java.util.zip.ZipOutputStream;
 // all at once as an archive.
 final class CardArt {
     static final int REQUEST = 0x4341;
+    static final int REQUEST_ARCHIVE = 0x4342;
 
     private static final String TAG = "CardArt";
     private static final String STATE_PATH = "cardArtPath";
     private static final String ALBUM = "F2 Pip";
     // Longest side read, larger pictures are read reduced.
     private static final int MAX_SIDE = 3000;
+    // Largest file read from an archive.
+    private static final long MAX_FILE = 64L * 1024 * 1024;
 
     // Where the picture being chosen goes.
     private static String path;
@@ -86,12 +94,40 @@ final class CardArt {
         }, TAG).start();
     }
 
+    private interface Source {
+        InputStream open() throws IOException;
+    }
+
     private static boolean set(ContentResolver resolver, Uri picture, String target) throws IOException {
+        Bitmap bitmap = decode(() -> resolver.openInputStream(picture));
+        return bitmap != null && set(pixelsOf(bitmap), bitmap.getWidth(), bitmap.getHeight(), target);
+    }
+
+    private static boolean set(int[] pixels, int width, int height, String target) {
+        File folder = new File(target).getParentFile();
+        if (folder == null || (!folder.isDirectory() && !folder.mkdirs())) {
+            return false;
+        }
+        return MainActivity.nativeSetCardArt(target, pixels, width, height);
+    }
+
+    private static int[] pixelsOf(Bitmap bitmap) {
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        int[] pixels = new int[width * height];
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+        return pixels;
+    }
+
+    // Null when it isn't a picture.
+    private static Bitmap decode(Source source) throws IOException {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
-        decode(resolver, picture, options);
+        try (InputStream in = source.open()) {
+            BitmapFactory.decodeStream(in, null, options);
+        }
         if (options.outWidth <= 0 || options.outHeight <= 0) {
-            return false;
+            return null;
         }
 
         options.inJustDecodeBounds = false;
@@ -100,28 +136,127 @@ final class CardArt {
         while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > MAX_SIDE) {
             options.inSampleSize *= 2;
         }
-        Bitmap bitmap = decode(resolver, picture, options);
-        if (bitmap == null) {
-            return false;
-        }
-
-        int width = bitmap.getWidth();
-        int height = bitmap.getHeight();
-        int[] pixels = new int[width * height];
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
-        bitmap.recycle();
-
-        File folder = new File(target).getParentFile();
-        if (folder == null || (!folder.isDirectory() && !folder.mkdirs())) {
-            return false;
-        }
-        return MainActivity.nativeSetCardArt(target, pixels, width, height);
-    }
-
-    private static Bitmap decode(ContentResolver resolver, Uri picture, BitmapFactory.Options options) throws IOException {
-        try (InputStream in = resolver.openInputStream(picture)) {
+        try (InputStream in = source.open()) {
             return BitmapFactory.decodeStream(in, null, options);
         }
+    }
+
+    static void chooseArchive(Activity activity) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        // Not every app knows an archive's type.
+        intent.setType("*/*");
+        try {
+            activity.startActivityForResult(intent, REQUEST_ARCHIVE);
+        } catch (ActivityNotFoundException e) {
+            Log.w(TAG, "no picker", e);
+            toast(activity, activity.getString(R.string.card_art_no_picker));
+        }
+    }
+
+    static void archiveChosen(Activity activity, Uri archive) {
+        toast(activity, activity.getString(R.string.card_art_loading));
+        new Thread(() -> {
+            String result;
+            File copy = null;
+            try {
+                // An archive is read well only as a file.
+                copy = File.createTempFile("card-art", ".zip", activity.getCacheDir());
+                try (InputStream in = activity.getContentResolver().openInputStream(archive);
+                     OutputStream out = new FileOutputStream(copy)) {
+                    if (in == null) {
+                        throw new IOException("no stream");
+                    }
+                    byte[] buffer = new byte[64 * 1024];
+                    for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+                        out.write(buffer, 0, read);
+                    }
+                }
+                int[] counts = setFromArchive(copy);
+                if (counts[1] != 0) {
+                    result = activity.getString(R.string.card_art_loaded_partly, counts[0], counts[1]);
+                } else if (counts[0] != 0) {
+                    result = activity.getString(R.string.card_art_loaded, counts[0]);
+                } else {
+                    result = activity.getString(R.string.card_art_loaded_none);
+                }
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "archive not read", e);
+                result = activity.getString(R.string.card_art_load_failed);
+            } finally {
+                if (copy != null && !copy.delete()) {
+                    Log.w(TAG, "copy not deleted");
+                }
+            }
+            final String message = result;
+            activity.runOnUiThread(() -> toast(activity, message));
+        }, TAG).start();
+    }
+
+    // How many pictures are set and how many can't be.
+    private static int[] setFromArchive(File file) throws IOException {
+        int[] counts = { 0, 0 };
+        // Only the numbers of the names matter, any other letters will do.
+        try (ZipFile zip = new ZipFile(file, StandardCharsets.ISO_8859_1)) {
+            for (Enumeration<? extends ZipEntry> entries = zip.entries(); entries.hasMoreElements();) {
+                ZipEntry entry = entries.nextElement();
+                int number = entry.isDirectory() ? -1 : numberOf(entry.getName());
+                String target = number >= 0 ? MainActivity.nativeCardArtPath(number) : null;
+                if (target == null) {
+                    continue;
+                }
+                boolean set = false;
+                try {
+                    Bitmap bitmap = entry.getSize() <= MAX_FILE ? decode(() -> zip.getInputStream(entry)) : null;
+                    if (bitmap != null) {
+                        int width = bitmap.getWidth();
+                        int height = bitmap.getHeight();
+                        int[] pixels = pixelsOf(bitmap);
+                        bitmap.recycle();
+                        if (isOriginal(pixels)) {
+                            continue;
+                        }
+                        set = set(pixels, width, height, target);
+                    }
+                } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                    Log.w(TAG, "picture " + number + " not read", e);
+                }
+                counts[set ? 0 : 1]++;
+            }
+        }
+        return counts;
+    }
+
+    // The number a picture's name in the archive starts with ("007 Name.png"
+    // is 7), -1 for other files.
+    static int numberOf(String path) {
+        String name = path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (!lower.endsWith(".png") && !lower.endsWith(".jpg") && !lower.endsWith(".jpeg") && !lower.endsWith(".webp")) {
+            return -1;
+        }
+        int number = 0;
+        for (int index = 0; index < 3; index++) {
+            char digit = name.charAt(index);
+            if (digit < '0' || digit > '9') {
+                return -1;
+            }
+            number = number * 10 + digit - '0';
+        }
+        char next = name.charAt(3);
+        return next >= '0' && next <= '9' ? -1 : number;
+    }
+
+    // The game's own picture, left in the archive as it was saved: on brown
+    // paper. The redrawn ones are green or black and white.
+    static boolean isOriginal(int[] pixels) {
+        long red = 0;
+        long blue = 0;
+        for (int pixel : pixels) {
+            red += (pixel >> 16) & 0xFF;
+            blue += pixel & 0xFF;
+        }
+        return red - blue > 20L * pixels.length;
     }
 
     // On the game's thread. Before Android 10 it takes a permission the app

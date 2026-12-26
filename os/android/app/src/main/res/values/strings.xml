@@ -134,6 +134,11 @@
     <string name="card_art_archive_making">Making the archive…</string>
     <string name="card_art_archive_saved">Saved to Downloads: %s</string>
     <string name="card_art_archive_failed">The archive couldn\'t be saved</string>
+    <string name="card_art_loading">Loading the pictures…</string>
+    <string name="card_art_loaded">Pictures set: %d</string>
+    <string name="card_art_loaded_partly">Pictures set: %1$d, not suitable: %2$d</string>
+    <string name="card_art_loaded_none">No redrawn pictures found. Their names must start with the same numbers as in the saved archive: 000, 001…</string>
+    <string name="card_art_load_failed">The archive couldn\'t be read. A .zip is needed</string>
     <string name="card_art_no_picker">There\'s no app to choose a picture with</string>
 
     <!-- Saves on several devices (CloudSaves). -->
