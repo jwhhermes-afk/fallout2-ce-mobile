@@ -58,6 +58,7 @@ namespace {
     constexpr int kTextReplacePicture = 526;
     constexpr int kTextRestorePicture = 527;
     constexpr int kTextPictureNotSaved = 528;
+    constexpr int kTextSaveAllPictures = 543;
     constexpr int kTextRace = 446;
     constexpr int kTextStyle = 447;
     constexpr int kTextGender = 448;
@@ -1586,14 +1587,16 @@ namespace {
     // The card's picture tapped: the player's own instead of the game's.
     void CharacterScreen::pictureMenu(const CharacterEditorCard& card, const MuiRect& rect)
     {
-        std::vector<MuiActionItem> items(3);
+        std::vector<MuiActionItem> items(4);
         items[0].icon = MuiIcon::QuickSave;
         items[0].label = ceText(kTextSavePicture, "Save to gallery");
-        items[1].icon = MuiIcon::QuickLoad;
-        items[1].label = ceText(kTextReplacePicture, "Replace picture");
-        items[2].icon = MuiIcon::Back;
-        items[2].label = ceText(kTextRestorePicture, "Game's picture");
-        items[2].enabled = cardArtExists(card.frmId);
+        items[1].icon = MuiIcon::QuickSave;
+        items[1].label = ceText(kTextSaveAllPictures, "Save all pictures");
+        items[2].icon = MuiIcon::QuickLoad;
+        items[2].label = ceText(kTextReplacePicture, "Replace picture");
+        items[3].icon = MuiIcon::Back;
+        items[3].label = ceText(kTextRestorePicture, "Game's picture");
+        items[3].enabled = cardArtExists(card.frmId);
 
         muiShowActionList("character.picture", items, rect, rect, [frmId = card.frmId, name = gameText(card.title.c_str())](int index) {
             switch (index) {
@@ -1603,9 +1606,14 @@ namespace {
                 }
                 break;
             case 1:
-                cardArtChoose(frmId);
+                if (!cardArtSaveAll([](SkillDexFrameId frameId) { return gameText(characterEditorGetPictureName(frameId).c_str()); })) {
+                    muiNotify(muiText(kTextPictureNotSaved, "The picture couldn't be saved"), MuiNoticeKind::Warning);
+                }
                 break;
             case 2:
+                cardArtChoose(frmId);
+                break;
+            case 3:
                 cardArtRemove(frmId);
                 break;
             }

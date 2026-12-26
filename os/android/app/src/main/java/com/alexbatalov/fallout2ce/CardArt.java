@@ -2,6 +2,7 @@ package com.alexbatalov.fallout2ce;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -15,13 +16,18 @@ import android.provider.MediaStore;
 import android.util.Log;
 import android.widget.Toast;
 
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.zip.Deflater;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 // The player's own pictures for the character screen (card_art.h): chosen
-// with the system's picker, the game's originals saved to the gallery.
+// with the system's picker, the game's originals saved to the gallery or
+// all at once as an archive.
 final class CardArt {
     static final int REQUEST = 0x4341;
 
@@ -124,36 +130,119 @@ final class CardArt {
         if (Build.VERSION.SDK_INT < 29) {
             return false;
         }
-        ContentResolver resolver = activity.getContentResolver();
-        Uri picture = null;
-        try {
-            ContentValues values = new ContentValues();
-            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name + ".png");
-            values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + ALBUM);
-            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-            picture = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-            if (picture == null) {
-                return false;
-            }
-            try (OutputStream out = resolver.openOutputStream(picture)) {
-                if (out == null) {
-                    throw new IOException("no stream");
-                }
-                out.write(png);
-            }
-            values.clear();
-            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-            resolver.update(picture, values, null, null);
-        } catch (IOException | RuntimeException e) {
-            Log.w(TAG, "picture not saved", e);
-            if (picture != null) {
-                resolver.delete(picture, null, null);
-            }
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, name + ".png");
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + ALBUM);
+        if (write(activity.getContentResolver(), MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values, out -> out.write(png)) == null) {
             return false;
         }
         activity.runOnUiThread(() -> toast(activity, activity.getString(R.string.card_art_saved, ALBUM)));
         return true;
+    }
+
+    // On the game's thread, false before Android 10 as above. The archive is
+    // made on its own thread, then offered to other apps.
+    static boolean saveArchive(Activity activity, int count) {
+        if (Build.VERSION.SDK_INT < 29) {
+            return false;
+        }
+        final String name = activity.getString(R.string.card_art_archive) + ".zip";
+        activity.runOnUiThread(() -> toast(activity, activity.getString(R.string.card_art_archive_making)));
+        new Thread(() -> {
+            Uri archive = null;
+            try {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "application/zip");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                archive = write(activity.getContentResolver(), MediaStore.Downloads.EXTERNAL_CONTENT_URI, values, out -> writeArchive(out, count));
+            } finally {
+                MainActivity.nativeCardArtOriginalsDone();
+            }
+            final Uri saved = archive;
+            activity.runOnUiThread(() -> {
+                if (saved == null) {
+                    toast(activity, activity.getString(R.string.card_art_archive_failed));
+                    return;
+                }
+                toast(activity, activity.getString(R.string.card_art_archive_saved, name));
+                share(activity, saved, name);
+            });
+        }, TAG).start();
+        return true;
+    }
+
+    private static void writeArchive(OutputStream out, int count) throws IOException {
+        ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(out));
+        // PNG doesn't get any smaller.
+        zip.setLevel(Deflater.NO_COMPRESSION);
+        for (int index = 0; index < count; index++) {
+            String name = MainActivity.nativeCardArtOriginalName(index);
+            int[] picture = MainActivity.nativeCardArtOriginal(index);
+            if (name == null || picture == null) {
+                throw new IOException("no picture " + index);
+            }
+            int width = picture[0];
+            int height = picture[1];
+            Bitmap bitmap = Bitmap.createBitmap(picture, 2, width, width, height, Bitmap.Config.ARGB_8888);
+            zip.putNextEntry(new ZipEntry(name + ".png"));
+            boolean written = bitmap.compress(Bitmap.CompressFormat.PNG, 100, zip);
+            bitmap.recycle();
+            if (!written) {
+                throw new IOException("picture " + index + " not written");
+            }
+            zip.closeEntry();
+        }
+        zip.finish();
+        zip.flush();
+    }
+
+    private static void share(Activity activity, Uri archive, String name) {
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("application/zip");
+        intent.putExtra(Intent.EXTRA_STREAM, archive);
+        intent.setClipData(ClipData.newRawUri(name, archive));
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            activity.startActivity(Intent.createChooser(intent, name));
+        } catch (RuntimeException e) {
+            // It's in the downloads anyway.
+            Log.w(TAG, "archive not offered", e);
+        }
+    }
+
+    private interface Content {
+        void write(OutputStream out) throws IOException;
+    }
+
+    // A new file of the device's shared storage, null when it can't be
+    // written. Android 10 and later.
+    private static Uri write(ContentResolver resolver, Uri collection, ContentValues values, Content content) {
+        Uri file = null;
+        try {
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            file = resolver.insert(collection, values);
+            if (file == null) {
+                return null;
+            }
+            try (OutputStream out = resolver.openOutputStream(file)) {
+                if (out == null) {
+                    throw new IOException("no stream");
+                }
+                content.write(out);
+            }
+            values.clear();
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            resolver.update(file, values, null, null);
+            return file;
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            Log.w(TAG, "file not saved", e);
+            if (file != null) {
+                resolver.delete(file, null, null);
+            }
+            return null;
+        }
     }
 
     private static void toast(Activity activity, String text) {

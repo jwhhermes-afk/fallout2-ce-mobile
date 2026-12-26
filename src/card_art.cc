@@ -1,8 +1,13 @@
 #include "card_art.h"
 
 #include <cstdio>
+#include <cstring>
 
 #include <atomic>
+#include <mutex>
+#include <set>
+#include <string>
+#include <utility>
 
 #include <lodepng.h>
 
@@ -23,6 +28,9 @@ namespace {
     // About twice the size it's shown at on a phone, enough for a tablet.
     constexpr int kMaxWidth = 960;
     constexpr int kMaxHeight = 720;
+
+    // Large enough to be read well by whatever redraws it.
+    constexpr int kOriginalScale = 6;
 
     std::atomic<unsigned int> gVersion { 1 };
 
@@ -55,6 +63,66 @@ namespace {
             }
         }
         return rgba;
+    }
+
+    // One of the game's pictures for the archive.
+    struct Original {
+        std::u16string name;
+        int width = 0;
+        int height = 0;
+        std::vector<unsigned char> rgba;
+    };
+
+    // Of the archive being written.
+    std::mutex gOriginalsMutex;
+    std::vector<Original> gOriginals;
+
+    // "007 Name", without what a file's name can't have.
+    std::u16string originalName(int index, const std::u32string& name, const char* fileName)
+    {
+        char number[16];
+        snprintf(number, sizeof(number), "%03d ", index);
+        std::u16string result(number, number + strlen(number));
+        size_t start = result.size();
+        // Letters of the game's languages are all single UTF-16 units.
+        for (char32_t letter : name) {
+            if (letter < 0x20 || letter > 0xFFFF || (letter < 0x80 && strchr("\\/:*?\"<>|", static_cast<char>(letter)) != nullptr)) {
+                continue;
+            }
+            result += static_cast<char16_t>(letter);
+        }
+        if (result.size() == start) {
+            for (const char* letter = fileName; *letter > 0x20 && *letter != '.'; letter++) {
+                result += static_cast<char16_t>(*letter);
+            }
+        }
+        return result;
+    }
+
+    std::vector<Original> readOriginals(std::u32string (*nameOf)(SkillDexFrameId frameId))
+    {
+        std::vector<Original> originals;
+        std::set<std::string> files;
+        for (int index = 0; index <= FrmId::kMaxFrameId; index++) {
+            SkillDexFrameId frameId = static_cast<SkillDexFrameId>(index);
+            SkillDexFrmId frmId = frameId;
+            char fileName[COMPAT_MAX_PATH];
+            if (artCopyFileName(frmId, fileName) != 0) {
+                break;
+            }
+            // The list has some files twice: again only for another thing.
+            std::u32string name = nameOf(frameId);
+            if (!files.insert(fileName).second && name.empty()) {
+                continue;
+            }
+            Original original;
+            original.rgba = originalPicture(frmId, &original.width, &original.height);
+            if (!original.rgba.empty()) {
+                original.name = originalName(index, name, fileName);
+                originals.push_back(std::move(original));
+            }
+        }
+        return originals;
     }
 
 #ifdef __ANDROID__
@@ -161,15 +229,12 @@ void cardArtRemove(const FrmId& frmId)
 bool cardArtSaveOriginal(const FrmId& frmId, const std::u32string& name)
 {
 #ifdef __ANDROID__
-    // Large enough to be read well by whatever redraws it.
-    constexpr int kScale = 6;
-
     int width = 0;
     int height = 0;
     std::vector<unsigned char> rgba = originalPicture(frmId, &width, &height);
-    rgba = cardArtEnlarge(rgba, width, height, kScale);
+    rgba = cardArtEnlarge(rgba, width, height, kOriginalScale);
     std::vector<unsigned char> encoded;
-    if (rgba.empty() || lodepng::encode(encoded, rgba, static_cast<unsigned int>(width * kScale), static_cast<unsigned int>(height * kScale)) != 0) {
+    if (rgba.empty() || lodepng::encode(encoded, rgba, static_cast<unsigned int>(width * kOriginalScale), static_cast<unsigned int>(height * kOriginalScale)) != 0) {
         return false;
     }
 
@@ -188,6 +253,35 @@ bool cardArtSaveOriginal(const FrmId& frmId, const std::u32string& name)
     bridge.env->SetByteArrayRegion(data, 0, static_cast<jsize>(encoded.size()), reinterpret_cast<const jbyte*>(encoded.data()));
     bool saved = bridge.env->CallBooleanMethod(bridge.activity, method, title, data);
     return saved && !bridge.env->ExceptionCheck();
+#else
+    return false;
+#endif
+}
+
+bool cardArtSaveAll(std::u32string (*nameOf)(SkillDexFrameId frameId))
+{
+#ifdef __ANDROID__
+    Bridge bridge;
+    jmethodID method = bridge.method("saveCardArtArchive", "(I)Z");
+    if (method == nullptr) {
+        return false;
+    }
+
+    // Taken by the archive being written now.
+    std::unique_lock<std::mutex> lock(gOriginalsMutex);
+    if (!gOriginals.empty()) {
+        return true;
+    }
+    gOriginals = readOriginals(nameOf);
+    jint count = static_cast<jint>(gOriginals.size());
+    lock.unlock();
+
+    bool started = count != 0 && bridge.env->CallBooleanMethod(bridge.activity, method, count) && !bridge.env->ExceptionCheck();
+    if (!started) {
+        lock.lock();
+        gOriginals.clear();
+    }
+    return started;
 #else
     return false;
 #endif
@@ -235,5 +329,55 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_alexbatalov_fallout2ce_MainActivi
     }
     fallout::gVersion++;
     return JNI_TRUE;
+}
+
+// The archive of the game's pictures, off the game's thread: the name of the
+// one at [index].
+extern "C" JNIEXPORT jstring JNICALL Java_com_alexbatalov_fallout2ce_MainActivity_nativeCardArtOriginalName(JNIEnv* env, jclass clazz, jint index)
+{
+    std::lock_guard<std::mutex> lock(fallout::gOriginalsMutex);
+    if (index < 0 || static_cast<size_t>(index) >= fallout::gOriginals.size()) {
+        return nullptr;
+    }
+    const std::u16string& name = fallout::gOriginals[index].name;
+    return env->NewString(reinterpret_cast<const jchar*>(name.data()), static_cast<jsize>(name.size()));
+}
+
+// Its pixels, enlarged (Android's ARGB), after the width and the height.
+extern "C" JNIEXPORT jintArray JNICALL Java_com_alexbatalov_fallout2ce_MainActivity_nativeCardArtOriginal(JNIEnv* env, jclass clazz, jint index)
+{
+    std::vector<unsigned char> rgba;
+    int width;
+    int height;
+    {
+        std::lock_guard<std::mutex> lock(fallout::gOriginalsMutex);
+        if (index < 0 || static_cast<size_t>(index) >= fallout::gOriginals.size()) {
+            return nullptr;
+        }
+        rgba = fallout::gOriginals[index].rgba;
+        width = fallout::gOriginals[index].width;
+        height = fallout::gOriginals[index].height;
+    }
+    rgba = fallout::cardArtEnlarge(rgba, width, height, fallout::kOriginalScale);
+
+    std::vector<jint> pixels(2 + rgba.size() / 4);
+    pixels[0] = width * fallout::kOriginalScale;
+    pixels[1] = height * fallout::kOriginalScale;
+    for (size_t pixel = 0; pixel < rgba.size() / 4; pixel++) {
+        const unsigned char* color = &rgba[pixel * 4];
+        pixels[2 + pixel] = static_cast<jint>(0xFF000000u | (color[0] << 16) | (color[1] << 8) | color[2]);
+    }
+    jintArray result = env->NewIntArray(static_cast<jsize>(pixels.size()));
+    if (result != nullptr) {
+        env->SetIntArrayRegion(result, 0, static_cast<jsize>(pixels.size()), pixels.data());
+    }
+    return result;
+}
+
+// The archive is written or failed.
+extern "C" JNIEXPORT void JNICALL Java_com_alexbatalov_fallout2ce_MainActivity_nativeCardArtOriginalsDone(JNIEnv* env, jclass clazz)
+{
+    std::lock_guard<std::mutex> lock(fallout::gOriginalsMutex);
+    fallout::gOriginals.clear();
 }
 #endif

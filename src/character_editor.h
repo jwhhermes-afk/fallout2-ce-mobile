@@ -107,6 +107,9 @@ bool characterEditorIsCreating();
 // Text [id] of `game\editor.msg`.
 const char* characterEditorGetText(int id);
 
+// What the cards' picture [frameId] is of, empty when it's not known.
+std::string characterEditorGetPictureName(SkillDexFrameId frameId);
+
 // Creation: character points left, tag skills left, traits left.
 int characterEditorGetCharacterPoints();
 int characterEditorGetTagSkillsLeft();

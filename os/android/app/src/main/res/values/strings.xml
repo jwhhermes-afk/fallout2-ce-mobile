@@ -130,6 +130,10 @@
     <string name="games_folder_no_space">Not enough free space: %s more is needed.</string>
     <string name="card_art_saved">Saved to the gallery, album %s</string>
     <string name="card_art_failed">This picture can\'t be used: no lines found on it</string>
+    <string name="card_art_archive">Fallout 2 pictures</string>
+    <string name="card_art_archive_making">Making the archive…</string>
+    <string name="card_art_archive_saved">Saved to Downloads: %s</string>
+    <string name="card_art_archive_failed">The archive couldn\'t be saved</string>
     <string name="card_art_no_picker">There\'s no app to choose a picture with</string>
 
     <!-- Saves on several devices (CloudSaves). -->

@@ -128,6 +128,10 @@
     <string name="games_folder_no_space">Не хватает свободного места: нужно ещё %s.</string>
     <string name="card_art_saved">Сохранено в галерею, альбом %s</string>
     <string name="card_art_failed">Эта картинка не подходит: на ней не нашлось линий</string>
+    <string name="card_art_archive">Рисунки Fallout 2</string>
+    <string name="card_art_archive_making">Собираю архив…</string>
+    <string name="card_art_archive_saved">Сохранено в «Загрузки»: %s</string>
+    <string name="card_art_archive_failed">Не удалось сохранить архив</string>
     <string name="card_art_no_picker">Нет приложения, чтобы выбрать картинку</string>
 
     <!-- Сохранения на нескольких устройствах (CloudSaves). -->

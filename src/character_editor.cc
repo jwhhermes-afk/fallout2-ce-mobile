@@ -7693,6 +7693,93 @@ const char* characterEditorGetText(int id)
     return getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, id);
 }
 
+std::string characterEditorGetPictureName(SkillDexFrameId frameId)
+{
+    const SkillDexFrmId frmId = frameId;
+
+    for (Stat stat = STAT_FIRST; stat < PRIMARY_STAT_COUNT; stat++) {
+        if (statGetFrmId(stat) == frmId) {
+            return statGetName(stat);
+        }
+    }
+    for (int index = 0; index < EDITOR_DERIVED_STAT_COUNT; index++) {
+        if (gCharacterEditorDerivedStatFrmIds[index] == frmId) {
+            return characterEditorGetDerivedStatName(index);
+        }
+    }
+    for (Skill skill = SKILL_FIRST; skill < SKILL_COUNT; skill++) {
+        if (skillGetFrmId(skill) == frmId) {
+            return skillGetName(skill);
+        }
+    }
+
+    // Headings, conditions and town reputations.
+    static constexpr struct {
+        SkillDexFrameId frameId;
+        int messageId;
+    } kTexts[] = {
+        { SkillDexFrameId::Level, 113 },
+        { SkillDexFrameId::Experience, 114 },
+        { SkillDexFrameId::NextLevel, 122 },
+        { SkillDexFrameId::HitPoints, 300 },
+        { SkillDexFrameId::Poisoned, 312 },
+        { SkillDexFrameId::Radiated, 313 },
+        { SkillDexFrameId::EyeDamage, 314 },
+        { SkillDexFrameId::CrippledRightArm, 315 },
+        { SkillDexFrameId::CrippledLeftArm, 316 },
+        { SkillDexFrameId::CrippledRightLeg, 317 },
+        { SkillDexFrameId::CrippledLeftLeg, 318 },
+        { SkillDexFrameId::Skills, 150 },
+        { SkillDexFrameId::Kills, 126 },
+        { SkillDexFrameId::Karma, 125 },
+        { SkillDexFrameId::Perks, 124 },
+        { SkillDexFrameId::Reputation, 4000 },
+        { SkillDexFrameId::DrugAddiction, 4001 },
+        { SkillDexFrameId::IdolizedReputation, 2000 },
+        { SkillDexFrameId::LikedReputation, 2001 },
+        { SkillDexFrameId::NeutralReputation, 2003 },
+        { SkillDexFrameId::HatedReputation, 2005 },
+        { SkillDexFrameId::VillifiedReputation, 2006 },
+    };
+    for (const auto& text : kTexts) {
+        if (text.frameId == frameId) {
+            return characterEditorGetText(text.messageId);
+        }
+    }
+    for (int index = 0; index < ADDICTION_REPUTATION_COUNT; index++) {
+        if (gAddictionReputationFrmIds[index] == frmId) {
+            return characterEditorGetText(1004 + index);
+        }
+    }
+
+    // Stands for many things.
+    if (frameId == SkillDexFrameId::GenericVaultGuy) {
+        return std::string();
+    }
+
+    for (int index = 0; index < gKarmaEntriesLength; index++) {
+        if (gKarmaEntries[index].art_num == frameId) {
+            return characterEditorGetText(gKarmaEntries[index].name);
+        }
+    }
+    for (Perk perk = PERK_FIRST; perk < PERK_COUNT; perk++) {
+        // Addictions, weapons' and armor's perks: their pictures are of
+        // other things.
+        if (perk > PERK_MUTATE && perk < PERK_GECKO_SKINNING) {
+            continue;
+        }
+        if (perkGetFrmId(perk) == frmId) {
+            return perkGetName(perk);
+        }
+    }
+    for (Trait trait = TRAIT_FIRST; trait < TRAIT_COUNT; trait++) {
+        if (traitGetFrmId(trait) == frmId) {
+            return traitGetName(trait);
+        }
+    }
+    return std::string();
+}
+
 int characterEditorGetCharacterPoints()
 {
     return gCharacterEditorRemainingCharacterPoints;

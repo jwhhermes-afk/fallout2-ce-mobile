@@ -435,6 +435,7 @@
 {526}{}{Replace picture}
 {527}{}{Game's picture}
 {528}{}{The picture couldn't be saved}
+{543}{}{Save all pictures}
 
 # Automatic saves: the save list's badge, the setting, the messages.
 {529}{}{Auto}

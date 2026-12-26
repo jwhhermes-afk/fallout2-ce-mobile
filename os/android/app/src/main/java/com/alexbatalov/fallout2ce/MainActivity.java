@@ -539,6 +539,18 @@ public class MainActivity extends SDLActivity {
         return CardArt.saveToGallery(this, name, png);
     }
 
+    // Called from native code (card_art.cc): the game's [count] pictures as an
+    // archive to the downloads.
+    public boolean saveCardArtArchive(int count) {
+        return CardArt.saveArchive(this, count);
+    }
+
+    // card_art.cc: the pictures of that archive. A picture: its width, height
+    // and pixels.
+    static native String nativeCardArtOriginalName(int index);
+    static native int[] nativeCardArtOriginal(int index);
+    static native void nativeCardArtOriginalsDone();
+
     // card_art.cc: the chosen picture's lines written to [path].
     static native boolean nativeSetCardArt(String path, int[] pixels, int width, int height);
 

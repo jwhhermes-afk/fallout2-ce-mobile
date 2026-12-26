@@ -35,6 +35,12 @@ void cardArtRemove(const FrmId& frmId);
 // [name].
 bool cardArtSaveOriginal(const FrmId& frmId, const std::u32string& name);
 
+// All the game's own pictures, enlarged, as one archive in the device's
+// downloads. Reads them at once, the archive is written off the game's
+// thread and then offered to other apps. [nameOf]: what a picture is of,
+// empty: named after its file. False when it can't be started.
+bool cardArtSaveAll(std::u32string (*nameOf)(SkillDexFrameId frameId));
+
 } // namespace fallout
 
 #endif /* FALLOUT_CARD_ART_H_ */
