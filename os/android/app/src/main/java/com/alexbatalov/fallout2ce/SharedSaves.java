@@ -120,6 +120,7 @@ final class SharedSaves {
             for (Local save : localSaves(game, data, composition)) {
                 known.add(save.record.id);
             }
+            Set<String> missed = new HashSet<>();
             Map<Integer, GameSaves.Record> wanted = new TreeMap<>();
             for (Map.Entry<Integer, GameSaves.Record> it : shared.entrySet()) {
                 if (!known.contains(it.getValue().id)) {
@@ -127,7 +128,14 @@ final class SharedSaves {
                 }
             }
             if (!wanted.isEmpty()) {
-                result.received = takeIn(incoming, wanted, game);
+                Set<String> taken = takeIn(incoming, wanted, game);
+                result.received = taken.size();
+                // One that didn't come whole is tried again.
+                for (GameSaves.Record record : wanted.values()) {
+                    if (!taken.contains(record.id)) {
+                        missed.add(record.id);
+                    }
+                }
             }
 
             List<Local> newest = newest(localSaves(game, data, composition));
@@ -146,6 +154,7 @@ final class SharedSaves {
                 result.shared = sharedIds.size();
             }
 
+            sharedIds.removeAll(missed);
             remember(seen, sharedIds);
             remember(seen, newestIds);
             return result;
@@ -286,8 +295,8 @@ final class SharedSaves {
     }
 
     // The saves of [wanted] (slots in the file) into the waiting folder, each
-    // appears there whole.
-    private static int takeIn(File file, Map<Integer, GameSaves.Record> wanted, File game) throws IOException {
+    // appears there whole. Their ids.
+    private static Set<String> takeIn(File file, Map<Integer, GameSaves.Record> wanted, File game) throws IOException {
         File root = new File(GameSaves.savesFolder(game), INCOMING);
         Map<Integer, File> folders = new HashMap<>();
         try {
@@ -325,7 +334,7 @@ final class SharedSaves {
                 }
             }
 
-            int count = 0;
+            Set<String> taken = new HashSet<>();
             for (Map.Entry<Integer, GameSaves.Record> it : wanted.entrySet()) {
                 File folder = folders.get(it.getKey());
                 GameSaves.Record record = it.getValue();
@@ -334,10 +343,10 @@ final class SharedSaves {
                 }
                 writeText(new File(folder, RECORD), GameSaves.infoLine(GameSaves.slotName(0), record, false));
                 if (folder.renameTo(new File(root, record.id))) {
-                    count++;
+                    taken.add(record.id);
                 }
             }
-            return count;
+            return taken;
         } finally {
             for (File folder : folders.values()) {
                 GameFiles.deleteRecursively(folder);

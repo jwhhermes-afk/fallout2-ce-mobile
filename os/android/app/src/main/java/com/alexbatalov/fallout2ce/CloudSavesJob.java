@@ -19,7 +19,7 @@ public class CloudSavesJob extends JobService {
         new Thread(() -> {
             boolean again = false;
             try {
-                CloudSaves.sync(this, Games.get(this, id));
+                CloudSaves.sync(this, Games.get(this, id), CloudSaves.WHY_LEFT);
             } catch (SecurityException e) {
                 // The file is gone or closed to the app: said on its screen.
                 Log.w(TAG, "no access", e);

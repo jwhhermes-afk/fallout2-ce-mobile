@@ -12,6 +12,7 @@
 #include "platform/web/window.h"
 #endif
 
+#include "cloud_saves.h"
 #include "color.h"
 #include "dbox.h"
 #include "dev_autotest.h"
@@ -939,6 +940,11 @@ namespace {
             } else {
                 loadGame(actionSlot);
             }
+        }
+
+        // Saves of the other device that came meanwhile.
+        if (!finished && cloudSavesUpdate() > 0) {
+            refresh();
         }
     }
 

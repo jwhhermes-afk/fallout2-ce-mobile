@@ -154,4 +154,11 @@
     <string name="cloud_wrong_file">This isn\'t a file of the game\'s saves. It wasn\'t changed, choose another.</string>
     <string name="cloud_no_access">No access to the file: it may be deleted. Press "Disconnect" and choose it again.</string>
     <string name="cloud_failed">It didn\'t work: %s. Check the internet connection and try again.</string>
+    <string name="cloud_journal">Last syncs:</string>
+    <string name="cloud_journal_line">%1$s, %2$s: received %3$s, sent %4$s</string>
+    <string name="cloud_journal_failed">%1$s, %2$s: failed (%3$s)</string>
+    <string name="cloud_why_opened">on opening</string>
+    <string name="cloud_why_again">checked again</string>
+    <string name="cloud_why_left">on leaving</string>
+    <string name="cloud_why_asked">by hand</string>
 </resources>

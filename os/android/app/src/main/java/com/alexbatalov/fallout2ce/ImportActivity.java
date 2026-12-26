@@ -912,12 +912,32 @@ public class ImportActivity extends Activity {
         if (link.onDevice) {
             text.append("\n\n").append(getString(R.string.cloud_on_device));
         }
-        show(text.toString(), getString(R.string.cloud_linked_how),
+        show(text.toString(), getString(R.string.cloud_linked_how) + cloudJournal(),
             getString(R.string.cloud_sync), v -> syncCloud(null, false),
             getString(R.string.cloud_unlink), v -> {
                 CloudSaves.unlink(this, game);
                 showCloud(getString(R.string.cloud_unlinked));
             });
+    }
+
+    // The last syncs, a line each.
+    private String cloudJournal() {
+        int[] reasons = { R.string.cloud_why_opened, R.string.cloud_why_again, R.string.cloud_why_left, R.string.cloud_why_asked };
+        StringBuilder text = new StringBuilder();
+        for (String[] line : CloudSaves.journal(game)) {
+            try {
+                String time = android.text.format.DateUtils.formatDateTime(this, Long.parseLong(line[0]),
+                    android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_TIME
+                        | android.text.format.DateUtils.FORMAT_NUMERIC_DATE | android.text.format.DateUtils.FORMAT_NO_YEAR);
+                String reason = getString(reasons[Integer.parseInt(line[1])]);
+                text.append('\n').append(line[2].equals("-1")
+                    ? getString(R.string.cloud_journal_failed, time, reason, line[3])
+                    : getString(R.string.cloud_journal_line, time, reason, line[2], line[3]));
+            } catch (RuntimeException e) {
+                Log.w(TAG, "journal line not read", e);
+            }
+        }
+        return text.length() > 0 ? "\n\n" + getString(R.string.cloud_journal) + text : "";
     }
 
     private void createCloudFile() {
@@ -949,7 +969,7 @@ public class ImportActivity extends Activity {
             try {
                 SharedSaves.Result result = uri != null
                     ? CloudSaves.link(this, game, uri, displayName(uri), created)
-                    : CloudSaves.sync(this, game);
+                    : CloudSaves.sync(this, game, CloudSaves.WHY_ASKED);
                 note = result.shared == 0 ? getString(R.string.cloud_empty)
                     : getString(R.string.cloud_done, result.received, result.shared);
             } catch (SharedSaves.NotSavesException e) {

@@ -152,4 +152,11 @@
     <string name="cloud_wrong_file">Это не файл с сохранениями игры. Я его не менял, выберите другой.</string>
     <string name="cloud_no_access">Нет доступа к файлу: возможно, он удалён. Нажмите «Отключить» и выберите его заново.</string>
     <string name="cloud_failed">Не получилось: %s. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="cloud_journal">Последние обмены:</string>
+    <string name="cloud_journal_line">%1$s, %2$s: получено %3$s, отправлено %4$s</string>
+    <string name="cloud_journal_failed">%1$s, %2$s: не удалось (%3$s)</string>
+    <string name="cloud_why_opened">при входе</string>
+    <string name="cloud_why_again">повторная проверка</string>
+    <string name="cloud_why_left">при выходе</string>
+    <string name="cloud_why_asked">вручную</string>
 </resources>

@@ -6,9 +6,11 @@ import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.database.ContentObserver;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.PersistableBundle;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
@@ -23,10 +25,14 @@ import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 // The game's saves on several devices (SharedSaves) through a file the player
 // chose with the system's file picker: on Google Drive, whose app offers its
@@ -50,12 +56,12 @@ final class CloudSaves {
     private static final int FAILED = 4;
     private static final int WAITING = 8;
 
-    // Not again when back in front so soon (the import screen, a glance at
-    // another app).
+    // Back in front so soon (the import screen, a glance at another app): no
+    // waiting for the file.
     private static final long AGAIN_MS = 30000;
-    // Drive may give the copy it has before it learns of a newer one: looked
-    // at again after the start.
-    private static final long[] LATER_MS = { 15000, 45000, 120000 };
+    // Drive's app answers with what it knows and asks the server meanwhile.
+    private static final long FRESH_MS = 8000;
+    private static final long FRESH_STEP_MS = 2000;
     // The game writes its last save as it is left.
     private static final long LEFT_DELAY_MS = 3000;
     private static final long GAME_WRITE_MS = 20000;
@@ -65,6 +71,15 @@ final class CloudSaves {
     private static volatile long lastShown;
     // Later looks of an earlier showing stop.
     private static volatile int showing;
+
+    // Last syncs, for the player to see (and to send when one goes wrong):
+    // time, what for (WHY_), received, sent, or the error.
+    private static final String JOURNAL = "cloud-log.txt";
+    private static final int JOURNAL_KEPT = 12;
+    static final int WHY_OPENED = 0;
+    static final int WHY_AGAIN = 1;
+    static final int WHY_LEFT = 2;
+    static final int WHY_ASKED = 3;
 
     private CloudSaves() {
     }
@@ -103,7 +118,7 @@ final class CloudSaves {
                 Properties settings = new Properties();
                 settings.setProperty("uri", uri.toString());
                 settings.setProperty("name", name != null ? name : "");
-                return sync(context, game, settings, !created);
+                return sync(context, game, settings, !created, WHY_ASKED);
             });
         } catch (IOException | RuntimeException e) {
             if (!uri.toString().equals(settings(game).getProperty("uri"))) {
@@ -143,14 +158,14 @@ final class CloudSaves {
     }
 
     // Syncs [game] with its file, null: it has none.
-    static SharedSaves.Result sync(Context context, Games.Game game) throws IOException {
+    static SharedSaves.Result sync(Context context, Games.Game game, int why) throws IOException {
         return locked(game, () -> {
             Properties settings = settings(game);
-            return settings.getProperty("uri") != null ? sync(context, game, settings, false) : null;
+            return settings.getProperty("uri") != null ? sync(context, game, settings, false, why) : null;
         });
     }
 
-    private static SharedSaves.Result sync(Context context, Games.Game game, Properties settings, boolean strict) throws IOException {
+    private static SharedSaves.Result sync(Context context, Games.Game game, Properties settings, boolean strict, int why) throws IOException {
         for (long waited = 0; SharedSaves.isGameWriting(game.folder) && waited < GAME_WRITE_MS; waited += 500) {
             SystemClock.sleep(500);
         }
@@ -170,6 +185,7 @@ final class CloudSaves {
             settings.setProperty("synced", Long.toString(System.currentTimeMillis()));
             settings.remove("failed");
             write(settings, file);
+            note(game, why, result.received + "\t" + result.sent);
             Log.i(TAG, "synced: " + result.received + " received, " + result.sent + " sent");
             return result;
         } catch (IOException | RuntimeException e) {
@@ -177,54 +193,90 @@ final class CloudSaves {
             if (settings.getProperty("uri").equals(settings(game).getProperty("uri"))) {
                 settings.setProperty("failed", "1");
                 write(settings, file);
+                note(game, why, "-1\t" + String.valueOf(e.getMessage()).replaceAll("\\s+", " "));
             }
             throw e;
         }
     }
 
-    // The game is in front: a sync, and later looks whether the file is newer.
+    // The last syncs, the newest first: {time, why, received (-1: failed),
+    // sent or the error}.
+    static List<String[]> journal(Games.Game game) {
+        List<String[]> lines = new ArrayList<>();
+        File file = new File(game.data, JOURNAL);
+        if (file.isFile()) {
+            try {
+                for (String line : new String(GameSaves.readAll(file), StandardCharsets.UTF_8).split("\n")) {
+                    String[] fields = line.split("\t", 4);
+                    if (fields.length == 4) {
+                        lines.add(0, fields);
+                    }
+                }
+            } catch (IOException e) {
+                Log.w(TAG, "journal not read", e);
+            }
+        }
+        return lines;
+    }
+
+    // In a sync's lock.
+    private static void note(Games.Game game, int why, String result) {
+        List<String[]> lines = journal(game);
+        StringBuilder text = new StringBuilder();
+        for (int index = Math.min(lines.size(), JOURNAL_KEPT - 1) - 1; index >= 0; index--) {
+            text.append(String.join("\t", lines.get(index))).append('\n');
+        }
+        text.append(System.currentTimeMillis()).append('\t').append(why).append('\t').append(result).append('\n');
+        try (OutputStream out = new FileOutputStream(new File(game.data, JOURNAL))) {
+            out.write(text.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            Log.w(TAG, "journal not written", e);
+        }
+    }
+
+    // The game is in front: a sync, and looks for a newer file while it is
+    // (CloudLooks).
     static void gameShown(Context activity, Games.Game game) {
+        int mine = ++showing;
         if (!isLinked(game)) {
             setState(0, waiting(game));
             return;
         }
-        // What the import screen's sync took in.
-        setState(CHECKING | FAILED, LINKED | waiting(game));
         long now = SystemClock.elapsedRealtime();
-        if (lastShown != 0 && now - lastShown < AGAIN_MS) {
-            return;
-        }
+        boolean soon = lastShown != 0 && now - lastShown < AGAIN_MS;
         lastShown = now;
-        int mine = ++showing;
+        // Waiting: what the import screen's sync took in.
+        setState(FAILED, LINKED | (soon ? 0 : CHECKING) | waiting(game));
         Context context = activity.getApplicationContext();
-        setState(~0, CHECKING);
-        new Thread(() -> {
-            boolean synced = syncForGame(context, game);
-            String stamp = stamp(context, game);
-            for (long delay : LATER_MS) {
-                SystemClock.sleep(delay);
-                if (mine != showing) {
-                    return;
-                }
-                String newer = stamp(context, game);
-                if (!synced || !newer.equals(stamp)) {
-                    synced = syncForGame(context, game);
-                    stamp = stamp(context, game);
+        new Thread(() -> CloudLooks.run(new CloudLooks.File() {
+            @Override
+            public String stamp() {
+                return CloudSaves.stamp(context, game);
+            }
+
+            @Override
+            public int sync(boolean first) throws IOException {
+                try {
+                    SharedSaves.Result result = CloudSaves.sync(context, game, first ? WHY_OPENED : WHY_AGAIN);
+                    return result != null ? result.received : 0;
+                } catch (RuntimeException e) {
+                    throw new IOException(e);
                 }
             }
-        }, TAG).start();
-    }
 
-    private static boolean syncForGame(Context context, Games.Game game) {
-        boolean synced = false;
-        try {
-            sync(context, game);
-            synced = true;
-        } catch (IOException | RuntimeException e) {
-            Log.w(TAG, "not synced", e);
-        }
-        setState(0, LINKED | (synced ? 0 : FAILED) | waiting(game));
-        return synced;
+            @Override
+            public boolean sleep(long ms) {
+                SystemClock.sleep(ms);
+                return mine == showing;
+            }
+
+            @Override
+            public void looked(boolean synced, boolean done) {
+                if (mine == showing) {
+                    setState(done ? 0 : CHECKING, LINKED | (synced ? 0 : FAILED) | waiting(game));
+                }
+            }
+        }), TAG).start();
     }
 
     // The game is left (or something is over it): its saves to the file.
@@ -304,6 +356,43 @@ final class CloudSaves {
         }
     }
 
+    // Drive's app answers at once with what it had, marked as loading, and
+    // tells when the server's answer is there: read before that, the file is
+    // the one before the other device's last save.
+    private static void waitForNewest(ContentResolver resolver, Uri uri) {
+        refresh(resolver, uri);
+        long end = SystemClock.elapsedRealtime() + FRESH_MS;
+        String[] columns = { DocumentsContract.Document.COLUMN_LAST_MODIFIED };
+        while (SystemClock.elapsedRealtime() < end) {
+            CountDownLatch changed = new CountDownLatch(1);
+            ContentObserver observer = new ContentObserver(null) {
+                @Override
+                public void onChange(boolean self) {
+                    changed.countDown();
+                }
+            };
+            try (Cursor cursor = resolver.query(uri, columns, null, null, null)) {
+                Bundle extras = cursor != null ? cursor.getExtras() : null;
+                if (extras == null || !extras.getBoolean(DocumentsContract.EXTRA_LOADING)) {
+                    return;
+                }
+                cursor.registerContentObserver(observer);
+                try {
+                    changed.await(FRESH_STEP_MS, TimeUnit.MILLISECONDS);
+                } finally {
+                    cursor.unregisterContentObserver(observer);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (RuntimeException e) {
+                // The reading says what is wrong.
+                Log.w(TAG, "file not asked for", e);
+                return;
+            }
+        }
+    }
+
     private static final class DocumentRemote implements SharedSaves.Remote {
         private final ContentResolver resolver;
         private final Uri uri;
@@ -315,7 +404,7 @@ final class CloudSaves {
 
         @Override
         public void read(File file) throws IOException {
-            refresh(resolver, uri);
+            waitForNewest(resolver, uri);
             try (InputStream in = resolver.openInputStream(uri)) {
                 if (in == null) {
                     throw new IOException("can't read " + uri);
