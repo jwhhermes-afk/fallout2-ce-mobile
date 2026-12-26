@@ -456,3 +456,11 @@
 # amount.
 {1001}{}{Hai raccolto: %s}
 {1002}{}{Hai raccolto: %s (%d)}
+
+# Looking at a weapon on the map, in a container or at a trader: the names of
+# its numbers, one line ("Damage 5-12, range 25, ...").
+{1003}{}{Danni}
+{1004}{}{portata}
+{1005}{}{punti azione}
+{1006}{}{forza richiesta}
+{1007}{}{peso}

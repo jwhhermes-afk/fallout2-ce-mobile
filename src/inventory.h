@@ -360,6 +360,11 @@ void inventoryGetItemInfo(Object* item, InventoryItemInfo* info);
 // party member panel).
 void inventoryGetWeaponParts(Object* critter, Object* item, std::vector<InventoryTextPart>* damage, std::vector<InventoryTextPart>* ammo);
 
+// CE: The numbers of a weapon lying on the map, in a container or at a trader
+// in one line, as if [critter] held it: damage, range, action points of the
+// primary attack, strength it needs, weight. Empty if it's not a weapon.
+std::string inventoryGetWeaponStatsLine(Object* critter, Object* item);
+
 // Armor's armor class as a label and a value.
 void inventoryGetArmorParts(Object* item, std::vector<InventoryTextPart>* parts);
 

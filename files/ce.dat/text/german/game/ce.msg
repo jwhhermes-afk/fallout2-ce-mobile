@@ -456,3 +456,11 @@
 # amount.
 {1001}{}{Aufgehoben: %s}
 {1002}{}{Aufgehoben: %s (%d)}
+
+# Looking at a weapon on the map, in a container or at a trader: the names of
+# its numbers, one line ("Damage 5-12, range 25, ...").
+{1003}{}{Schaden}
+{1004}{}{Reichweite}
+{1005}{}{Aktionspunkte}
+{1006}{}{benötigte Stärke}
+{1007}{}{Gewicht}

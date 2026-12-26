@@ -469,3 +469,11 @@
 # amount.
 {1001}{}{Вы подняли: %s}
 {1002}{}{Вы подняли: %s (%d)}
+
+# Looking at a weapon on the map, in a container or at a trader: the names of
+# its numbers, one line ("Damage 5-12, range 25, ...").
+{1003}{}{Урон}
+{1004}{}{дальность}
+{1005}{}{ОД}
+{1006}{}{нужна сила}
+{1007}{}{вес}

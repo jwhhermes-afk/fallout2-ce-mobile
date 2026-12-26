@@ -254,7 +254,17 @@ int objectLookAtFunc(Object* critter, Object* target, void (*fn)(const char* str
 // 0x49AD78
 int objectExamine(Object* critter, Object* target)
 {
-    return objectExamineFunc(critter, target, displayMonitorAddMessage);
+    int rc = objectExamineFunc(critter, target, displayMonitorAddMessage);
+
+    // CE: What a weapon can do is seen before picking it up.
+    if (rc != -1 && critter == gDude && ProtoId(target).objectType() == OBJ_TYPE_ITEM) {
+        std::string stats = inventoryGetWeaponStatsLine(critter, target);
+        if (!stats.empty()) {
+            displayMonitorAddMessage(stats.c_str());
+        }
+    }
+
+    return rc;
 }
 
 // Performs examine (reading description) action and passes resulting text

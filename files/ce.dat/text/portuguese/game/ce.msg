@@ -456,3 +456,11 @@
 # amount.
 {1001}{}{Você pegou: %s}
 {1002}{}{Você pegou: %s (%d)}
+
+# Looking at a weapon on the map, in a container or at a trader: the names of
+# its numbers, one line ("Damage 5-12, range 25, ...").
+{1003}{}{Dano}
+{1004}{}{alcance}
+{1005}{}{pontos de ação}
+{1006}{}{força necessária}
+{1007}{}{peso}

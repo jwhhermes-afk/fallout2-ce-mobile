@@ -4222,6 +4222,54 @@ void inventoryGetWeaponParts(Object* critter, Object* item, std::vector<Inventor
     _inven_dude = savedDude;
 }
 
+std::string inventoryGetWeaponStatsLine(Object* critter, Object* item)
+{
+    MessageList* messages = inventoryLabelMessageList();
+    if (messages == nullptr || item == nullptr || itemGetType(item) != ITEM_TYPE_WEAPON) {
+        return "";
+    }
+
+    // As if the critter held the weapon, see `inventoryGetWeaponParts`.
+    Object* savedDude = _inven_dude;
+    Object* savedRightHand = gInventoryRightHandItem;
+    _inven_dude = critter;
+    gInventoryRightHandItem = item;
+
+    char text[80];
+    std::string damage;
+    int range = inventoryFormatWeaponDamage(messages, critter, item, HIT_MODE_RIGHT_WEAPON_PRIMARY, text, sizeof(text), &damage);
+    int actionPoints = weaponGetActionPointCost(critter, HIT_MODE_RIGHT_WEAPON_PRIMARY, false);
+
+    gInventoryRightHandItem = savedRightHand;
+    _inven_dude = savedDude;
+
+    std::string line;
+    auto add = [&line](int messageId, const char* fallback, const std::string& value) {
+        MessageListItem messageListItem;
+        messageListItem.num = messageId;
+        const char* label = messageListGetItem(&gCeMessageList, &messageListItem) ? messageListItem.text : fallback;
+        if (!line.empty()) {
+            line += ", ";
+        }
+        line += std::string(label) + " " + value;
+    };
+
+    add(1003, "Damage", damage);
+    if (range > 1) {
+        add(1004, "range", std::to_string(range));
+    }
+    add(1005, "action points", std::to_string(actionPoints));
+    int strength = weaponGetMinStrengthRequired(item);
+    if (strength > 0) {
+        add(1006, "strength needed", std::to_string(strength));
+    }
+    int weight = itemGetWeight(item);
+    if (weight > 0) {
+        add(1007, "weight", std::to_string(weight));
+    }
+    return line;
+}
+
 void inventoryGetArmorParts(Object* item, std::vector<InventoryTextPart>* parts)
 {
     parts->clear();
@@ -5237,7 +5285,13 @@ static void inventoryRunItemActionMenu(int keyCode, int inventoryWindowType, int
         break;
     case GAME_MOUSE_ACTION_MENU_ITEM_LOOK:
         if (inventoryWindowType != INVENTORY_WINDOW_TYPE_NORMAL) {
-            objectExamineFunc(_stack[0], item, gInventoryPrintItemDescriptionHandler);
+            if (objectExamineFunc(_stack[0], item, gInventoryPrintItemDescriptionHandler) != -1) {
+                // CE: The normal inventory shows these in its info panel.
+                std::string stats = inventoryGetWeaponStatsLine(_stack[0], item);
+                if (!stats.empty()) {
+                    gInventoryPrintItemDescriptionHandler(stats.c_str());
+                }
+            }
         } else {
             inventoryExamineItem(_stack[0], item);
         }

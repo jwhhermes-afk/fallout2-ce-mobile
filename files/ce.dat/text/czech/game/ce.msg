@@ -456,3 +456,11 @@
 # amount.
 {1001}{}{Sebráno: %s}
 {1002}{}{Sebráno: %s (%d)}
+
+# Looking at a weapon on the map, in a container or at a trader: the names of
+# its numbers, one line ("Damage 5-12, range 25, ...").
+{1003}{}{Poškození}
+{1004}{}{dosah}
+{1005}{}{akèní body}
+{1006}{}{potøebná síla}
+{1007}{}{váha}

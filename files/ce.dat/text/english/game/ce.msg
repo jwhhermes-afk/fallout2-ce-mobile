@@ -467,3 +467,11 @@
 # amount.
 {1001}{}{You picked up: %s}
 {1002}{}{You picked up: %s (%d)}
+
+# Looking at a weapon on the map, in a container or at a trader: the names of
+# its numbers, one line ("Damage 5-12, range 25, ...").
+{1003}{}{Damage}
+{1004}{}{range}
+{1005}{}{action points}
+{1006}{}{strength needed}
+{1007}{}{weight}

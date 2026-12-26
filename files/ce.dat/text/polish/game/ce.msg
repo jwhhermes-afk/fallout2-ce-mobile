@@ -456,3 +456,11 @@
 # amount.
 {1001}{}{Podniesiono: %s}
 {1002}{}{Podniesiono: %s (%d)}
+
+# Looking at a weapon on the map, in a container or at a trader: the names of
+# its numbers, one line ("Damage 5-12, range 25, ...").
+{1003}{}{Obra¿enia}
+{1004}{}{zasiêg}
+{1005}{}{punkty akcji}
+{1006}{}{wymagana si³a}
+{1007}{}{waga}

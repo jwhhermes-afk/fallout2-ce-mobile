@@ -456,3 +456,11 @@
 # amount.
 {1001}{}{Felvetted: %s}
 {1002}{}{Felvetted: %s (%d)}
+
+# Looking at a weapon on the map, in a container or at a trader: the names of
+# its numbers, one line ("Damage 5-12, range 25, ...").
+{1003}{}{Sebzés}
+{1004}{}{hatótáv}
+{1005}{}{akciópont}
+{1006}{}{szükséges erõ}
+{1007}{}{súly}

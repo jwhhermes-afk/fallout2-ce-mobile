@@ -456,3 +456,11 @@
 # amount.
 {1001}{}{Du plockade upp: %s}
 {1002}{}{Du plockade upp: %s (%d)}
+
+# Looking at a weapon on the map, in a container or at a trader: the names of
+# its numbers, one line ("Damage 5-12, range 25, ...").
+{1003}{}{Skada}
+{1004}{}{räckvidd}
+{1005}{}{handlingspoäng}
+{1006}{}{styrka som krävs}
+{1007}{}{vikt}
