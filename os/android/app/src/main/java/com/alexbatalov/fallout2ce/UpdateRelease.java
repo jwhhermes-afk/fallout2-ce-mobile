@@ -17,10 +17,14 @@ import java.util.regex.Pattern;
 final class UpdateRelease {
     static final String RELEASE_PACKAGE = "io.github.imbaner.fallout2ce";
     static final String RELEASE_REPOSITORY = "imbaner/fallout2-ce-mobile";
+    // The Pip-Boy version (branch pipboy): its own package, key and releases
+    // (.github/workflows/pipboy-apk.yml), never the original's.
+    static final String PIPBOY_PACKAGE = RELEASE_PACKAGE + ".pipboy";
+    static final String PIPBOY_REPOSITORY = "jwhhermes-afk/fallout2-ce-mobile";
     static final long MAX_APK_SIZE = 128 * 1024 * 1024L;
     static final int MAX_METADATA_SIZE = 1024 * 1024;
     static final int MAX_NOTES_LENGTH = 32768;
-    private static final Pattern TAG = Pattern.compile("v([0-9]+)\\.([0-9]+)\\.([0-9]+)-mobile\\.([0-9]+)");
+    private static final Pattern TAG = Pattern.compile("v([0-9]+)\\.([0-9]+)\\.([0-9]+)-(?:mobile|pip)\\.([0-9]+)");
 
     private UpdateRelease() {
     }
@@ -68,6 +72,7 @@ final class UpdateRelease {
 
     static String repository(String packageName, String buildType, boolean debuggable, String override) {
         if (RELEASE_PACKAGE.equals(packageName)) return RELEASE_REPOSITORY;
+        if (PIPBOY_PACKAGE.equals(packageName)) return PIPBOY_REPOSITORY;
         // A debug APK must never offer the public APK with another package
         // and signing key. Only an explicitly chosen test repository works.
         // `phone` uses optimized release code and DEBUG=false, but the test

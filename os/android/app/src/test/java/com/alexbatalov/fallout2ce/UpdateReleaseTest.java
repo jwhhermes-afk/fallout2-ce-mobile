@@ -52,6 +52,17 @@ public class UpdateReleaseTest {
     }
 
     @Test
+    public void pipboyVersionUsesOnlyItsOwnReleases() {
+        assertEquals("io.github.imbaner.fallout2ce.pipboy", UpdateRelease.PIPBOY_PACKAGE);
+        for (String override : new String[] { null, "", "someone/test", UpdateRelease.RELEASE_REPOSITORY }) {
+            assertEquals(UpdateRelease.PIPBOY_REPOSITORY, UpdateRelease.repository(UpdateRelease.PIPBOY_PACKAGE, "phone", false, override));
+        }
+        assertEquals(1030039, UpdateRelease.versionCode("v1.3.0-pip.39"));
+        assertTrue(UpdateRelease.versionCode("v1.3.0-pip.139") > UpdateRelease.versionCode("v1.3.0-pip.99"));
+        assertEquals(0, UpdateRelease.assetIndex(new String[] { "fallout2-pipboy-arm64.apk", "LICENSE.md" }, new String[] { "arm64-v8a" }));
+    }
+
+    @Test
     public void optimizedPhoneBuildUsesTheTestRepositoryWithoutDebuggableFlag() {
         assertEquals("owner/test", UpdateRelease.repository(UpdateRelease.RELEASE_PACKAGE + ".debug", "phone", false, "owner/test"));
         assertNull(UpdateRelease.repository(UpdateRelease.RELEASE_PACKAGE + ".debug", "phone", false, ""));

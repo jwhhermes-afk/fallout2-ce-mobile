@@ -105,9 +105,12 @@ android {
         // number: "1.3.0-mobile.1". The version code orders them
         // (1.3.0-mobile.1 = 1030001), so a port of a newer CE comes later.
         def ceVersion = [1, 3, 0]
-        def mobileBuild = 12
+        // The Pip-Boy version's builds are numbered by GitHub's run instead
+        // (-PpipboyBuild, .github/workflows/pipboy-apk.yml): "1.3.0-pip.39".
+        def pipboyBuild = project.findProperty('pipboyBuild')
+        def mobileBuild = pipboyBuild ? pipboyBuild.toInteger() : 12
         versionCode ceVersion[0] * 1000000 + ceVersion[1] * 10000 + ceVersion[2] * 100 + mobileBuild
-        def appVersion = "${ceVersion.join('.')}-mobile.${mobileBuild}"
+        def appVersion = "${ceVersion.join('.')}-${pipboyBuild ? "pip" : "mobile"}.${mobileBuild}"
         versionName appVersion
 
         externalNativeBuild {
