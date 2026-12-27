@@ -35,6 +35,8 @@ namespace {
 
     const MuiColor kDanger = muiRgb(0xE0584F);
     const MuiColor kWounded = muiRgb(0xE8C547);
+    // How far the weapon shoots (the walking border is green).
+    const MuiColor kWeaponRange = muiRgb(0xFFB43C, 190);
     const MuiColor kPill = muiRgb(0x0B120D, 230);
 
     // Game modes of screens covering the map (as for the HUD).
@@ -197,8 +199,58 @@ namespace {
         return (static_cast<long long>(corner.x) << 32) ^ static_cast<unsigned int>(corner.y);
     }
 
+    // The border of [area]: its tiles' edges towards tiles outside it, each
+    // from corner `d - 1` to `d` (the same way round for every tile), joined
+    // into closed loops. [tiles]: those of the area to look at, all of its
+    // border's among them.
+    template <typename Tiles>
+    void addBorder(MuiContext& ui, const Tiles& tiles, const std::unordered_set<int>& area, MuiColor color)
+    {
+        std::unordered_map<long long, SDL_Point> borderNext;
+        std::unordered_map<long long, SDL_Point> borderFrom;
+        std::array<SDL_Point, ROTATION_COUNT> corners;
+        for (int tile : tiles) {
+            if (!tileCorners3(tile, &corners)) {
+                continue;
+            }
+            for (int rotation = 0; rotation < ROTATION_COUNT; rotation++) {
+                if (area.count(tileGetTileInDirection(tile, static_cast<Rotation>(rotation), 1)) == 0) {
+                    const SDL_Point& from = corners[(rotation + ROTATION_COUNT - 1) % ROTATION_COUNT];
+                    borderNext[cornerKey(from)] = corners[rotation];
+                    borderFrom[cornerKey(from)] = from;
+                }
+            }
+        }
+
+        std::vector<std::vector<SDL_FPoint>> loops;
+        while (!borderNext.empty()) {
+            std::vector<SDL_FPoint> loop;
+            SDL_Point corner = borderFrom.begin()->second;
+            while (true) {
+                auto it = borderNext.find(cornerKey(corner));
+                if (it == borderNext.end()) {
+                    break;
+                }
+                loop.push_back(cornerPoint(corner));
+                corner = it->second;
+                borderFrom.erase(it->first);
+                borderNext.erase(it);
+            }
+            loops.push_back(std::move(loop));
+        }
+
+        // A dark edge under the line keeps it apart from the ground.
+        for (const std::vector<SDL_FPoint>& loop : loops) {
+            groundLinesAddPath(loop, true, ui.dp(1.4f) + ui.dp(2.0f), muiRgb(0x000000, 70));
+        }
+        for (const std::vector<SDL_FPoint>& loop : loops) {
+            groundLinesAddPath(loop, true, ui.dp(1.4f), color);
+        }
+    }
+
     // Lying on the ground (ground_lines.h, between its begin and end): a
-    // faint grid where the dude can walk, the area's border, everyone's tile
+    // faint grid where the dude can walk, the area's border, the border of
+    // how far the ranged weapon in the hand shoots, everyone's tile
     // in their outline's color (the dude's and the selected enemy's
     // thicker).
     void addTacticalView(MuiContext& ui)
@@ -212,55 +264,28 @@ namespace {
             float zoom = std::clamp(worldViewGetZoom(), 0.5f, 1.0f);
             MuiColor grid = muiRgb(0xD9C79A, static_cast<Uint8>(22.0f + 26.0f * (zoom - 0.5f) * 2.0f));
 
-            // The area's border: its tiles' edges towards tiles outside it,
-            // each from corner `d - 1` to `d` (the same way round for every
-            // tile), joined into closed loops.
-            std::unordered_map<long long, SDL_Point> borderNext;
-            std::unordered_map<long long, SDL_Point> borderFrom;
-            std::array<SDL_Point, ROTATION_COUNT> corners;
             for (int tile : area) {
+                std::array<SDL_Point, ROTATION_COUNT> corners;
                 if (!tileCorners3(tile, &corners)) {
                     continue;
                 }
-                for (int rotation = 0; rotation < ROTATION_COUNT; rotation++) {
-                    const SDL_Point& from = corners[(rotation + ROTATION_COUNT - 1) % ROTATION_COUNT];
-                    const SDL_Point& to = corners[rotation];
-                    if (area.count(tileGetTileInDirection(tile, static_cast<Rotation>(rotation), 1)) == 0) {
-                        borderNext[cornerKey(from)] = to;
-                        borderFrom[cornerKey(from)] = from;
-                    } else if (rotation < 3) {
-                        // An edge inside: drawn by the tile on its side
-                        // towards neighbours 0-2, once.
-                        groundLinesAddPath({ cornerPoint(from), cornerPoint(to) }, false, ui.dp(1.0f), grid);
+                // An edge inside: drawn by the tile on its side towards
+                // neighbours 0-2, once.
+                for (int rotation = 0; rotation < 3; rotation++) {
+                    if (area.count(tileGetTileInDirection(tile, static_cast<Rotation>(rotation), 1)) != 0) {
+                        const SDL_Point& from = corners[(rotation + ROTATION_COUNT - 1) % ROTATION_COUNT];
+                        groundLinesAddPath({ cornerPoint(from), cornerPoint(corners[rotation]) }, false, ui.dp(1.0f), grid);
                     }
                 }
             }
 
-            std::vector<std::vector<SDL_FPoint>> loops;
-            while (!borderNext.empty()) {
-                std::vector<SDL_FPoint> loop;
-                SDL_Point corner = borderFrom.begin()->second;
-                while (true) {
-                    auto it = borderNext.find(cornerKey(corner));
-                    if (it == borderNext.end()) {
-                        break;
-                    }
-                    loop.push_back(cornerPoint(corner));
-                    corner = it->second;
-                    borderFrom.erase(it->first);
-                    borderNext.erase(it);
-                }
-                loops.push_back(std::move(loop));
-            }
-
-            // A dark edge under the line keeps it apart from the ground.
-            for (const std::vector<SDL_FPoint>& loop : loops) {
-                groundLinesAddPath(loop, true, ui.dp(1.4f) + ui.dp(2.0f), muiRgb(0x000000, 70));
-            }
-            for (const std::vector<SDL_FPoint>& loop : loops) {
-                groundLinesAddPath(loop, true, ui.dp(1.4f), muiTheme().accent.withAlpha(115));
-            }
+            addBorder(ui, area, area, muiTheme().accent.withAlpha(115));
         }
+
+        // Over the walking border: the two seldom meet, and where they do
+        // the shot matters more.
+        const TacticalViewRange& range = tacticalViewGetWeaponRange();
+        addBorder(ui, range.border, range.tiles, kWeaponRange);
 
         gCombatCritters.clear();
         gCombatCritters.push_back(gDude);

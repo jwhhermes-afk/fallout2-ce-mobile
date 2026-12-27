@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <deque>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "art.h"
 #include "combat.h"
@@ -13,6 +15,8 @@
 #include "game.h"
 #include "game_config.h"
 #include "game_mouse.h"
+#include "interface.h"
+#include "item.h"
 #include "map.h"
 #include "map_hints.h"
 #include "object.h"
@@ -132,6 +136,67 @@ namespace {
         }
     }
 
+    TacticalViewRange gRange;
+    int gRangeTile = -1;
+    int gRangeDistance = 0;
+
+    // Range of the ranged weapon in the current hand, 0 - none.
+    int weaponRange()
+    {
+        HitMode hitMode;
+        bool aiming;
+        if (interfaceGetCurrentHitMode(&hitMode, &aiming) == -1) {
+            // Set to reload: as it will shoot.
+            Object* item;
+            if (interfaceGetActiveItem(&item) == -1 || item == nullptr || itemGetType(item) != ITEM_TYPE_WEAPON) {
+                return 0;
+            }
+            hitMode = interfaceGetCurrentHand() == HAND_LEFT ? HIT_MODE_LEFT_WEAPON_PRIMARY : HIT_MODE_RIGHT_WEAPON_PRIMARY;
+        }
+
+        AttackType attackType = weaponGetAttackTypeForHitMode(critterGetWeaponForHitMode(gDude, hitMode), hitMode);
+        if (attackType != ATTACK_TYPE_RANGED && attackType != ATTACK_TYPE_THROW) {
+            return 0;
+        }
+        return weaponGetRange(gDude, hitMode);
+    }
+
+    // Rings of tiles around the dude's: as many steps over the bare grid as
+    // `tileDistanceBetween` counts. The grid's edge tiles are left out (they
+    // have no neighbours to draw a border against).
+    void computeRange()
+    {
+        gRange.tiles.clear();
+        gRange.border.clear();
+        if (gRangeDistance <= 0 || !tileIsValid(gRangeTile) || tileIsEdge(gRangeTile)) {
+            return;
+        }
+
+        gRange.tiles.insert(gRangeTile);
+        std::vector<int> ring = { gRangeTile };
+        for (int distance = 0; distance < gRangeDistance && !ring.empty(); distance++) {
+            std::vector<int> next;
+            for (int tile : ring) {
+                for (int rotation = 0; rotation < ROTATION_COUNT; rotation++) {
+                    int neighbour = tileGetTileInDirection(tile, static_cast<Rotation>(rotation), 1);
+                    if (tileIsValid(neighbour) && !tileIsEdge(neighbour) && gRange.tiles.insert(neighbour).second) {
+                        next.push_back(neighbour);
+                    }
+                }
+            }
+            ring = std::move(next);
+        }
+
+        for (int tile : gRange.tiles) {
+            for (int rotation = 0; rotation < ROTATION_COUNT; rotation++) {
+                if (gRange.tiles.count(tileGetTileInDirection(tile, static_cast<Rotation>(rotation), 1)) == 0) {
+                    gRange.border.push_back(tile);
+                    break;
+                }
+            }
+        }
+    }
+
 } // namespace
 
 bool tacticalViewTileLook(Object* critter, int* color, bool* thick)
@@ -235,6 +300,18 @@ const TacticalViewReach& tacticalViewGetReach()
         computeReach();
     }
     return gReach;
+}
+
+const TacticalViewRange& tacticalViewGetWeaponRange()
+{
+    int distance = gDude != nullptr && isInCombat() ? weaponRange() : 0;
+    int tile = distance > 0 ? gDude->tile : -1;
+    if (tile != gRangeTile || distance != gRangeDistance) {
+        gRangeTile = tile;
+        gRangeDistance = distance;
+        computeRange();
+    }
+    return gRange;
 }
 
 } // namespace fallout

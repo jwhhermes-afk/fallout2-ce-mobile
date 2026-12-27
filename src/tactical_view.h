@@ -1,6 +1,7 @@
 #ifndef FALLOUT_TACTICAL_VIEW_H_
 #define FALLOUT_TACTICAL_VIEW_H_
 
+#include <unordered_set>
 #include <vector>
 
 #include "obj_types.h"
@@ -11,7 +12,8 @@ namespace fallout {
 // it on: on the player's turns critters and items are drawn see-through
 // with every critter's outline (`objectSetSeeThrough`); the map hints draw
 // a faint grid and the border of where the dude can walk with the action
-// points left, everyone's tile in the game's combat outline colors, then
+// points left and of how far the ranged weapon in the hand shoots,
+// everyone's tile in the game's combat outline colors, then
 // the outlines and the dude again on top (`objectSeeThroughTopLayer`);
 // taps and long presses pick tiles: a critter by the tile it stands on,
 // items and corpses not at all. Hidden on other turns; kept on (a setting)
@@ -42,6 +44,17 @@ struct TacticalViewReach {
     std::vector<int> reachable;
 };
 const TacticalViewReach& tacticalViewGetReach();
+
+// How far the ranged weapon in the current hand (shot or thrown, in the
+// attack mode selected) reaches from the dude's tile: the distance the game
+// checks, walls and action points aside.
+struct TacticalViewRange {
+    std::unordered_set<int> tiles;
+    // Those of [tiles] with a neighbour outside.
+    std::vector<int> border;
+};
+// Empty - no such weapon.
+const TacticalViewRange& tacticalViewGetWeaponRange();
 
 } // namespace fallout
 
