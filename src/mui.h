@@ -129,6 +129,11 @@ public:
     // until the next one shows (`muiHoldFrameForSwitch`).
     virtual bool isGameScreen() { return false; }
 
+    // Laid out for a wide screen only. On a screen held upright where its
+    // layouts don't fit, the whole mobile UI is drawn turned by a quarter
+    // while it's shown (for a phone turned counterclockwise).
+    virtual bool needsWideScreen() { return isGameScreen(); }
+
     bool modal = true;
     bool finished = false;
 

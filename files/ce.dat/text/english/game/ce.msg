@@ -480,3 +480,7 @@
 # 1009: not now.
 {1008}{}{Travel in town}
 {1009}{}{You can travel in town only where you can rest.}
+
+# Turning the screen: the main menu, the game menu.
+{1010}{}{Portrait screen}
+{1011}{}{Landscape screen}

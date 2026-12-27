@@ -33,6 +33,11 @@ extern int gTileBorderMinY;
 extern int gTileBorderMaxX;
 extern int gTileBorderMaxY;
 
+// CE: The map is drawn into another buffer; the center is set after it.
+void tileHandleViewResized(unsigned char* buf, int windowWidth, int windowHeight, int windowPitch);
+// CE: [tile] in the middle of the buffer, no map edges, nothing redrawn: for
+// tables of offsets between hexes (object.cc).
+void tileSetCenterForTables(int tile);
 int tileInit(TileData** squareGrid, int squareGridWidth, int squareGridHeight, int hexGridWidth, int hexGridHeight, unsigned char* buf, int windowWidth, int windowHeight, int windowPitch, TileWindowRefreshProc* windowRefreshProc);
 void _tile_reset_();
 void tileReset();

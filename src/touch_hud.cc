@@ -496,7 +496,7 @@ namespace {
     }
 
     // While the game waits for a skill's target: which skill, at the top.
-    void buildTargetHint(MuiContext& ui)
+    void buildTargetHint(MuiContext& ui, float y)
     {
         Skill skill = targetingSkill();
         if (skill == SKILL_INVALID) {
@@ -511,7 +511,7 @@ namespace {
         float width = padding + iconSize + ui.dp(8.0f) + muiTextWidth(name, size) + padding;
         float height = ui.dp(30.0f);
         MuiRect safe = ui.safeRect();
-        MuiRect hint = { safe.centerX() - width / 2.0f, safe.y + ui.dp(38.0f), width, height };
+        MuiRect hint = { safe.centerX() - width / 2.0f, y, width, height };
         drawGlassLabel(ui, hint, theme.accent);
         muiDrawIcon(MuiIcon::Target, hint.x + padding + iconSize / 2.0f, hint.centerY(), iconSize, theme.accent);
         muiDrawTextAligned(name, { hint.x + padding + iconSize + ui.dp(8.0f), hint.y, width, hint.h }, size, theme.text, MuiAlign::Start, MuiAlign::Center);
@@ -996,6 +996,11 @@ namespace {
         float viewWidth = std::clamp(total, strip.w, widest);
         MuiRect view = { strip.right() - viewWidth, strip.y, viewWidth, strip.h };
         bool overflow = total > view.w;
+        if (total < view.w) {
+            // Beside them the world takes the touches.
+            view.x += (view.w - total) / 2.0f;
+            view.w = total;
+        }
 
         // Without the bar they sit down on its place, nearer the panel.
         if (!overflow) {
@@ -1551,7 +1556,8 @@ namespace {
         bool bySituation = settings.enhancements.combat_end_buttons_by_situation;
         bool endTurn = !bySituation || gCombatEndOutlook != CombatEndOutlook::EndsThisRound;
         bool endCombat = !bySituation || gCombatEndOutlook != CombatEndOutlook::Refused;
-        HudLayout layout = hudLayoutLandscape();
+        bool portrait = screen.h > screen.w;
+        HudLayout layout = portrait ? hudLayoutPortrait() : hudLayoutLandscape();
         for (HudGroupSpec& group : layout.groups) {
             for (auto& line : group.lines) {
                 line.erase(std::remove_if(line.begin(), line.end(), [&](const HudElementSpec& element) {
@@ -1573,6 +1579,8 @@ namespace {
         MuiRect logButton;
         MuiRect weaponGroup;
         MuiRect systemGroup;
+        MuiRect combatGroup;
+        MuiRect indicatorsGroup;
         for (const HudPlacedGroup& group : groups) {
             MuiRect groupRect = {
                 static_cast<float>(group.rect.x),
@@ -1587,6 +1595,10 @@ namespace {
                 weaponGroup = groupRect;
             } else if (group.id == HudGroupId::System) {
                 systemGroup = groupRect;
+            } else if (group.id == HudGroupId::Combat) {
+                combatGroup = groupRect;
+            } else if (group.id == HudGroupId::Indicators) {
+                indicatorsGroup = groupRect;
             }
 
             if (group.id == HudGroupId::Combat && !gCombatButtonsVisible) {
@@ -1645,17 +1657,26 @@ namespace {
         float left = logButton.right() + gap;
         float right = std::min(weaponGroup.x - gap, left + screen.w * 0.55f);
         float bottom = logButton.bottom();
+        float logTop = systemGroup.bottom() + gap;
+        float toastWidth = screen.w * 0.45f;
+        float hintTop = safe.y + ui.dp(38.0f);
+        if (portrait) {
+            // Over the weapon panel, beside the combat's buttons.
+            right = gCombatButtonsVisible ? combatGroup.x - gap : safe.right() - ui.dp(layout.margin);
+            logTop = std::max(indicatorsGroup.bottom() + gap, safe.centerY() - ui.dp(60.0f));
+            toastWidth = right - left;
+            hintTop = indicatorsGroup.bottom() + gap;
+        }
 
         if (gLogOpen) {
-            float top = systemGroup.bottom() + gap;
-            buildLog(ui, { left, top, std::max(right - left, ui.dp(120.0f)), std::max(bottom - top, ui.dp(80.0f)) });
+            buildLog(ui, { left, logTop, std::max(right - left, ui.dp(120.0f)), std::max(bottom - logTop, ui.dp(80.0f)) });
             muiNotifyHudArea({}, true);
         } else {
             float toastHeight = ui.dp(4.0f * 26.0f);
-            muiNotifyHudArea({ left, bottom - toastHeight, std::min(right - left, screen.w * 0.45f), toastHeight }, false);
+            muiNotifyHudArea({ left, bottom - toastHeight, std::min(right - left, toastWidth), toastHeight }, false);
         }
 
-        buildTargetHint(ui);
+        buildTargetHint(ui, hintTop);
         buildTooltip(ui);
     }
 

@@ -317,6 +317,62 @@ void windowManagerExit(void)
     }
 }
 
+bool windowManagerHandleScreenResized()
+{
+    if (!gWindowSystemInitialized) {
+        return false;
+    }
+
+    int width = rectGetWidth(&_scr_size);
+    int height = rectGetHeight(&_scr_size);
+    if (_screen_buffer != nullptr) {
+        unsigned char* buffer = (unsigned char*)internal_malloc(static_cast<size_t>(width) * height);
+        if (buffer == nullptr) {
+            return false;
+        }
+        memset(buffer, 0, static_cast<size_t>(width) * height);
+        internal_free(_screen_buffer);
+        _screen_buffer = buffer;
+    }
+    // Not only its size: the pitch changed.
+    gScreenBufferLayers.assign(static_cast<size_t>(width) * height, kScreenLayerUi);
+
+    Window* background = gWindows[0];
+    rectCopy(&(background->rect), &_scr_size);
+    background->width = width;
+    background->height = height;
+
+    // The rest stay as large as they are, on the screen.
+    for (int index = 1; index < gWindowsLength; index++) {
+        Window* window = gWindows[index];
+        int x = std::clamp(window->rect.left, 0, std::max(width - window->width, 0));
+        int y = std::clamp(window->rect.top, 0, std::max(height - window->height, 0));
+        rectOffset(&(window->rect), x - window->rect.left, y - window->rect.top);
+    }
+    return true;
+}
+
+bool windowResize(int win, int width, int height)
+{
+    Window* window = windowGetWindow(win);
+    if (window == nullptr || width <= 0 || height <= 0) {
+        return false;
+    }
+
+    unsigned char* buffer = (unsigned char*)internal_malloc(static_cast<size_t>(width) * height);
+    if (buffer == nullptr) {
+        return false;
+    }
+    memset(buffer, 0, static_cast<size_t>(width) * height);
+    internal_free(window->buffer);
+    window->buffer = buffer;
+    window->width = width;
+    window->height = height;
+    window->rect.right = window->rect.left + width - 1;
+    window->rect.bottom = window->rect.top + height - 1;
+    return true;
+}
+
 // win_add
 // 0x4D6238
 int windowCreate(int x, int y, int width, int height, ColorWithFlags color, WindowFlags flags)

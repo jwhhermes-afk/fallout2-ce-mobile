@@ -112,6 +112,13 @@ int textObjectsInit(unsigned char* windowBuffer, int width, int height)
     return 0;
 }
 
+void textObjectsHandleViewResized(unsigned char* windowBuffer, int width, int height)
+{
+    gTextObjectsWindowBuffer = windowBuffer;
+    gTextObjectsWindowWidth = width;
+    gTextObjectsWindowHeight = height;
+}
+
 // 0x4B021C text_object_reset
 int textObjectsReset()
 {

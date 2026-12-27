@@ -101,6 +101,12 @@ struct HudGroupSpec {
     // The first lines stand over the world above the panel (the weapon
     // group's actions), a gap from it, no padding of theirs.
     int looseLines = 0;
+    // The group steps away from its top or bottom edge past the groups
+    // placed before it.
+    bool stacked = false;
+    // At least this wide (as far as the screen lets it), dp: the lines of
+    // `kHudFill` elements stretch. Rows only.
+    float width = 0.0f;
 };
 
 struct HudLayout {
@@ -167,6 +173,8 @@ float hudGetInterfaceScale();
 int hudDpToPixels(const HudMetrics& metrics, float dp);
 
 const HudLayout& hudLayoutLandscape();
+// For a screen held upright.
+const HudLayout& hudLayoutPortrait();
 
 // Computes screen rects of all groups and their elements.
 std::vector<HudPlacedGroup> hudLayoutPlace(const HudLayout& layout, const HudMetrics& metrics);

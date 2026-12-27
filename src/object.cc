@@ -336,14 +336,9 @@ static char _obj_seen_check[5001];
 // 0x662445 obj_seen
 static char _obj_seen[5001];
 
-// obj_init
-// 0x488780 obj_init
-int objectsInit(unsigned char* buf, int width, int height, int pitch)
+// What the size of the window decides, before the tables.
+static void objectsSetViewSize(int width, int height)
 {
-    const FrmId dudeFrmId = FrmId(_art_vault_guy_num, ANIM_STAND, WeaponAnimation::None, ROTATION_NE);
-    const InterfaceFrmId eggFrmId = InterfaceFrameId::Egg;
-
-    memset(_obj_seen, 0, 5001);
     gObjectsUpdateAreaPixelBounds.right = width + 320;
     gObjectsUpdateAreaPixelBounds.left = -320;
     gObjectsUpdateAreaPixelBounds.bottom = height + 240;
@@ -352,6 +347,61 @@ int objectsInit(unsigned char* buf, int width, int height, int pitch)
     gObjectsUpdateAreaHexWidth = (gObjectsUpdateAreaPixelBounds.right + 320 + 1) / 32 + 1;
     gObjectsUpdateAreaHexHeight = (gObjectsUpdateAreaPixelBounds.bottom + 240 + 1) / 12 + 1;
     gObjectsUpdateAreaHexSize = gObjectsUpdateAreaHexWidth * gObjectsUpdateAreaHexHeight;
+}
+
+// The window itself, after the tables.
+static void objectsSetView(unsigned char* buf, int width, int height, int pitch)
+{
+    _centerToUpperLeft = tileFromScreenXY(gObjectsUpdateAreaPixelBounds.left, gObjectsUpdateAreaPixelBounds.top) - gCenterTile;
+    gObjectsWindowWidth = width;
+    gObjectsWindowHeight = height;
+    gObjectsWindowBuffer = buf;
+
+    gObjectsWindowRect.left = 0;
+    gObjectsWindowRect.top = 0;
+    gObjectsWindowRect.right = width - 1;
+    gObjectsWindowRect.bottom = height - 1;
+
+    gObjectsWindowBufferSize = height * width;
+    gObjectsWindowPitch = pitch;
+}
+
+bool objectsHandleViewResized(unsigned char* buf, int width, int height, int pitch)
+{
+    if (!gObjectsInitialized) {
+        return false;
+    }
+
+    // Objects under the old view's tiles.
+    outlinedObjects.clear();
+    gSeeThroughDude.clear();
+    gSeeThroughCover.clear();
+
+    _obj_render_table_exit();
+    _obj_order_table_exit();
+    _obj_offset_table_exit();
+
+    // From the middle of the map, as at the start.
+    tileSetCenterForTables(HEX_GRID_WIDTH * (HEX_GRID_HEIGHT / 2) + HEX_GRID_WIDTH / 2);
+    objectsSetViewSize(width, height);
+    if (_obj_offset_table_init() == -1 || _obj_order_table_init() == -1 || _obj_render_table_init() == -1) {
+        return false;
+    }
+
+    objectsSetView(buf, width, height, pitch);
+    textObjectsHandleViewResized(buf, width, height);
+    return true;
+}
+
+// obj_init
+// 0x488780 obj_init
+int objectsInit(unsigned char* buf, int width, int height, int pitch)
+{
+    const FrmId dudeFrmId = FrmId(_art_vault_guy_num, ANIM_STAND, WeaponAnimation::None, ROTATION_NE);
+    const InterfaceFrmId eggFrmId = InterfaceFrameId::Egg;
+
+    memset(_obj_seen, 0, 5001);
+    objectsSetViewSize(width, height);
 
     memset(gObjectListHeadByTile, 0, sizeof(gObjectListHeadByTile));
 
@@ -378,18 +428,7 @@ int objectsInit(unsigned char* buf, int width, int height, int pitch)
     _obj_light_table_init();
     _obj_blend_table_init();
 
-    _centerToUpperLeft = tileFromScreenXY(gObjectsUpdateAreaPixelBounds.left, gObjectsUpdateAreaPixelBounds.top) - gCenterTile;
-    gObjectsWindowWidth = width;
-    gObjectsWindowHeight = height;
-    gObjectsWindowBuffer = buf;
-
-    gObjectsWindowRect.left = 0;
-    gObjectsWindowRect.top = 0;
-    gObjectsWindowRect.right = width - 1;
-    gObjectsWindowRect.bottom = height - 1;
-
-    gObjectsWindowBufferSize = height * width;
-    gObjectsWindowPitch = pitch;
+    objectsSetView(buf, width, height, pitch);
 
     objectCreateWithFrmIdProtoId(&gDude, dudeFrmId, CritterProtoTypeId::Dude);
 
@@ -3769,9 +3808,7 @@ static int _obj_offset_table_init()
             }
         }
 
-        if (tileSetCenter(gCenterTile + 1, TILE_SET_CENTER_FLAG_IGNORE_SCROLL_RESTRICTIONS) == -1) {
-            goto err;
-        }
+        tileSetCenterForTables(gCenterTile + 1);
     }
 
     _offsetDivTable = (int*)internal_malloc(sizeof(int) * gObjectsUpdateAreaHexSize);

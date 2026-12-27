@@ -134,6 +134,70 @@ void _zero_vid_mem()
     }
 }
 
+bool screenLogicalSize(bool portrait, int* width, int* height)
+{
+    SDL_DisplayMode displayMode;
+    if (SDL_GetDesktopDisplayMode(0, &displayMode) != 0 || displayMode.w <= 0 || displayMode.h <= 0) {
+        return false;
+    }
+    screenLogicalSizeFor(portrait, displayMode.w, displayMode.h, width, height);
+    return true;
+}
+
+void screenLogicalSizeFor(bool portrait, int displayWidth, int displayHeight, int* width, int* height)
+{
+    int longSide = std::max(displayWidth, displayHeight);
+    int shortSide = std::min(displayWidth, displayHeight);
+    if (portrait) {
+        // The original's 640 columns (the game's windows need them) and the
+        // lines the screen's proportions give.
+        *width = 640;
+        *height = 640 * longSide / shortSide;
+    } else if (480 * longSide / shortSide >= 640) {
+        // The game's 480 lines (the original's height, what the mobile UI is
+        // laid out against) and as many columns as the proportions give.
+        *height = 480;
+        *width = 480 * longSide / shortSide;
+    } else {
+        // A screen narrower than 4:3 (a foldable's inner one) gets the 640
+        // columns and the lines its proportions give: the game's picture
+        // fills it as the mobile UI does, since touches are mapped through
+        // the picture (a picture with bars put taps away from the buttons).
+        *width = 640;
+        *height = 640 * shortSide / longSide;
+    }
+}
+
+bool screenResize(int width, int height)
+{
+    if (width == screenGetWidth() && height == screenGetHeight()) {
+        return true;
+    }
+
+    // Its textures are as large as the screen was.
+    movieHandleRendererReset();
+    destroyRenderer();
+
+    // Keeps the palette.
+    if (directDrawInit(width, height, 8) == -1) {
+        return false;
+    }
+
+    settings.screen.resolution_x = width;
+    settings.screen.resolution_y = height;
+    _scr_size.left = 0;
+    _scr_size.top = 0;
+    _scr_size.right = width - 1;
+    _scr_size.bottom = height - 1;
+
+    if (!createRenderer(width, height)) {
+        return false;
+    }
+    screenConvertRect(0, 0, width, height);
+    mouseDeviceRefreshWindowMapping();
+    return true;
+}
+
 // 0x4CAE1C GNW95_init_mode_ex
 int _GNW95_init_mode_ex(int width, int height, int bpp)
 {
@@ -142,25 +206,9 @@ int _GNW95_init_mode_ex(int width, int height, int bpp)
     int scale = settings.screen.scale;
 
 #ifdef __ANDROID__
-    // CE: The phone's screen decides: the game's 480 lines (the original's
-    // height, what the mobile UI is laid out against) and as many columns as
-    // the screen's proportions give, full screen. A screen narrower than 4:3
-    // (a foldable's inner one) gets the 640 columns and the lines its
-    // proportions give: the game's picture fills it as the mobile UI does,
-    // since touches are mapped through the picture (a picture with bars put
-    // taps away from the buttons). A config copied from a computer (a window
-    // of its size) doesn't matter.
-    SDL_DisplayMode displayMode;
-    if (SDL_GetDesktopDisplayMode(0, &displayMode) == 0 && displayMode.w > 0 && displayMode.h > 0) {
-        int longSide = std::max(displayMode.w, displayMode.h);
-        int shortSide = std::min(displayMode.w, displayMode.h);
-        if (480 * longSide / shortSide >= 640) {
-            height = 480;
-            width = 480 * longSide / shortSide;
-        } else {
-            width = 640;
-            height = 640 * shortSide / longSide;
-        }
+    // CE: The phone's screen decides (`screenLogicalSize`), full screen. A
+    // config copied from a computer (a window of its size) doesn't matter.
+    if (screenLogicalSize(settings.touch.portrait, &width, &height)) {
         scale = 1;
         settings.screen.resolution_x = width;
         settings.screen.resolution_y = height;

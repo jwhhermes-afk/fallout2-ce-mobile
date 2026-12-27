@@ -296,6 +296,8 @@ set(FALLOUT_ENGINE_SOURCES
     "src/svga.h"
     "src/text_font.cc"
     "src/text_font.h"
+    "src/screen_orientation.cc"
+    "src/screen_orientation.h"
     "src/text_object.cc"
     "src/text_object.h"
     "src/tile.cc"

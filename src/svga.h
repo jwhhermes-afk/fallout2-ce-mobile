@@ -46,6 +46,14 @@ unsigned char* directDrawGetPalette();
 void _GNW95_ShowRect(unsigned char* src, int src_pitch, int unused, int src_x, int src_y, int src_width, int src_height, int dest_x, int dest_y);
 void _GNW95_zero_vid_mem();
 
+// CE: The game's screen (logical pixels) on this display, held upright
+// ([portrait]) or sideways.
+bool screenLogicalSize(bool portrait, int* width, int* height);
+void screenLogicalSizeFor(bool portrait, int displayWidth, int displayHeight, int* width, int* height);
+// CE: Another size of the game's screen while the game runs, see
+// screen_orientation.h (the windows, the map and the renderer follow).
+bool screenResize(int width, int height);
+
 int screenGetWidth();
 int screenGetHeight();
 int screenGetVisibleHeight();

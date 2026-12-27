@@ -542,6 +542,38 @@ void tileEnable()
 static bool gTileRefreshDeferred = false;
 static std::vector<Rect> gTileDeferredRects;
 
+void tileSetCenterForTables(int tile)
+{
+    int tile_x = gHexGridWidth - 1 - tile % gHexGridWidth;
+
+    _tile_y = tile / gHexGridWidth;
+    _tile_offx = (gTileWindowWidth - 32) / 2;
+    _tile_x = tile_x;
+    _tile_offy = (gTileWindowHeight - 16) / 2;
+
+    if (tile_x & 1) {
+        _tile_x -= 1;
+        _tile_offx -= 32;
+    }
+
+    gCenterTile = tile;
+}
+
+void tileHandleViewResized(unsigned char* buf, int windowWidth, int windowHeight, int windowPitch)
+{
+    // Where things were in the old buffer.
+    gTileDeferredRects.clear();
+
+    gTileWindowBuffer = buf;
+    gTileWindowWidth = windowWidth;
+    gTileWindowHeight = windowHeight;
+    gTileWindowPitch = windowPitch;
+    gTileWindowRect.left = 0;
+    gTileWindowRect.top = 0;
+    gTileWindowRect.right = windowWidth - 1;
+    gTileWindowRect.bottom = windowHeight - 1;
+}
+
 // Past this many separate rects a new one joins the nearest.
 static constexpr size_t kTileDeferredRectsMax = 48;
 

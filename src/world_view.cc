@@ -95,6 +95,20 @@ static SDL_Texture* gOverlayTexture = nullptr;
 static int gOverlayTextureWidth = 0;
 static int gOverlayTextureHeight = 0;
 
+float worldViewLeastZoom(int viewWidth, int viewHeight)
+{
+    // The objects' tables (`_obj_offset_table_init`) are made around the
+    // middle hex, 100 hexes from the map's sides, and reach over the buffer:
+    // up by D pixels and aside by X the hex is X / 64 + D / 16 rows and
+    // X / 32 + D / 24 columns away.
+    constexpr float kHexes = 95.0f;
+    constexpr float kReachX = kWorldMarginX + 320.0f;
+    constexpr float kReachY = kWorldMarginY + 240.0f;
+    float rows = (viewWidth / 128.0f + viewHeight / 32.0f) / (kHexes - kReachX / 64.0f - kReachY / 16.0f);
+    float columns = (viewWidth / 64.0f + viewHeight / 48.0f) / (kHexes - kReachX / 32.0f - kReachY / 24.0f);
+    return std::max(rows, columns);
+}
+
 bool worldViewInit(int viewWidth, int viewHeight)
 {
     worldViewExit();
@@ -106,8 +120,8 @@ bool worldViewInit(int viewWidth, int viewHeight)
         return true;
     }
 
-    gZoomMin = static_cast<float>(settings.world_view.zoom_min);
-    gZoomMax = static_cast<float>(settings.world_view.zoom_max);
+    gZoomMin = std::max(static_cast<float>(settings.world_view.zoom_min), worldViewLeastZoom(viewWidth, viewHeight));
+    gZoomMax = std::max(static_cast<float>(settings.world_view.zoom_max), gZoomMin);
     gZoom = std::clamp(static_cast<float>(settings.world_view.zoom), gZoomMin, gZoomMax);
     gFilter = settings.world_view.filter;
 

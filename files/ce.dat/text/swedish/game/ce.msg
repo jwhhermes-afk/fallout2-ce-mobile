@@ -469,3 +469,7 @@
 # 1009: not now.
 {1008}{}{Res inom staden}
 {1009}{}{Du kan bara resa inom staden där du kan vila.}
+
+# Turning the screen: the main menu, the game menu.
+{1010}{}{Stående skärm}
+{1011}{}{Liggande skärm}

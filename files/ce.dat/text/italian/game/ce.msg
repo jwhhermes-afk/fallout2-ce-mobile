@@ -469,3 +469,7 @@
 # 1009: not now.
 {1008}{}{Spostati in città}
 {1009}{}{Puoi spostarti in città solo dove puoi riposare.}
+
+# Turning the screen: the main menu, the game menu.
+{1010}{}{Schermo verticale}
+{1011}{}{Schermo orizzontale}

@@ -469,3 +469,7 @@
 # 1009: not now.
 {1008}{}{Se déplacer en ville}
 {1009}{}{On ne peut se déplacer en ville que là où on peut se reposer.}
+
+# Turning the screen: the main menu, the game menu.
+{1010}{}{Écran vertical}
+{1011}{}{Écran horizontal}

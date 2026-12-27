@@ -171,6 +171,14 @@ namespace {
     int gOutputHeight = 1;
     float gPixelsPerDp = 1.0f;
 
+    // The screens are drawn turned by a quarter (`MuiScreen::needsWideScreen`)
+    // into a texture as large as the turned screen; [gOutputWidth] and
+    // [gOutputHeight] are its size then.
+    bool gTurned = false;
+    SDL_Texture* gTurnedTexture = nullptr;
+    int gTurnedTextureWidth = 0;
+    int gTurnedTextureHeight = 0;
+
     MuiRect gSafeRect;
     unsigned int gSafeRectTime = 0;
     bool gSafeRectValid = false;
@@ -239,6 +247,17 @@ namespace {
         }
     }
 
+    // The display's size in output pixels, however the screens are drawn.
+    int displayWidth()
+    {
+        return gTurned ? gOutputHeight : gOutputWidth;
+    }
+
+    int displayHeight()
+    {
+        return gTurned ? gOutputWidth : gOutputHeight;
+    }
+
     void updateSafeRect(unsigned int now)
     {
         if (gSafeRectValid && now - gSafeRectTime < 1000) {
@@ -247,15 +266,135 @@ namespace {
 
         // Cutout insets from the HUD layout metrics (logical pixels).
         HudMetrics metrics = hudMetricsGet();
-        float scale = static_cast<float>(gOutputWidth) / std::max(metrics.screenWidth, 1);
-        gSafeRect = {
-            metrics.insetLeft * scale,
-            metrics.insetTop * scale,
-            gOutputWidth - (metrics.insetLeft + metrics.insetRight) * scale,
-            gOutputHeight - (metrics.insetTop + metrics.insetBottom) * scale,
-        };
+        float scale = static_cast<float>(displayWidth()) / std::max(metrics.screenWidth, 1);
+        float left = metrics.insetLeft * scale;
+        float top = metrics.insetTop * scale;
+        float right = metrics.insetRight * scale;
+        float bottom = metrics.insetBottom * scale;
+        if (gTurned) {
+            // The display's top is the turned screen's left side.
+            float displayLeft = left;
+            left = top;
+            top = right;
+            right = bottom;
+            bottom = displayLeft;
+        }
+        gSafeRect = { left, top, gOutputWidth - left - right, gOutputHeight - top - bottom };
         gSafeRectTime = now;
         gSafeRectValid = true;
+    }
+
+    // Whether the screens shown now need the turned screen: one laid out for
+    // a wide screen on an upright one it doesn't fit.
+    bool wantsTurned()
+    {
+        if (displayHeight() <= displayWidth()) {
+            return false;
+        }
+
+        bool needed = false;
+        for (MuiScreen* screen : gScreens) {
+            if (screen->needsWideScreen() && screen->isActive()) {
+                needed = true;
+                break;
+            }
+        }
+        if (!needed || gPixelsPerDp <= 0.0f) {
+            return false;
+        }
+
+        // A tablet's width is enough for the windows or the layouts.
+        MuiScreenPlan plan = muiScreenPlan(displayWidth() / gPixelsPerDp, displayHeight() / gPixelsPerDp, settings.touch.windows, settings.touch.layout);
+        return plan.scale < screen_plan::kFitScale;
+    }
+
+    // Output pixels of the display to the screens'.
+    void displayToOutput(float* x, float* y)
+    {
+        if (gTurned) {
+            float displayX = *x;
+            *x = *y;
+            *y = displayWidth() - displayX;
+        }
+    }
+
+    void outputToDisplay(float* x, float* y)
+    {
+        if (gTurned) {
+            float outputX = *x;
+            *x = displayWidth() - *y;
+            *y = outputX;
+        }
+    }
+
+    void updateOutputSize(SDL_Renderer* renderer)
+    {
+        int width;
+        int height;
+        if (SDL_GetRendererOutputSize(renderer, &width, &height) == 0) {
+            gOutputWidth = gTurned ? height : width;
+            gOutputHeight = gTurned ? width : height;
+        }
+    }
+
+    void setTurned(bool turned)
+    {
+        if (gTurned == turned) {
+            return;
+        }
+
+        gTurned = turned;
+        std::swap(gOutputWidth, gOutputHeight);
+        gSafeRectValid = false;
+        // Fingers and what they hold are of the other screen.
+        gRegions.clear();
+        gWidgets.clear();
+        muiCancelTouches();
+    }
+
+    void freeTurnedTexture()
+    {
+        if (gTurnedTexture != nullptr) {
+            SDL_DestroyTexture(gTurnedTexture);
+            gTurnedTexture = nullptr;
+        }
+    }
+
+    // Draws go into the turned screen's texture from now, false - no such
+    // texture.
+    bool beginTurned(SDL_Renderer* renderer)
+    {
+        if (gTurnedTexture == nullptr || gTurnedTextureWidth != gOutputWidth || gTurnedTextureHeight != gOutputHeight) {
+            freeTurnedTexture();
+            gTurnedTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, gOutputWidth, gOutputHeight);
+            if (gTurnedTexture == nullptr) {
+                return false;
+            }
+            gTurnedTextureWidth = gOutputWidth;
+            gTurnedTextureHeight = gOutputHeight;
+            SDL_SetTextureBlendMode(gTurnedTexture, SDL_BLENDMODE_NONE);
+        }
+
+        if (SDL_SetRenderTarget(renderer, gTurnedTexture) != 0) {
+            return false;
+        }
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        return true;
+    }
+
+    // The turned screen onto the display, its left side up. The renderer has
+    // no logical size.
+    void endTurned(SDL_Renderer* renderer)
+    {
+        SDL_SetRenderTarget(renderer, nullptr);
+        SDL_FRect dest = {
+            (displayWidth() - gOutputWidth) / 2.0f,
+            (displayHeight() - gOutputHeight) / 2.0f,
+            static_cast<float>(gOutputWidth),
+            static_cast<float>(gOutputHeight),
+        };
+        SDL_RenderCopyExF(renderer, gTurnedTexture, nullptr, &dest, 90.0, nullptr, SDL_FLIP_NONE);
     }
 
     MuiScreen* topScreen()
@@ -272,7 +411,8 @@ namespace {
 
 void muiToScreen(float x, float y, int* screenX, int* screenY)
 {
-    float scale = gOutputWidth > 0 ? static_cast<float>(screenGetWidth()) / gOutputWidth : 1.0f;
+    outputToDisplay(&x, &y);
+    float scale = displayWidth() > 0 ? static_cast<float>(screenGetWidth()) / displayWidth() : 1.0f;
     *screenX = static_cast<int>(x * scale);
     *screenY = static_cast<int>(y * scale);
 }
@@ -1211,11 +1351,9 @@ void muiRender(SDL_Renderer* renderer)
         return;
     }
 
-    if (SDL_GetRendererOutputSize(renderer, &gOutputWidth, &gOutputHeight) != 0) {
-        return;
-    }
-
+    updateOutputSize(renderer);
     gPixelsPerDp = hudGetScreenDensity() * hudGetInterfaceScale();
+    setTurned(wantsTurned());
 
     unsigned int now = SDL_GetTicks();
     muiSceneFadeUpdate(now, muiReduceMotion(), muiCoversScreen());
@@ -1228,6 +1366,7 @@ void muiRender(SDL_Renderer* renderer)
     SDL_RenderGetLogicalSize(renderer, &logicalWidth, &logicalHeight);
     SDL_RenderSetLogicalSize(renderer, 0, 0);
 
+    bool turned = gTurned && beginTurned(renderer);
     muiDrawBegin(renderer);
 
     gFrameRegions.clear();
@@ -1277,6 +1416,9 @@ void muiRender(SDL_Renderer* renderer)
     muiNotifyRender(context);
 
     muiDrawEnd();
+    if (turned) {
+        endTurned(renderer);
+    }
 
     if (logicalWidth != 0 && logicalHeight != 0) {
         SDL_RenderSetLogicalSize(renderer, logicalWidth, logicalHeight);
@@ -1296,6 +1438,7 @@ void muiRender(SDL_Renderer* renderer)
 void muiResetRenderer()
 {
     muiDrawReset();
+    freeTurnedTexture();
     muiInvalidateLayout();
 }
 
@@ -1313,10 +1456,11 @@ bool muiHandleFingerEvent(const SDL_Event* event)
 {
     const SDL_TouchFingerEvent& finger = event->tfinger;
     if (gSdlRenderer != nullptr) {
-        SDL_GetRendererOutputSize(gSdlRenderer, &gOutputWidth, &gOutputHeight);
+        updateOutputSize(gSdlRenderer);
     }
-    float x = finger.x * gOutputWidth;
-    float y = finger.y * gOutputHeight;
+    float x = finger.x * displayWidth();
+    float y = finger.y * displayHeight();
+    displayToOutput(&x, &y);
 
     if (event->type == SDL_FINGERDOWN) {
         if (gFingerCaptured) {
@@ -1419,8 +1563,11 @@ bool muiGetWidgetCenter(const char* id, float* x, float* y)
         return false;
     }
 
-    *x = it->second.centerX() / gOutputWidth;
-    *y = it->second.centerY() / gOutputHeight;
+    *x = it->second.centerX();
+    *y = it->second.centerY();
+    outputToDisplay(x, y);
+    *x /= displayWidth();
+    *y /= displayHeight();
     return true;
 }
 

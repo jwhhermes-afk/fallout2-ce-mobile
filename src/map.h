@@ -81,6 +81,9 @@ extern TileData* _square[ELEVATION_COUNT];
 extern int gIsoWindow;
 
 int isoInit();
+// CE: The screen has another size (screen_orientation.h): the map's window,
+// its buffer and all counted from them follow, the view stays at its hex.
+bool isoHandleScreenResized();
 void isoReset();
 void isoExit();
 void mapInit();

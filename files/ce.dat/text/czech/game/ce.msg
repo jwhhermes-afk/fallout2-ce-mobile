@@ -469,3 +469,7 @@
 # 1009: not now.
 {1008}{}{Cestovat po mìstì}
 {1009}{}{Po mìstì lze cestovat jen tam, kde lze odpoèívat.}
+
+# Turning the screen: the main menu, the game menu.
+{1010}{}{Obrazovka na výšku}
+{1011}{}{Obrazovka na šíøku}

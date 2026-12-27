@@ -94,6 +94,9 @@ enum class MuiIcon {
     YouTube,
     GitHub,
 
+    // Holding the screen the other way (the main menu).
+    TurnScreen,
+
     Count,
 };
 

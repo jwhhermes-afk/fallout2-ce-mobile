@@ -469,3 +469,7 @@
 # 1009: not now.
 {1008}{}{Utazás a városban}
 {1009}{}{A városban csak ott utazhatsz, ahol pihenni is lehet.}
+
+# Turning the screen: the main menu, the game menu.
+{1010}{}{Álló képernyõ}
+{1011}{}{Fekvõ képernyõ}

@@ -132,6 +132,14 @@ std::u32string muiPlaceText(int map, int elevation, MessageList* names);
 // browser - its save exchange. The screen showing waits until it's back.
 void muiExchangeSaves(bool import);
 
+// What the button that turns the screen says (a text of `game\\ce.msg`): the
+// way it goes to (screen_orientation.h).
+struct MuiTurnScreenText {
+    int textId;
+    const char* fallback;
+};
+MuiTurnScreenText muiTurnScreenText();
+
 // Game menu (mui_options.cc) over what shows: continue, save and load if
 // [saveLoad], settings, exit; [place] in its header (the current map's if
 // null). Returns 1 if a game was saved or loaded.

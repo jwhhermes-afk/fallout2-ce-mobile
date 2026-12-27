@@ -25,6 +25,8 @@ extern Color _commonGrayTable[COLOR_COUNT];
 extern Object* gEgg;
 extern Object* gDude;
 
+// CE: The map is drawn into another buffer. Leaves the center tile changed.
+bool objectsHandleViewResized(unsigned char* buf, int width, int height, int pitch);
 int objectsInit(unsigned char* buf, int width, int height, int pitch);
 void objectsReset();
 void objectsExit();

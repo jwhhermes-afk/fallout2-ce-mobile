@@ -29,6 +29,9 @@ constexpr unsigned char kScreenLayerWorld = 1;
 // Initializes world view for the on-screen map area of the given size. Must be
 // called before `tileInit`/`objectsInit`, which should render into
 // `worldViewGetBuffer` when world view is enabled.
+// Zooming out stops where the map's own size does ([world_view] zoom_min or
+// `worldViewLeastZoom`: a tall screen held upright).
+float worldViewLeastZoom(int viewWidth, int viewHeight);
 bool worldViewInit(int viewWidth, int viewHeight);
 void worldViewExit();
 

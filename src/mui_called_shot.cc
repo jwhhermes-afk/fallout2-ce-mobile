@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 #include "art.h"
 #include "combat.h"
@@ -29,6 +30,9 @@ namespace {
     // Called shot: the target's picture between its hit locations (the
     // game's two columns), each with its name and hit chance. A panel over
     // the map where the HUD leaves room; a tap outside or back cancels.
+    // A location's button from this width has the name beside the chance, dp.
+    constexpr float kWideTarget = 165.0f;
+
     class CalledShotScreen : public MuiScreen {
     public:
         Object* critter = nullptr;
@@ -116,12 +120,30 @@ namespace {
         MuiRect chanceRect = rightColumn
             ? MuiRect { rect.right() - padding - chanceWidth, face.y, chanceWidth, rect.h }
             : MuiRect { rect.x + padding, face.y, chanceWidth, rect.h };
-        muiDrawTextAligned(chance, chanceRect, chanceSize, chanceColor, rightColumn ? MuiAlign::End : MuiAlign::Start, MuiAlign::Center);
-
         std::u32string name = muiDecodeGameText(target.name);
+        if (rect.w < ui.dp(kWideTarget)) {
+            // A screen held upright: the name under the chance, whole.
+            float nameSize = ui.dp(12.0f);
+            MuiRect inner = face.inset(ui.dp(9.0f), ui.dp(7.0f));
+            std::vector<std::u32string> lines = muiWrapText(name, inner.w, nameSize);
+            if (lines.size() > 2) {
+                lines.resize(2);
+            }
+            float lineHeight = muiLineHeight(nameSize);
+            float top = inner.y + ui.dp(20.0f);
+            muiDrawTextAligned(chance, { inner.x, inner.y, inner.w, ui.dp(20.0f) }, ui.dp(16.0f), chanceColor, MuiAlign::Center, MuiAlign::Center);
+            float y = top + (inner.bottom() - top - lineHeight * lines.size()) / 2.0f;
+            for (const std::u32string& line : lines) {
+                muiDrawTextAligned(line, { inner.x, y, inner.w, lineHeight }, muiFitTextSize(line, inner.w, nameSize, ui.dp(8.0f)), theme.text, MuiAlign::Center, MuiAlign::Center);
+                y += lineHeight;
+            }
+            return;
+        }
+
         MuiRect nameRect = rightColumn
             ? MuiRect { rect.x + padding, face.y, chanceRect.x - rect.x - padding * 2.0f, rect.h }
             : MuiRect { chanceRect.right() + padding, face.y, rect.right() - chanceRect.right() - padding * 2.0f, rect.h };
+        muiDrawTextAligned(chance, chanceRect, chanceSize, chanceColor, rightColumn ? MuiAlign::End : MuiAlign::Start, MuiAlign::Center);
         float nameSize = muiFitTextSize(name, nameRect.w, ui.dp(14.0f), ui.dp(10.0f));
         muiDrawTextAligned(name, nameRect, nameSize, theme.text, rightColumn ? MuiAlign::Start : MuiAlign::End, MuiAlign::Center);
     }
@@ -133,7 +155,8 @@ namespace {
         MuiRect area = freeArea(ui);
 
         float width = std::min(area.w, ui.dp(560.0f));
-        float height = std::min(area.h, ui.dp(300.0f));
+        bool narrow = width < ui.dp(480.0f) && area.h > area.w;
+        float height = std::min(area.h, ui.dp(narrow ? 370.0f : 300.0f));
         MuiRect panel = { area.centerX() - width / 2.0f, area.centerY() - height / 2.0f, width, height };
 
         // Outside: cancel (the HUD stays visible, not touchable meanwhile).
@@ -168,7 +191,7 @@ namespace {
         // Columns: locations, picture, locations.
         MuiRect body = { inner.x, inner.y + headerHeight + ui.dp(8.0f), inner.w, inner.bottom() - inner.y - headerHeight - ui.dp(8.0f) };
         float gap = ui.dp(8.0f);
-        float pictureWidth = std::min(body.w * 0.3f, body.h * 170.0f / 225.0f);
+        float pictureWidth = std::min(body.w * (narrow ? 0.32f : 0.3f), body.h * 170.0f / 225.0f);
         float columnWidth = (body.w - pictureWidth - gap * 2.0f) / 2.0f;
         MuiRect leftColumn = { body.x, body.y, columnWidth, body.h };
         MuiRect picture = { leftColumn.right() + gap, body.y, pictureWidth, body.h };
@@ -188,7 +211,7 @@ namespace {
         }
 
         float rowGap = ui.dp(6.0f);
-        float rowHeight = std::min((body.h - rowGap * 3.0f) / 4.0f, ui.dp(56.0f));
+        float rowHeight = std::min((body.h - rowGap * 3.0f) / 4.0f, ui.dp(narrow ? 72.0f : 56.0f));
         float top = body.y + (body.h - rowHeight * 4.0f - rowGap * 3.0f) / 2.0f;
         for (int row = 0; row < 4; row++) {
             float y = top + row * (rowHeight + rowGap);

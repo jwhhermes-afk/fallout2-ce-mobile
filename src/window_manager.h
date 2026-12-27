@@ -288,6 +288,12 @@ bool windowFindNearestButton(int x, int y, int radius, int* buttonX, int* button
 // CE: `destLayers` receives layer tags (see world_view.h) when not null.
 void _win_get_mouse_buf(unsigned char* dest, unsigned char* destLayers = nullptr);
 bool windowIsValidWindowId(int win);
+// CE: The screen has another size (`screenResize`): the windows' buffers and
+// the background follow, the other windows are kept on the screen.
+bool windowManagerHandleScreenResized();
+// CE: Another size for [win] at the same top left corner, its contents black.
+// For windows without buttons (the map's).
+bool windowResize(int win, int width, int height);
 Window* windowGetWindow(int win);
 unsigned char* windowGetBuffer(int win);
 Buffer2D windowGetBuffer2D(int win);

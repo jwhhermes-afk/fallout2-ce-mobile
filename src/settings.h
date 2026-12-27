@@ -419,6 +419,8 @@ struct TouchSettings {
     // top of the interface size. Bigger only as far as the reply's panel
     // holds it (mui_game_dialog.cc, `fitTextScale`).
     int dialog_text_size = 100;
+    // The phone is held upright (screen_orientation.h).
+    bool portrait = false;
 };
 
 struct MapperSettings {

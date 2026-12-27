@@ -469,3 +469,7 @@
 # 1009: not now.
 {1008}{}{Reisen in der Stadt}
 {1009}{}{In der Stadt reisen Sie nur dort, wo Sie rasten können.}
+
+# Turning the screen: the main menu, the game menu.
+{1010}{}{Hochformat}
+{1011}{}{Querformat}

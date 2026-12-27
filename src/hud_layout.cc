@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <SDL.h>
 
@@ -62,9 +63,52 @@ static const HudLayout kLandscapeLayout = {
     },
 };
 
+// Portrait layout, for the thumbs of a phone held upright.
+//
+// Top left and right as in landscape (one under the other on a screen too
+// narrow for both), indicators under them. The weapon panel over the whole
+// width at the bottom with its actions, over it the log and the tools at the
+// left thumb, end turn and end combat at the right one.
+static const HudLayout kPortraitLayout = {
+    8.0f,
+    6.0f,
+    {
+        { HudGroupId::System, HudAnchor::TopLeft, HudFlow::Rows, HudAlign::Start,
+            { { { HudElementId::Menu, kButton, kButton }, { HudElementId::QuickSave, kButton, kButton }, { HudElementId::QuickLoad, kButton, kButton } } },
+            false },
+        { HudGroupId::Screens, HudAnchor::TopRight, HudFlow::Rows, HudAlign::End,
+            { { { HudElementId::Inventory, kButton, kButton }, { HudElementId::Character, kButton, kButton }, { HudElementId::Pipboy, kButton, kButton }, { HudElementId::Map, kButton, kButton } } },
+            false, 0.0f, 0, true },
+        { HudGroupId::Weapon, HudAnchor::Bottom, HudFlow::Rows, HudAlign::Center,
+            {
+                { { HudElementId::Modes, kHudFill, 40.0f } },
+                { { HudElementId::Status, kHudFill, 22.0f } },
+                { { HudElementId::HandLeft, kHudFill, 64.0f }, { HudElementId::HandRight, kHudFill, 64.0f } },
+            },
+            false, 6.0f, 1, false, 400.0f },
+        { HudGroupId::Log, HudAnchor::BottomLeft, HudFlow::Rows, HudAlign::Start,
+            { { { HudElementId::Log, kButton, kButton } } },
+            false, 0.0f, 0, true },
+        { HudGroupId::Tools, HudAnchor::BottomLeft, HudFlow::Columns, HudAlign::Start,
+            { { { HudElementId::PartyOrders, kButton, kButton }, { HudElementId::Skills, kButton, kButton }, { HudElementId::Highlight, kButton, kButton }, { HudElementId::Sneak, kButton, kButton } } },
+            false, 0.0f, 0, true },
+        { HudGroupId::Combat, HudAnchor::BottomRight, HudFlow::Columns, HudAlign::Start,
+            { { { HudElementId::TacticalView, 96.0f, 40.0f }, { HudElementId::EndTurn, 96.0f, 40.0f }, { HudElementId::EndCombat, 96.0f, 40.0f } } },
+            false, 0.0f, 0, true },
+        { HudGroupId::Indicators, HudAnchor::Top, HudFlow::Rows, HudAlign::Center,
+            { { { HudElementId::Indicators, 300.0f, 22.0f } } },
+            false, 0.0f, 0, true },
+    },
+};
+
 const HudLayout& hudLayoutLandscape()
 {
     return kLandscapeLayout;
+}
+
+const HudLayout& hudLayoutPortrait()
+{
+    return kPortraitLayout;
 }
 
 float hudGetScreenDensity()
@@ -150,6 +194,11 @@ static float hudGetOutputScale(int* outputWidth, int* outputHeight)
     *outputWidth = 0;
     *outputHeight = 0;
     if (gSdlRenderer != nullptr && SDL_GetRendererOutputSize(gSdlRenderer, outputWidth, outputHeight) == 0 && *outputWidth > 0 && *outputHeight > 0) {
+        // While the mobile UI is drawn turned (`MuiScreen::needsWideScreen`)
+        // that is its texture's size, not the display's.
+        if (SDL_GetRenderTarget(gSdlRenderer) != nullptr) {
+            std::swap(*outputWidth, *outputHeight);
+        }
         return std::min(static_cast<float>(*outputWidth) / screenGetWidth(),
             static_cast<float>(*outputHeight) / screenGetHeight());
     }
@@ -204,7 +253,7 @@ static int hudAlignOffset(HudAlign align, int available, int size)
     }
 }
 
-static HudPlacedGroup hudLayoutPlaceGroupContent(const HudGroupSpec& group, const HudMetrics& metrics, int gap)
+static HudPlacedGroup hudLayoutPlaceGroupContent(const HudGroupSpec& group, const HudMetrics& metrics, int gap, int available)
 {
     HudPlacedGroup placed;
     placed.id = group.id;
@@ -218,6 +267,9 @@ static HudPlacedGroup hudLayoutPlaceGroupContent(const HudGroupSpec& group, cons
     std::vector<int> lineLengths;
     std::vector<int> lineThicknesses;
     int longest = 0;
+    if (group.width > 0.0f) {
+        longest = std::max(std::min(hudDpToPixels(metrics, group.width), available) - hudDpToPixels(metrics, group.padding) * 2, 0);
+    }
     for (const auto& line : group.lines) {
         int length = 0;
         int thickness = 0;
@@ -339,7 +391,7 @@ std::vector<HudPlacedGroup> hudLayoutPlace(const HudLayout& layout, const HudMet
 
     std::vector<HudPlacedGroup> result;
     for (const HudGroupSpec& group : layout.groups) {
-        HudPlacedGroup placed = hudLayoutPlaceGroupContent(group, metrics, gap);
+        HudPlacedGroup placed = hudLayoutPlaceGroupContent(group, metrics, gap, right - left);
         int width = placed.rect.width;
         int height = placed.rect.height;
 
@@ -408,6 +460,20 @@ std::vector<HudPlacedGroup> hudLayoutPlace(const HudLayout& layout, const HudMet
                     y = position;
                 } else {
                     x = position;
+                }
+            }
+        }
+
+        if (group.stacked) {
+            bool down = group.anchor == HudAnchor::TopLeft || group.anchor == HudAnchor::Top || group.anchor == HudAnchor::TopRight;
+            for (size_t index = 0; index < result.size(); index++) {
+                const HudRect& other = result[index].rect;
+                if (height > 0 && other.height > 0
+                    && hudRangesOverlap(x - gap, width + gap * 2, other.x, other.width)
+                    && hudRangesOverlap(y, height, other.y, other.height)) {
+                    y = down ? other.y + other.height + gap : other.y - gap - height;
+                    // What is there may be of a group already looked at.
+                    index = static_cast<size_t>(-1);
                 }
             }
         }

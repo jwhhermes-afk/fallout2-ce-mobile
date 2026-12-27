@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver;
 import android.content.Intent;
 import android.content.Context;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
@@ -439,6 +440,24 @@ public class MainActivity extends SDLActivity {
             final long token = UpdateManager.activeToken();
             activity.runOnUiThread(() -> UpdateManager.install(activity, token));
         }
+    }
+
+    // Called from native code (screen_orientation.cc): the phone is held
+    // upright or sideways from now.
+    public void setPortrait(boolean portrait) {
+        runOnUiThread(() -> requestOrientation(portrait));
+    }
+
+    // SDL's choice at the start, by the window's size (the game makes it
+    // upright by its setting). Upright not upside down: the screens drawn
+    // turned are read with the phone on its side.
+    @Override
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+        requestOrientation(h > w);
+    }
+
+    private void requestOrientation(boolean portrait) {
+        setRequestedOrientation(portrait ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     // Called from native code (touch.cc): the system's touch & hold delay

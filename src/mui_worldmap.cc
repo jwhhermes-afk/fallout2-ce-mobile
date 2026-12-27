@@ -75,6 +75,7 @@ namespace {
         WorldmapScreen() { modal = true; }
 
         bool coversScreen() override { return true; }
+        bool needsWideScreen() override { return true; }
         bool hidesHud() override { return true; }
         void build(MuiContext& ui) override;
         void back() override;
@@ -685,6 +686,7 @@ namespace {
         }
 
         bool coversScreen() override { return true; }
+        bool needsWideScreen() override { return true; }
         bool hidesHud() override { return true; }
         void build(MuiContext& ui) override;
         void back() override { finished = true; }

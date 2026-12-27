@@ -195,31 +195,19 @@ static std::vector<void*> gMapGlobalPointers;
 // to store these pointers.
 static std::vector<void*> gMapLocalPointers;
 
-// iso_init
-// 0x481CA0
-int isoInit()
+// The buffer the map is drawn into (`gIsoWindowBuffer`, `gIsoWindowRect`) for
+// the isometric window as large as it is now.
+static bool isoViewInit()
 {
-    tileScrollLimitingDisable();
-    tileScrollBlockingDisable();
-
-    // NOTE: Uninline.
-    square_init();
-
-    gIsoWindow = windowCreate(0, 0, screenGetWidth(), screenGetVisibleHeight(), static_cast<ColorWithFlags>(256), WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
-    if (gIsoWindow == -1) {
-        debugPrint("win_add failed in iso_init\n");
-        return -1;
-    }
-
     gIsoWindowBuffer = windowGetBuffer(gIsoWindow);
     if (gIsoWindowBuffer == nullptr) {
         debugPrint("win_get_buf failed in iso_init\n");
-        return -1;
+        return false;
     }
 
     if (windowGetRect(gIsoWindow, &gIsoWindowRect) != 0) {
         debugPrint("win_get_rect failed in iso_init\n");
-        return -1;
+        return false;
     }
 
     // CE: Render map into separate zoomable world buffer. From now on
@@ -237,6 +225,58 @@ int isoInit()
         gIsoWindowRect.top = 0;
         gIsoWindowRect.right = worldViewGetWidth() - 1;
         gIsoWindowRect.bottom = worldViewGetHeight() - 1;
+    }
+    return true;
+}
+
+bool isoHandleScreenResized()
+{
+    int centerTile = gCenterTile;
+
+    if (!windowResize(gIsoWindow, screenGetWidth(), screenGetVisibleHeight()) || !isoViewInit()) {
+        return false;
+    }
+
+    int width = rectGetWidth(&gIsoWindowRect);
+    int height = rectGetHeight(&gIsoWindowRect);
+    tileHandleViewResized(gIsoWindowBuffer, width, height, width);
+    if (!objectsHandleViewResized(gIsoWindowBuffer, width, height, width)) {
+        return false;
+    }
+
+    // Back to where the view was; the map's edges are counted from what is
+    // seen.
+    mapEdgeRecalc();
+    bool blocking = tileScrollBlockingIsEnabled();
+    tileScrollBlockingDisable();
+    tileSetCenter(centerTile, TILE_SET_CENTER_FLAG_IGNORE_SCROLL_RESTRICTIONS);
+    if (blocking) {
+        tileScrollBlockingEnable();
+    }
+    if ((windowGetWindow(gIsoWindow)->flags & WINDOW_HIDDEN) == 0) {
+        tileWindowRefresh();
+    }
+    return true;
+}
+
+// iso_init
+// 0x481CA0
+int isoInit()
+{
+    tileScrollLimitingDisable();
+    tileScrollBlockingDisable();
+
+    // NOTE: Uninline.
+    square_init();
+
+    gIsoWindow = windowCreate(0, 0, screenGetWidth(), screenGetVisibleHeight(), static_cast<ColorWithFlags>(256), WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
+    if (gIsoWindow == -1) {
+        debugPrint("win_add failed in iso_init\n");
+        return -1;
+    }
+
+    if (!isoViewInit()) {
+        return -1;
     }
 
     int isoBufferWidth = rectGetWidth(&gIsoWindowRect);

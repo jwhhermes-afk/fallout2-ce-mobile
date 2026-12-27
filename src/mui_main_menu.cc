@@ -20,6 +20,7 @@
 #include "mui_metal.h"
 #include "mui_update.h"
 #include "platform_compat.h"
+#include "screen_orientation.h"
 #include "settings.h"
 #include "svga.h"
 
@@ -54,6 +55,13 @@ namespace {
     // right of them is shown.
     constexpr int kVanillaArtLeft = 215;
 
+    // How far down the picture goes on a screen held upright: its part right
+    // of the plates over the whole width.
+    float titleArtHeight(const MuiRect& screen)
+    {
+        return std::min(screen.w * 480.0f / (640.0f - kVanillaArtLeft), screen.h);
+    }
+
     // The metal plate around the buttons.
     constexpr float kPlatePadding = 16.0f;
 
@@ -72,7 +80,8 @@ namespace {
 
     // Title menu: the game's picture fit to the screen height at the right
     // edge (a wider picture shows more of itself on wider screens), buttons at
-    // the left. Continue loads the save made last, the rest are the game's
+    // the left; on a screen held upright the picture at the top, the buttons
+    // under it. Continue loads the save made last, the rest are the game's
     // buttons (the menu's loop runs them).
     class MainMenuScreen : public MuiScreen {
     public:
@@ -88,6 +97,7 @@ namespace {
         // over the picture.
         unsigned int leaveTime = 0;
         bool pendingUpdate = false;
+        bool pendingTurn = false;
 
         // The saves changed.
         void readSaves();
@@ -102,6 +112,7 @@ namespace {
 
         void buildButtons(MuiContext& ui, const MuiRect& column);
         void buildLinks(MuiContext& ui, const MuiRect& safe);
+        void buildTurn(MuiContext& ui, const MuiRect& safe);
         void buildGame(MuiContext& ui, const MuiRect& safe);
     };
 
@@ -151,6 +162,15 @@ namespace {
         float margin = ui.dp(24.0f);
         float width = std::min(ui.dp(300.0f), safe.w * 0.42f);
         MuiRect column = { safe.x + margin, safe.y + margin, width, safe.h - margin * 2.0f };
+        MuiRect screen = ui.screenRect();
+        if (screen.h > screen.w) {
+            // Between the picture (over its lower part where it's short
+            // there) and the game's button.
+            width = std::min(ui.dp(360.0f), safe.w - margin * 2.0f);
+            float bottom = safe.bottom() - ui.dp(gameCardName().empty() ? 24.0f : 78.0f);
+            float top = std::max(safe.y + ui.dp(78.0f), std::min(titleArtHeight(screen) - ui.dp(48.0f), bottom - ui.dp(360.0f)));
+            column = { safe.centerX() - width / 2.0f, top, width, bottom - top };
+        }
         muiDrawTitleArt(ui, column.right() + margin);
 
         // The buttons fade in and out over the picture (which stays: the
@@ -163,6 +183,7 @@ namespace {
         muiSetLayerAlpha(alpha);
         buildButtons(ui, column);
         buildLinks(ui, safe);
+        buildTurn(ui, safe);
         buildGame(ui, safe);
         muiSetLayerAlpha(layer);
     }
@@ -301,6 +322,38 @@ namespace {
         muiDrawTextAligned(muiDecodeGameText(muiText(463, "Port by imbaner")), caption, ui.dp(11.0f), theme.textDim, MuiAlign::End, MuiAlign::Center);
     }
 
+    // Left of the links: holding the screen the other way.
+    void MainMenuScreen::buildTurn(MuiContext& ui, const MuiRect& safe)
+    {
+        if (!screenOrientationCanChange()) {
+            return;
+        }
+
+        MuiTurnScreenText text = muiTurnScreenText();
+        std::u32string label = muiDecodeGameText(muiText(text.textId, text.fallback));
+        float margin = ui.dp(16.0f);
+        float height = ui.dp(38.0f);
+        float padding = ui.dp(12.0f);
+        float iconSize = height * 0.55f;
+        float iconGap = ui.dp(7.0f);
+        float right = safe.right() - margin - height * 3.0f - ui.dp(8.0f) * 2.0f - ui.dp(16.0f);
+        float maxWidth = std::min(right - safe.x - margin, ui.dp(220.0f));
+        float maxText = maxWidth - padding * 2.0f - iconSize - iconGap;
+        float size = muiFitTextSize(label, maxText, ui.dp(13.0f), ui.dp(10.0f));
+        float width = padding * 2.0f + iconSize + iconGap + std::min(muiTextWidth(label, size), maxText);
+        MuiRect rect = { right - width, safe.y + margin, width, height };
+
+        MuiKeyState state;
+        if (ui.touchable("mainmenu.turn", rect, &state.pressed)) {
+            pendingTurn = true;
+        }
+        float offset;
+        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
+        rect.y += offset;
+        muiDrawIcon(MuiIcon::TurnScreen, rect.x + padding + iconSize / 2.0f, rect.centerY(), iconSize, color);
+        muiDrawTextAligned(label, { rect.x + padding + iconSize + iconGap, rect.y, maxText, rect.h }, size, color, MuiAlign::Start, MuiAlign::Center);
+    }
+
     // The game played, at the bottom right (the port's pages are at the top
     // right): one button to the app's list of games, where there is one
     // (game_card.h). The game's copyright and version are in that list.
@@ -318,13 +371,16 @@ namespace {
         float margin = ui.dp(16.0f);
         float padding = ui.dp(14.0f);
         float height = ui.dp(38.0f);
-        float maxWidth = safe.w * 0.5f;
+        float maxWidth = ui.screenRect().h > ui.screenRect().w ? safe.w - margin * 2.0f : safe.w * 0.5f;
         float size = muiFitTextSize(game + separator + action, maxWidth - padding * 2.0f, ui.dp(13.0f), ui.dp(10.0f));
         float gameWidth = muiTextWidth(game, size);
         float separatorWidth = muiTextWidth(separator, size);
         float actionWidth = muiTextWidth(action, size);
         float width = gameWidth + separatorWidth + actionWidth + padding * 2.0f;
         MuiRect rect = { safe.right() - margin - width, safe.bottom() - margin - height, width, height };
+        if (ui.screenRect().h > ui.screenRect().w) {
+            rect.x = safe.centerX() - width / 2.0f;
+        }
 
         MuiKeyState state;
         if (ui.touchable("mainmenu.games", rect, &state.pressed)) {
@@ -364,6 +420,22 @@ void muiDrawTitleArt(MuiContext& ui, float fadeRight)
     }
 
     SDL_Rect source = { left, 0, width - left, height };
+    if (screen.h > screen.w) {
+        // At the top, its right part (as wide as the screen), fading down
+        // into the background.
+        float artHeight = titleArtHeight(screen);
+        float artScale = std::max(artHeight / height, screen.w / source.w);
+        int part = std::min(static_cast<int>(screen.w / artScale), source.w);
+        source.x += source.w - part;
+        source.w = part;
+        artHeight = height * artScale;
+        muiDrawTexturePart(texture, source, { screen.x, screen.y, screen.w, artHeight });
+        float fade = artHeight * 0.35f;
+        MuiColor clear = kBackground.withAlpha(0);
+        muiFillGradient({ screen.x, screen.y + artHeight - fade, screen.w, fade + 1.0f }, clear, clear, kBackground, kBackground);
+        return;
+    }
+
     float scale = screen.h / height;
     MuiRect rect = { screen.right() - source.w * scale, screen.y, source.w * scale, screen.h };
     muiDrawTexturePart(texture, source, rect);
@@ -428,6 +500,11 @@ MainMenuOption muiMainMenuTakeChoice()
     if (gMainMenuScreen->pendingUpdate) {
         gMainMenuScreen->pendingUpdate = false;
         muiUpdateShow();
+    }
+
+    if (gMainMenuScreen->pendingTurn) {
+        gMainMenuScreen->pendingTurn = false;
+        screenSetPortrait(!screenIsPortrait());
     }
 
     MainMenuOption choice = gMainMenuScreen->choice;

@@ -469,3 +469,7 @@
 # 1009: not now.
 {1008}{}{Podró¿ po mieœcie}
 {1009}{}{Po mieœcie mo¿na podró¿owaæ tylko tam, gdzie mo¿na odpocz¹æ.}
+
+# Turning the screen: the main menu, the game menu.
+{1010}{}{Ekran pionowy}
+{1011}{}{Ekran poziomy}
