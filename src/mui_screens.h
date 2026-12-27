@@ -34,12 +34,12 @@ enum class MuiDialogTab {
     Party,
 };
 
-// Dialog screens' content area and the tab column at the right edge, the
-// same on every dialog screen.
+// Dialog screens' content area and the tab column at the right edge (upright:
+// the row at the bottom), the same on every dialog screen.
 void muiDialogLayout(MuiContext& ui, MuiRect* content, MuiRect* tabs);
 
-// Where a game screen lays out. Phones: the safe area with the tab column at
-// the right edge (`muiDialogLayout`). With windows (`muiUsesWindows`): a
+// Where a game screen lays out. Phones: the safe area with its tabs
+// (`muiDialogLayout`). With windows (`muiUsesWindows`): a
 // window centered over the dimmed world (smaller than the screen, the UI
 // size included), the tab column outside it at its top right, the window
 // moved left when the column doesn't fit next to it (4:3).
@@ -68,11 +68,15 @@ MuiScreenFrame muiScreenFrameLayout(MuiContext& ui);
 // (`muiScreenPlan`), in a window or not.
 bool muiIsTallContent(MuiContext& ui);
 
+// The screens' upright layouts, for a phone held so: everything one under
+// another in the phone's sizes, the tabs in a row at the bottom.
+bool muiIsUprightContent(MuiContext& ui);
+
 // Tab column outside [rect] at its top right (screens with a card of their
 // own size, the elevator).
 MuiRect muiTabsBeside(MuiContext& ui, const MuiRect& rect);
 
-// Tab buttons in [column] (barter only when available), returns the tapped
+// Tab buttons in [column], or in a row (barter only when available), returns the tapped
 // tab or -1.
 int muiDialogTabs(MuiContext& ui, const MuiRect& column, MuiDialogTab active, bool barterAvailable, bool partyAvailable);
 
@@ -92,7 +96,8 @@ enum class MuiGameScreenTab {
     Map,
 };
 
-// Back, then the game screens' tabs ([active] highlighted) in [column];
+// Back, then the game screens' tabs ([active] highlighted) in [column] or a
+// row;
 // [screens] false - back only. Widget ids "<idPrefix>.back",
 // "<idPrefix>.inventory", ... Returns the tapped tab.
 MuiGameScreenTab muiGameScreenTabs(MuiContext& ui, const MuiRect& column, const std::string& idPrefix, MuiGameScreenTab active, bool screens);
@@ -131,14 +136,6 @@ std::u32string muiPlaceText(int map, int elevation, MessageList* names);
 // them (mui_preferences.cc): Android - the app's screen over the game; the
 // browser - its save exchange. The screen showing waits until it's back.
 void muiExchangeSaves(bool import);
-
-// What the button that turns the screen says (a text of `game\\ce.msg`): the
-// way it goes to (screen_orientation.h).
-struct MuiTurnScreenText {
-    int textId;
-    const char* fallback;
-};
-MuiTurnScreenText muiTurnScreenText();
 
 // Game menu (mui_options.cc) over what shows: continue, save and load if
 // [saveLoad], settings, exit; [place] in its header (the current map's if

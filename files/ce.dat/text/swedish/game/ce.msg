@@ -470,6 +470,8 @@
 {1008}{}{Res inom staden}
 {1009}{}{Du kan bara resa inom staden där du kan vila.}
 
-# Turning the screen: the main menu, the game menu.
-{1010}{}{Stående skärm}
-{1011}{}{Liggande skärm}
+# The screen's position (the settings, Display).
+{1010}{}{Skärmens läge}
+{1011}{}{Liggande}
+{1012}{}{Stående}
+{1013}{}{Auto: spelet vrids med telefonen}

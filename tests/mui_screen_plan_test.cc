@@ -4,7 +4,8 @@
 // little smaller, a phone at a small UI size windows; a square screen
 // without room for a window the tablet's on the whole screen; areas a little
 // short of a layout draw it smaller; screens fitting none take the least
-// shrinking; the player's settings decide their part.
+// shrinking; the player's settings decide their part; a phone held upright
+// has layouts of its own.
 
 #include <math.h>
 #include <stdio.h>
@@ -26,11 +27,16 @@ namespace {
 
 bool is(const MuiScreenPlan& plan, bool windowed, bool tablet, float scale)
 {
-    bool ok = plan.windowed == windowed && plan.tablet == tablet && fabsf(plan.scale - scale) < 0.005f;
+    bool ok = !plan.upright && plan.windowed == windowed && plan.tablet == tablet && fabsf(plan.scale - scale) < 0.005f;
     if (!ok) {
         fprintf(stderr, "  plan: windowed %d, tablet %d, scale %.3f\n", plan.windowed ? 1 : 0, plan.tablet ? 1 : 0, plan.scale);
     }
     return ok;
+}
+
+bool isUpright(const MuiScreenPlan& plan, float scale)
+{
+    return plan.upright && !plan.windowed && !plan.tablet && fabsf(plan.scale - scale) < 0.005f;
 }
 
 MuiScreenPlan autoPlan(float width, float height)
@@ -67,10 +73,21 @@ int main()
     // A long strip: the phone's a little smaller.
     CHECK(is(autoPlan(1600.0f, 300.0f), false, false, 280.0f / 300.0f));
 
-    // Fitting none at 90%: the least shrinking (a tall browser window: the
-    // phone's at 418/540), at least 75% (a tiny screen).
-    CHECK(is(autoPlan(500.0f, 800.0f), false, false, 418.0f / 540.0f));
+    // Fitting none at 90%: the least shrinking, at least 75% (a tiny
+    // screen).
+    CHECK(is(autoPlan(520.0f, 480.0f), false, false, 438.0f / 540.0f));
     CHECK(is(autoPlan(200.0f, 200.0f), false, false, 0.75f));
+
+    // Phones held upright: the upright layouts, a little smaller on a narrow
+    // one; whatever windows and layouts are chosen.
+    CHECK(isUpright(autoPlan(407.0f, 863.0f), 1.0f));
+    CHECK(isUpright(autoPlan(360.0f, 640.0f), 1.0f));
+    CHECK(isUpright(autoPlan(320.0f, 640.0f), 300.0f / 340.0f));
+    CHECK(isUpright(muiScreenPlan(407.0f, 863.0f, kMuiWindowsAlways, kMuiLayoutTablet), 1.0f));
+
+    // A tablet held upright has the width for the usual ones.
+    CHECK(is(autoPlan(800.0f, 1232.0f), true, true, 660.0f / 680.0f));
+    CHECK(is(autoPlan(600.0f, 912.0f), false, false, 518.0f / 540.0f));
 
     // Settings: windows never - a tablet's whole screen in the tablet's;
     // always - a phone's window in the phone's, a little smaller.

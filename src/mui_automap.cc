@@ -144,6 +144,13 @@ namespace {
         float detailsWidth = ui.dp(tall ? 140.0f : 120.0f);
         MuiRect sensor = { header.right() - buttonWidth, header.y, buttonWidth, header.h };
         MuiRect details = { sensor.x - gap - detailsWidth, header.y, detailsWidth, header.h };
+        if (muiIsUprightContent(ui)) {
+            // In a row of their own.
+            header.h = ui.dp(44.0f);
+            header.y = content.y + headerHeight + gap;
+            details = { header.x, header.y, std::floor((header.w - gap) * 0.42f), header.h };
+            sensor = { details.right() + gap, header.y, header.right() - details.right() - gap, header.h };
+        }
 
         // High details: scenery too (the game's switch, remembered).
         if (toggle(ui, "automap.details", details, muiDecodeGameText(muiText(kTextDetails, "Details")), automapGetHighDetails(), true)) {

@@ -470,6 +470,8 @@
 {1008}{}{Se déplacer en ville}
 {1009}{}{On ne peut se déplacer en ville que là où on peut se reposer.}
 
-# Turning the screen: the main menu, the game menu.
-{1010}{}{Écran vertical}
-{1011}{}{Écran horizontal}
+# The screen's position (the settings, Display).
+{1010}{}{Position de l'écran}
+{1011}{}{Paysage}
+{1012}{}{Portrait}
+{1013}{}{Auto : le jeu tourne avec le téléphone}

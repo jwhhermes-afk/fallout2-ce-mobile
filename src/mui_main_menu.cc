@@ -20,7 +20,6 @@
 #include "mui_metal.h"
 #include "mui_update.h"
 #include "platform_compat.h"
-#include "screen_orientation.h"
 #include "settings.h"
 #include "svga.h"
 
@@ -97,7 +96,6 @@ namespace {
         // over the picture.
         unsigned int leaveTime = 0;
         bool pendingUpdate = false;
-        bool pendingTurn = false;
 
         // The saves changed.
         void readSaves();
@@ -112,7 +110,6 @@ namespace {
 
         void buildButtons(MuiContext& ui, const MuiRect& column);
         void buildLinks(MuiContext& ui, const MuiRect& safe);
-        void buildTurn(MuiContext& ui, const MuiRect& safe);
         void buildGame(MuiContext& ui, const MuiRect& safe);
     };
 
@@ -183,7 +180,6 @@ namespace {
         muiSetLayerAlpha(alpha);
         buildButtons(ui, column);
         buildLinks(ui, safe);
-        buildTurn(ui, safe);
         buildGame(ui, safe);
         muiSetLayerAlpha(layer);
     }
@@ -320,38 +316,6 @@ namespace {
         float right = safe.right() - margin;
         MuiRect caption = { right - size * 3.0f - gap * 2.0f - ui.dp(60.0f), safe.y + margin + size + ui.dp(4.0f), size * 3.0f + gap * 2.0f + ui.dp(60.0f), ui.dp(16.0f) };
         muiDrawTextAligned(muiDecodeGameText(muiText(463, "Port by imbaner")), caption, ui.dp(11.0f), theme.textDim, MuiAlign::End, MuiAlign::Center);
-    }
-
-    // Left of the links: holding the screen the other way.
-    void MainMenuScreen::buildTurn(MuiContext& ui, const MuiRect& safe)
-    {
-        if (!screenOrientationCanChange()) {
-            return;
-        }
-
-        MuiTurnScreenText text = muiTurnScreenText();
-        std::u32string label = muiDecodeGameText(muiText(text.textId, text.fallback));
-        float margin = ui.dp(16.0f);
-        float height = ui.dp(38.0f);
-        float padding = ui.dp(12.0f);
-        float iconSize = height * 0.55f;
-        float iconGap = ui.dp(7.0f);
-        float right = safe.right() - margin - height * 3.0f - ui.dp(8.0f) * 2.0f - ui.dp(16.0f);
-        float maxWidth = std::min(right - safe.x - margin, ui.dp(220.0f));
-        float maxText = maxWidth - padding * 2.0f - iconSize - iconGap;
-        float size = muiFitTextSize(label, maxText, ui.dp(13.0f), ui.dp(10.0f));
-        float width = padding * 2.0f + iconSize + iconGap + std::min(muiTextWidth(label, size), maxText);
-        MuiRect rect = { right - width, safe.y + margin, width, height };
-
-        MuiKeyState state;
-        if (ui.touchable("mainmenu.turn", rect, &state.pressed)) {
-            pendingTurn = true;
-        }
-        float offset;
-        MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
-        rect.y += offset;
-        muiDrawIcon(MuiIcon::TurnScreen, rect.x + padding + iconSize / 2.0f, rect.centerY(), iconSize, color);
-        muiDrawTextAligned(label, { rect.x + padding + iconSize + iconGap, rect.y, maxText, rect.h }, size, color, MuiAlign::Start, MuiAlign::Center);
     }
 
     // The game played, at the bottom right (the port's pages are at the top
@@ -500,11 +464,6 @@ MainMenuOption muiMainMenuTakeChoice()
     if (gMainMenuScreen->pendingUpdate) {
         gMainMenuScreen->pendingUpdate = false;
         muiUpdateShow();
-    }
-
-    if (gMainMenuScreen->pendingTurn) {
-        gMainMenuScreen->pendingTurn = false;
-        screenSetPortrait(!screenIsPortrait());
     }
 
     MainMenuOption choice = gMainMenuScreen->choice;

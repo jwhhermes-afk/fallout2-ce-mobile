@@ -481,6 +481,8 @@
 {1008}{}{Travel in town}
 {1009}{}{You can travel in town only where you can rest.}
 
-# Turning the screen: the main menu, the game menu.
-{1010}{}{Portrait screen}
-{1011}{}{Landscape screen}
+# The screen's position (the settings, Display).
+{1010}{}{Screen position}
+{1011}{}{Landscape}
+{1012}{}{Portrait}
+{1013}{}{Auto: the game turns with the phone}

@@ -30,6 +30,7 @@
 #include "mouse.h"
 #include "movie.h"
 #include "mui.h"
+#include "screen_orientation.h"
 #include "settings.h"
 #include "sfall_kb_helpers.h"
 #include "sfall_script_hooks.h"
@@ -246,6 +247,9 @@ int inputGetInput()
     if (!gProgramIsActive) {
         _GNW95_lost_focus();
     }
+
+    // CE: The screen turns here, between the frames of whatever shows.
+    screenOrientationUpdate();
 
     _process_bk();
 

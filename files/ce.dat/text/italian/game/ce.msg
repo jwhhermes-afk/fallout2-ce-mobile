@@ -470,6 +470,8 @@
 {1008}{}{Spostati in città}
 {1009}{}{Puoi spostarti in città solo dove puoi riposare.}
 
-# Turning the screen: the main menu, the game menu.
-{1010}{}{Schermo verticale}
-{1011}{}{Schermo orizzontale}
+# The screen's position (the settings, Display).
+{1010}{}{Posizione dello schermo}
+{1011}{}{Orizzontale}
+{1012}{}{Verticale}
+{1013}{}{Auto: il gioco ruota con il telefono}

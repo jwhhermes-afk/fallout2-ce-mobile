@@ -456,6 +456,13 @@ namespace {
         MuiRect list = { content.x, content.y + tabsHeight, listWidth, content.h - tabsHeight };
         MuiRect details = { list.right() + gap, content.y, content.right() - list.right() - gap, content.h };
 
+        if (muiIsUprightContent(ui)) {
+            // The list over the details.
+            list.w = content.w;
+            list.h = std::floor(list.h * 0.42f);
+            details = { content.x, list.bottom() + gap, content.w, content.bottom() - list.bottom() - gap };
+        }
+
         if (!fromMainMenu) {
             buildTabs(ui, { list.x, content.y, list.w, switchHeight });
         }

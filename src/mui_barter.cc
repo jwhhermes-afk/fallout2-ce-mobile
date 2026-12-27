@@ -49,6 +49,26 @@ namespace {
     // Drag payload: list and index in it.
     constexpr int kPayloadListStride = 100000;
 
+    // Where the screen's parts are.
+    struct BarterLayout {
+        struct Side {
+            MuiRect header;
+            MuiRect filters;
+            MuiRect list;
+            MuiRect totals;
+            // The side's table: its title, price and items.
+            MuiRect tableTitle;
+            MuiRect tableSum;
+            MuiRect table;
+        };
+        Side player;
+        Side barterer;
+        MuiRect button;
+        int sideColumns = 2;
+        int tableColumns = 1;
+        bool upright = false;
+    };
+
     // Barter screen: player side (party tabs, filters, three columns), offer
     // and request tables (a column each), trader side (filters, three
     // columns). All item cells are squares of one size.
@@ -109,6 +129,8 @@ namespace {
         }
 
     private:
+        BarterLayout layoutWide(MuiContext& ui, const MuiRect& content);
+        BarterLayout layoutUpright(MuiContext& ui, const MuiRect& content);
         void buildSum(MuiContext& ui, const BarterView& view, const std::u32string& title, int value, const MuiRect& header, const MuiRect& sum);
         void buildList(MuiContext& ui, const BarterView& view, int list, int columns, const MuiRect& rect);
         void buildPartyTabs(MuiContext& ui, const BarterView& view, const MuiRect& rect);
@@ -181,10 +203,79 @@ namespace {
             barterRequest(BarterRequest::Talk);
         }
 
+        tall = muiIsTallContent(ui);
+        BarterLayout layout = muiIsUprightContent(ui) ? layoutUpright(ui, content) : layoutWide(ui, content);
+        const BarterLayout::Side& player = layout.player;
+        const BarterLayout::Side& barterer = layout.barterer;
+
+        // Headers: party tabs (or player name), trader name and money.
+        buildPartyTabs(ui, view, player.header);
+
+        float nameSize = ui.dp(tall ? 16.0f : 14.0f);
+        std::u32string bartererName = muiDecodeGameText(objectGetName(view.barterer));
+        if (!view.partyMemberBarter) {
+            bartererName += U"  $" + number(itemGetTotalCaps(view.barterer));
+        }
+        MuiRect nameRect = drawGauge(ui, barterer.header);
+        muiDrawTextAligned(bartererName, nameRect, muiFitTextSize(bartererName, nameRect.w, nameSize, ui.dp(9.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
+
+        // Table titles and prices (weights when bartering with a party
+        // member), filters.
+        buildSum(ui, view, muiDecodeGameText(text(kTextYourOffer, "OFFER")), view.offerValue, player.tableTitle, player.tableSum);
+        buildSum(ui, view, muiDecodeGameText(text(kTextRequest, "REQUEST")), view.requestValue, barterer.tableTitle, barterer.tableSum);
+        muiItemFilterRow(ui, "barter.filter.player", player.filters, &playerFilter);
+        muiItemFilterRow(ui, "barter.filter.barterer", barterer.filters, &bartererFilter);
+
+        // Lists.
+        MuiItemFilterState all;
+        lists[LIST_PLAYER] = muiInventoryItems(view.dude, playerFilter);
+        lists[LIST_PLAYER_TABLE] = muiInventoryItems(view.playerTable, all);
+        lists[LIST_BARTERER_TABLE] = muiInventoryItems(view.bartererTable, all);
+        lists[LIST_BARTERER] = muiInventoryItems(view.barterer, bartererFilter);
+
+        buildList(ui, view, LIST_PLAYER, layout.sideColumns, player.list);
+        buildList(ui, view, LIST_PLAYER_TABLE, layout.tableColumns, player.table);
+        buildList(ui, view, LIST_BARTERER_TABLE, layout.tableColumns, barterer.table);
+        buildList(ui, view, LIST_BARTERER, layout.sideColumns, barterer.list);
+
+        // Totals: player's weight and money (and of the shown category).
+        float infoSize = ui.dp(tall ? 15.0f : 12.0f);
+        int weight = objectGetInventoryWeight(view.dude);
+        int carry = critterGetStat(view.dude, STAT_CARRY_WEIGHT);
+        std::u32string playerInfo = number(weight) + U"/" + number(carry) + U"  $" + number(itemGetTotalCaps(view.dude));
+        if (playerFilter.filter != MuiItemFilter::All) {
+            playerInfo += U"  (" + number(muiItemsWeight(lists[LIST_PLAYER])) + U")";
+        }
+        drawWeight(ui, playerInfo, drawGauge(ui, player.totals), infoSize, theme.text, MuiAlign::Start);
+
+        // The trader as the player: weight / carry weight (and of the shown
+        // category), at the right.
+        bool over = false;
+        std::u32string bartererInfo = muiCarriedText(view.barterer, &over);
+        if (bartererFilter.filter != MuiItemFilter::All) {
+            bartererInfo += U"  (" + number(muiItemsWeight(lists[LIST_BARTERER])) + U")";
+        }
+        drawWeight(ui, bartererInfo, drawGauge(ui, barterer.totals), infoSize, over ? kMuiOverLimit : theme.text, layout.upright ? MuiAlign::Start : MuiAlign::End);
+
+        if (ui.button("barter.offer.button", layout.button, muiDecodeGameText(text(kTextOffer, "OFFER")), MuiButtonStyle::Primary)) {
+            barterRequest(BarterRequest::Offer);
+        }
+
+        handleDrop(ui, view);
+        drawDragged(ui, view);
+    }
+
+    // The sides beside each other, their tables between them. Phones and
+    // windows alike: the tables' titles in the header row between the sides'
+    // headers, their prices under them (in the filters' row), all four lists
+    // down to the offer button under the tables, the sides' totals beside it.
+    BarterLayout BarterScreen::layoutWide(MuiContext& ui, const MuiRect& content)
+    {
+        BarterLayout layout;
+
         // Item columns: player's, offer 1, request 1, trader's as many as
         // the player's - as many as keep the cells nearest every screen's
         // size. A list is its cells with gaps between them and around.
-        tall = muiIsTallContent(ui);
         float cellGap = ui.dp(tall ? 5.0f : 4.0f);
         float groupGap = ui.dp(tall ? 10.0f : 8.0f);
         auto cellFor = [&](int sideColumns) {
@@ -192,24 +283,20 @@ namespace {
             return (content.w - groupGap * 3.0f - cellGap * listGaps) / (sideColumns * 2 + 2);
         };
         float target = muiItemCellSize(ui, tall);
-        int sideColumns = 2;
+        layout.sideColumns = 2;
         for (int columns = 3; columns <= 6; columns++) {
-            if (std::fabs(cellFor(columns) - target) < std::fabs(cellFor(sideColumns) - target)) {
-                sideColumns = columns;
+            if (std::fabs(cellFor(columns) - target) < std::fabs(cellFor(layout.sideColumns) - target)) {
+                layout.sideColumns = columns;
             }
         }
-        cellSize = cellFor(sideColumns);
-        float sideWidth = cellSize * sideColumns + cellGap * (sideColumns + 1);
+        cellSize = cellFor(layout.sideColumns);
+        float sideWidth = cellSize * layout.sideColumns + cellGap * (layout.sideColumns + 1);
         float unit = cellSize + cellGap * 2.0f;
         float playerX = content.x;
         float offerX = playerX + sideWidth + groupGap;
         float requestX = offerX + unit + groupGap;
         float bartererX = requestX + unit + groupGap;
 
-        // One layout on phones and in windows: the tables' titles in the
-        // header row between the sides' headers, their prices under them
-        // (in the filters' row), all four lists down to the offer button
-        // under the tables, the sides' totals beside it.
         float rowHeight = ui.dp(tall ? 36.0f : 30.0f);
         float filterHeight = ui.dp(tall ? 40.0f : 30.0f);
         float gap = ui.dp(tall ? 8.0f : 6.0f);
@@ -220,63 +307,62 @@ namespace {
         float buttonY = content.bottom() - buttonHeight;
         float listHeight = buttonY - gap - listY;
 
-        // Headers: party tabs (or player name), trader name and money.
-        buildPartyTabs(ui, view, { playerX, headerY, sideWidth, rowHeight });
+        auto side = [&](float x, float tableX) {
+            BarterLayout::Side side;
+            side.header = { x, headerY, sideWidth, rowHeight };
+            side.filters = { x, filterY, sideWidth, filterHeight };
+            side.list = { x, listY, sideWidth, listHeight };
+            side.totals = { x, buttonY, sideWidth, buttonHeight };
+            side.tableTitle = { tableX, headerY, unit, rowHeight };
+            side.tableSum = { tableX, filterY, unit, filterHeight };
+            side.table = { tableX, listY, unit, listHeight };
+            return side;
+        };
+        layout.player = side(playerX, offerX);
+        layout.barterer = side(bartererX, requestX);
+        layout.button = { offerX, buttonY, requestX + unit - offerX, buttonHeight };
+        return layout;
+    }
 
-        float nameSize = ui.dp(tall ? 16.0f : 14.0f);
-        std::u32string bartererName = muiDecodeGameText(objectGetName(view.barterer));
-        if (!view.partyMemberBarter) {
-            bartererName += U"  $" + number(itemGetTotalCaps(view.barterer));
-        }
-        MuiRect nameRect = drawGauge(ui, { bartererX, headerY, sideWidth, rowHeight });
-        muiDrawTextAligned(bartererName, nameRect, muiFitTextSize(bartererName, nameRect.w, nameSize, ui.dp(9.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
+    // The trader over the player, each with the table beside the items (they
+    // are dragged sideways), the offer button at the bottom.
+    BarterLayout BarterScreen::layoutUpright(MuiContext& ui, const MuiRect& content)
+    {
+        BarterLayout layout;
+        layout.upright = true;
+        layout.sideColumns = 4;
+        layout.tableColumns = 2;
 
-        // Table titles and prices (weights when bartering with a party
-        // member), filters.
-        buildSum(ui, view, muiDecodeGameText(text(kTextYourOffer, "OFFER")), view.offerValue, { offerX, headerY, unit, rowHeight }, { offerX, filterY, unit, filterHeight });
-        buildSum(ui, view, muiDecodeGameText(text(kTextRequest, "REQUEST")), view.requestValue, { requestX, headerY, unit, rowHeight }, { requestX, filterY, unit, filterHeight });
-        muiItemFilterRow(ui, "barter.filter.player", { playerX, filterY, sideWidth, filterHeight }, &playerFilter);
-        muiItemFilterRow(ui, "barter.filter.barterer", { bartererX, filterY, sideWidth, filterHeight }, &bartererFilter);
+        float cellGap = ui.dp(4.0f);
+        float gap = ui.dp(6.0f);
+        cellSize = (content.w - gap - cellGap * (layout.sideColumns + layout.tableColumns + 2)) / (layout.sideColumns + layout.tableColumns);
+        float sideWidth = cellSize * layout.sideColumns + cellGap * (layout.sideColumns + 1);
+        float tableX = content.x + sideWidth + gap;
+        float tableWidth = content.right() - tableX;
 
-        // Lists.
-        MuiItemFilterState all;
-        lists[LIST_PLAYER] = muiInventoryItems(view.dude, playerFilter);
-        lists[LIST_PLAYER_TABLE] = muiInventoryItems(view.playerTable, all);
-        lists[LIST_BARTERER_TABLE] = muiInventoryItems(view.bartererTable, all);
-        lists[LIST_BARTERER] = muiInventoryItems(view.barterer, bartererFilter);
+        float rowHeight = ui.dp(34.0f);
+        float filterHeight = ui.dp(36.0f);
+        float totalsHeight = ui.dp(28.0f);
+        float buttonHeight = ui.dp(44.0f);
+        float sideGap = ui.dp(12.0f);
+        float height = (content.h - buttonHeight - gap - sideGap) / 2.0f;
 
-        buildList(ui, view, LIST_PLAYER, sideColumns, { playerX, listY, sideWidth, listHeight });
-        buildList(ui, view, LIST_PLAYER_TABLE, 1, { offerX, listY, unit, listHeight });
-        buildList(ui, view, LIST_BARTERER_TABLE, 1, { requestX, listY, unit, listHeight });
-        buildList(ui, view, LIST_BARTERER, sideColumns, { bartererX, listY, sideWidth, listHeight });
-
-        // Totals: player's weight and money (and of the shown category).
-        float infoSize = ui.dp(tall ? 15.0f : 12.0f);
-        int weight = objectGetInventoryWeight(view.dude);
-        int carry = critterGetStat(view.dude, STAT_CARRY_WEIGHT);
-        std::u32string playerInfo = number(weight) + U"/" + number(carry) + U"  $" + number(itemGetTotalCaps(view.dude));
-        if (playerFilter.filter != MuiItemFilter::All) {
-            playerInfo += U"  (" + number(muiItemsWeight(lists[LIST_PLAYER])) + U")";
-        }
-        drawWeight(ui, playerInfo, drawGauge(ui, { playerX, buttonY, sideWidth, buttonHeight }), infoSize, theme.text, MuiAlign::Start);
-
-        // The trader as the player: weight / carry weight (and of the shown
-        // category), at the right.
-        bool over = false;
-        std::u32string bartererInfo = muiCarriedText(view.barterer, &over);
-        if (bartererFilter.filter != MuiItemFilter::All) {
-            bartererInfo += U"  (" + number(muiItemsWeight(lists[LIST_BARTERER])) + U")";
-        }
-        drawWeight(ui, bartererInfo, drawGauge(ui, { bartererX, buttonY, sideWidth, buttonHeight }), infoSize, over ? kMuiOverLimit : theme.text, MuiAlign::End);
-
-        // Offer under both tables.
-        MuiRect offerRect = { offerX, buttonY, requestX + unit - offerX, buttonHeight };
-        if (ui.button("barter.offer.button", offerRect, muiDecodeGameText(text(kTextOffer, "OFFER")), MuiButtonStyle::Primary)) {
-            barterRequest(BarterRequest::Offer);
-        }
-
-        handleDrop(ui, view);
-        drawDragged(ui, view);
+        auto side = [&](float y) {
+            BarterLayout::Side side;
+            side.header = { content.x, y, sideWidth, rowHeight };
+            side.filters = { content.x, side.header.bottom() + gap, sideWidth, filterHeight };
+            side.totals = { content.x, y + height - totalsHeight, sideWidth, totalsHeight };
+            float listY = side.filters.bottom() + gap;
+            side.list = { content.x, listY, sideWidth, side.totals.y - gap - listY };
+            side.tableTitle = { tableX, side.header.y, tableWidth, rowHeight };
+            side.tableSum = { tableX, side.filters.y, tableWidth, filterHeight };
+            side.table = { tableX, listY, tableWidth, y + height - listY };
+            return side;
+        };
+        layout.barterer = side(content.y);
+        layout.player = side(content.y + height + sideGap);
+        layout.button = { content.x, content.bottom() - buttonHeight, content.w, buttonHeight };
+        return layout;
     }
 
     // One glass over both rows of a table's column: its title and price.

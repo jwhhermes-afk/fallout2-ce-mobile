@@ -252,8 +252,10 @@ namespace {
         // left column, the reply (the party member's stats and equipment)
         // below it, the answers (review, party member settings) at the
         // right. Tablet windows (their mockups): a wider column, the picture
-        // about 1.2 times the game's.
+        // about 1.2 times the game's. Upright: the picture, the reply and
+        // the answers one under another.
         bool tall = muiIsTallContent(ui);
+        bool upright = muiIsUprightContent(ui);
         MuiRect left;
         float headHeight;
         if (tall) {
@@ -263,6 +265,9 @@ namespace {
             // the reply's panel as wide as the picture, the rest to the
             // right.
             left.w = std::min(left.w, std::ceil(headHeight * 388.0f / 200.0f));
+        } else if (upright) {
+            left = content;
+            headHeight = std::floor(std::min(content.w * 200.0f / 388.0f, content.h * 0.3f));
         } else {
             left = { content.x, content.y, (iconColumn.right() - content.x) * 0.46f, content.h };
             headHeight = std::min(left.w * 200.0f / 388.0f, left.h * 0.6f);
@@ -270,6 +275,10 @@ namespace {
         MuiRect right = { left.right() + gap, content.y, content.right() - left.right() - gap, content.h };
         buildHead(ui, { left.x, left.y, left.w, headHeight });
         MuiRect below = { left.x, left.y + headHeight + gap, left.w, left.h - headHeight - gap };
+        if (upright) {
+            below.h = std::floor(below.h * 0.38f);
+            right = { content.x, below.bottom() + gap, content.w, content.bottom() - below.bottom() - gap };
+        }
 
         textScale = fitTextScale(ui, below, tall);
 
@@ -957,6 +966,11 @@ void muiDialogLayout(MuiContext& ui, MuiRect* content, MuiRect* tabs)
 {
     MuiRect safe = ui.safeRect().inset(ui.dp(screen_plan::kScreenMarginDp));
     float width = ui.dp(kTabColumnWidthDp);
+    if (muiIsUprightContent(ui)) {
+        *tabs = { safe.x, safe.bottom() - width, safe.w, width };
+        *content = { safe.x, safe.y, safe.w, tabs->y - ui.dp(screen_plan::kScreenTabsGapDp) - safe.y };
+        return;
+    }
     *tabs = { safe.right() - width, safe.y, width, safe.h };
     *content = { safe.x, safe.y, tabs->x - ui.dp(screen_plan::kScreenTabsGapDp) - safe.x, safe.h };
 }
@@ -1002,6 +1016,11 @@ MuiScreenFrame muiScreenFrameLayout(MuiContext& ui)
 bool muiIsTallContent(MuiContext& ui)
 {
     return muiCurrentScreenPlan().tablet;
+}
+
+bool muiIsUprightContent(MuiContext& ui)
+{
+    return muiCurrentScreenPlan().upright;
 }
 
 MuiScreenFrame muiScreenFrame(MuiContext& ui, MuiColor background, bool overTitle)
@@ -1060,9 +1079,10 @@ MuiRect muiTabsBeside(MuiContext& ui, const MuiRect& rect)
 
 int muiDialogTabs(MuiContext& ui, const MuiRect& column, MuiDialogTab active, bool barterAvailable, bool partyAvailable)
 {
-    float size = column.w;
-    float gap = ui.dp(8.0f);
-    float y = column.y;
+    bool row = column.w > column.h;
+    float size = std::min(column.w, column.h);
+    float step = size + ui.dp(8.0f);
+    MuiRect rect = { column.x, column.y, size, size };
     int result = -1;
 
     struct Tab {
@@ -1083,12 +1103,10 @@ int muiDialogTabs(MuiContext& ui, const MuiRect& column, MuiDialogTab active, bo
             continue;
         }
 
-        MuiRect rect = { column.x, y, size, size };
-        y += size + gap;
-
         if (muiTabButton(ui, tab.id, rect, tab.icon, tab.tab == active)) {
             result = static_cast<int>(tab.tab);
         }
+        (row ? rect.x : rect.y) += step;
     }
 
     return result;
@@ -1107,12 +1125,16 @@ int muiSectionList(MuiContext& ui, const std::string& idPrefix, const MuiRect& c
         ui.panel(column);
     }
     float gap = ui.dp(4.0f);
-    float height = std::min(ui.dp(roomy ? 56.0f : 46.0f), (inner.h - gap * (labels.size() - 1)) / std::max<size_t>(labels.size(), 1));
+    // Over a screen instead of beside it: keys in rows of three.
+    size_t columns = column.w > column.h ? 3 : 1;
+    size_t rows = std::max<size_t>((labels.size() + columns - 1) / columns, 1);
+    float width = (inner.w - gap * (columns - 1)) / columns;
+    float height = std::min(ui.dp(roomy ? 56.0f : 46.0f), (inner.h - gap * (rows - 1)) / rows);
     float radius = ui.dp(theme.radius);
 
     int result = selected;
     for (size_t index = 0; index < labels.size(); index++) {
-        MuiRect rect = { inner.x, inner.y + (height + gap) * index, inner.w, height };
+        MuiRect rect = { inner.x + (width + gap) * (index % columns), inner.y + (height + gap) * (index / columns), width, height };
         bool on = static_cast<int>(index) == selected;
         bool pressed;
         if (ui.touchable(idPrefix + "." + std::to_string(index), rect, &pressed) && !on) {
@@ -1175,8 +1197,9 @@ MuiGameScreenTab muiGameScreenTabs(MuiContext& ui, const MuiRect& column, const 
         { MuiGameScreenTab::Map, "map", MuiIcon::Map },
     };
 
-    float size = column.w;
-    float gap = ui.dp(8.0f);
+    bool row = column.w > column.h;
+    float size = std::min(column.w, column.h);
+    float step = size + ui.dp(8.0f);
     MuiRect rect = { column.x, column.y, size, size };
     MuiGameScreenTab result = MuiGameScreenTab::None;
 
@@ -1205,7 +1228,7 @@ MuiGameScreenTab muiGameScreenTabs(MuiContext& ui, const MuiRect& column, const 
         } else if (tab.tab == MuiGameScreenTab::Pipboy && tab.tab != active && pipboyUnavailableReason() != PipboyUnavailable::None) {
             muiDrawUnavailableOverlay(ui, rect, muiTheme().radius);
         }
-        rect.y += size + gap;
+        (row ? rect.x : rect.y) += step;
     }
 
     return result;

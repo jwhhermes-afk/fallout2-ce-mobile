@@ -92,6 +92,9 @@ void touchControlsSetDragHandler(TouchControlsDragHandler* handler);
 // if it was consumed.
 bool touchControlsHandleUiDrag(const Gesture* gesture, int dx, int dy);
 
+// The action menu is open at a place on the screen.
+bool touchControlsMenuIsOpen();
+
 // Returns screen position of the radial menu button for the given action
 // menu item (for automated tests).
 bool touchControlsGetRadialMenuItemPosition(int menuItem, int* x, int* y);

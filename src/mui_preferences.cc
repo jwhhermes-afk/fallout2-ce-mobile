@@ -30,6 +30,7 @@
 #include "mui_update.h"
 #include "platform_compat.h"
 #include "preferences.h"
+#include "screen_orientation.h"
 #include "settings.h"
 #include "svga.h"
 #include "tile.h"
@@ -189,6 +190,10 @@ namespace {
     constexpr int kTextAutosaveNote = 531;
     constexpr int kTextDialogTextSize = 541;
     constexpr int kTextDialogTextSizeNote = 542;
+    constexpr int kTextOrientation = 1010;
+    constexpr int kTextOrientationSideways = 1011;
+    constexpr int kTextOrientationUpright = 1012;
+    constexpr int kTextOrientationNote = 1013;
 
     // The port's number of quick saves (one page, the phone's config); CE's
     // own default is none.
@@ -236,6 +241,8 @@ namespace {
         bool highlightContainers;
         bool highlightCorpses;
         bool highlightHiddenItems;
+        // `ScreenOrientation`.
+        int orientation;
         int interfaceSize;
         int windows;
         int layout;
@@ -274,6 +281,7 @@ namespace {
         values.highlightContainers = settings.enhancements.highlight_containers;
         values.highlightCorpses = settings.enhancements.highlight_corpses;
         values.highlightHiddenItems = settings.enhancements.highlight_hidden_items;
+        values.orientation = screenOrientationChosen();
         values.interfaceSize = settings.touch.hud_scale;
         values.windows = settings.touch.windows;
         values.layout = settings.touch.layout;
@@ -313,6 +321,7 @@ namespace {
         values.highlightContainers = EnhancementSettings().highlight_containers;
         values.highlightCorpses = EnhancementSettings().highlight_corpses;
         values.highlightHiddenItems = EnhancementSettings().highlight_hidden_items;
+        values.orientation = SCREEN_ORIENTATION_SIDEWAYS;
         values.interfaceSize = TouchSettings().hud_scale;
         values.windows = TouchSettings().windows;
         values.layout = TouchSettings().layout;
@@ -413,6 +422,8 @@ namespace {
             settings.enhancements.highlight_containers = values.highlightContainers;
             settings.enhancements.highlight_corpses = values.highlightCorpses;
             settings.enhancements.highlight_hidden_items = values.highlightHiddenItems;
+            // The screen turns next (`screenOrientationUpdate`).
+            settings.touch.orientation = values.orientation;
             settings.touch.hud_scale = values.interfaceSize;
             settings.touch.windows = values.windows;
             settings.touch.layout = values.layout;
@@ -764,6 +775,14 @@ namespace {
         volume(kTextSpeechVolume, "Speech", &PreferenceValues::speechVolume, Sample::Speech);
 
         // Display.
+        if (screenOrientationCanChange()) {
+            Row row { Section::Display, RowKind::Choice, kTextOrientation, "Screen position", Origin::Port, kTextOrientationNote, "Auto: turns with the device" };
+            row.options = { kTextOrientationSideways, kTextOrientationUpright, kTextWindowsAuto };
+            row.optionsFromCe = true;
+            row.get = [](const Values& values) { return static_cast<float>(values.orientation); };
+            row.set = [](Values& values, float value) { values.orientation = static_cast<int>(value); };
+            rows.push_back(row);
+        }
         {
             Row row { Section::Display, RowKind::Slider, kTextBrightness, "Brightness" };
             row.minValue = 1.0f;
@@ -944,6 +963,7 @@ namespace {
         // A row's height in a list [width] wide: the label's line, its note
         // wrapped under it.
         float rowHeight(MuiContext& ui, const Row& row, float width) const;
+        bool isStacked(MuiContext& ui, const Row& row) const;
         float lineHeight(MuiContext& ui, const Row& row) const;
         float noteSize(MuiContext& ui) const;
     };
@@ -1051,6 +1071,11 @@ namespace {
         listWidth -= ui.dp(tall ? 16.0f : 12.0f);
         MuiRect list = { content.x, content.y, listWidth, content.h };
         MuiRect panel = { list.right() + gap, content.y, content.right() - list.right() - gap, content.h };
+        if (muiIsUprightContent(ui)) {
+            // The sections in two rows over their settings.
+            list = { content.x, content.y, content.w, ui.dp(108.0f) };
+            panel = { content.x, list.bottom() + gap, content.w, content.bottom() - list.bottom() - gap };
+        }
 
         // Sections, a dot where something changed.
         static const struct {
@@ -1507,8 +1532,17 @@ namespace {
         return height;
     }
 
+    // Upright: the choices under the name, over the whole width.
+    bool PreferencesScreen::isStacked(MuiContext& ui, const Row& row) const
+    {
+        return row.kind == RowKind::Choice && muiIsUprightContent(ui);
+    }
+
     float PreferencesScreen::lineHeight(MuiContext& ui, const Row& row) const
     {
+        if (isStacked(ui, row)) {
+            return ui.dp(80.0f);
+        }
         // A bit lower over a note.
         return ui.dp(tall ? 64.0f : 50.0f) - (row.noteId != -1 ? ui.dp(6.0f) : 0.0f);
     }
@@ -1553,6 +1587,11 @@ namespace {
         bool hasNote = row.noteId != -1;
         float labelTop = rect.y;
         float labelHeight = line;
+        if (isStacked(ui, row)) {
+            labelHeight = ui.dp(36.0f);
+            labelWidth = rect.w - ui.dp(8.0f);
+            control = { x, rect.y + labelHeight, labelWidth, ui.dp(36.0f) };
+        }
         if (changed(row)) {
             float dot = ui.dp(4.0f);
             muiFillCircle(x + dot, labelTop + labelHeight / 2.0f, dot, kChanged);
@@ -1573,6 +1612,10 @@ namespace {
         float badgeSize = ui.dp(tall ? 12.0f : 10.0f);
         float badgeWidth = badge.empty() ? 0.0f : muiTextWidth(badge, badgeSize) + ui.dp(10.0f);
         float labelSize = muiFitTextSize(label, labelRect.w - (badge.empty() ? 0.0f : badgeWidth + ui.dp(6.0f)), ui.dp(tall ? 16.0f : 14.0f), ui.dp(11.0f));
+        if (muiTextWidth(label, labelSize) + ui.dp(6.0f) + badgeWidth > labelRect.w + ui.dp(8.0f)) {
+            // No room for it beside the name.
+            badge.clear();
+        }
         muiDrawTextAligned(label, labelRect, labelSize, theme.text, MuiAlign::Start, MuiAlign::Center);
 
         if (!badge.empty()) {

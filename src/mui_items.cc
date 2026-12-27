@@ -65,10 +65,14 @@ void muiItemFilterRow(MuiContext& ui, const std::string& id, const MuiRect& rect
     const MuiTheme& theme = muiTheme();
     int count = static_cast<int>(MuiItemFilter::Count);
     float gap = ui.dp(3.0f);
-    float width = (rect.w - gap * (count - 1)) / count;
+    // Two rows in a place high enough for them.
+    int rows = rect.h > ui.dp(56.0f) ? 2 : 1;
+    int columns = (count + rows - 1) / rows;
+    float width = (rect.w - gap * (columns - 1)) / columns;
+    float height = (rect.h - gap * (rows - 1)) / rows;
 
     for (int index = 0; index < count; index++) {
-        MuiRect button = { rect.x + index * (width + gap), rect.y, width, rect.h };
+        MuiRect button = { rect.x + index % columns * (width + gap), rect.y + index / columns * (height + gap), width, height };
         MuiItemFilter filter = static_cast<MuiItemFilter>(index);
 
         bool pressed;

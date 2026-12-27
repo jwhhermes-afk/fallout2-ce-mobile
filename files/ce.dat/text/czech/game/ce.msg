@@ -470,6 +470,8 @@
 {1008}{}{Cestovat po mìstì}
 {1009}{}{Po mìstì lze cestovat jen tam, kde lze odpoèívat.}
 
-# Turning the screen: the main menu, the game menu.
-{1010}{}{Obrazovka na výšku}
-{1011}{}{Obrazovka na šíøku}
+# The screen's position (the settings, Display).
+{1010}{}{Poloha obrazovky}
+{1011}{}{Na šíøku}
+{1012}{}{Na výšku}
+{1013}{}{Auto: hra se otáèí s telefonem}

@@ -363,6 +363,22 @@ namespace {
             buildButtons(ui, buttons);
             return;
         }
+        float buttonHeight = ui.dp(44.0f);
+        if (muiIsUprightContent(ui)) {
+            // One under another: the characters' tabs, the picture, the
+            // stats, the story, the buttons.
+            MuiRect tabRect = { content.x, content.y, content.w, tabsHeight };
+            MuiRect pictureRect = { content.x, tabRect.bottom() + gap, content.w, std::floor(std::min(content.w / aspect, content.h * 0.22f)) };
+            MuiRect statsRect = { content.x, pictureRect.bottom() + gap, content.w, ui.dp(258.0f) };
+            MuiRect buttonRect = { content.x, content.bottom() - buttonHeight, content.w, buttonHeight };
+            float storyY = statsRect.bottom() + gap;
+            buildTabs(ui, tabRect);
+            buildPicture(ui, pictureRect);
+            buildStats(ui, greenScreen(ui, statsRect));
+            buildBio(ui, greenScreen(ui, { content.x, storyY, content.w, buttonRect.y - gap - storyY }));
+            buildButtons(ui, buttonRect);
+            return;
+        }
         float leftWidth = content.w * 0.56f;
         float pictureHeight = std::min(leftWidth / aspect, content.h - tabsHeight - minBio - gap * 2.0f);
         leftWidth = std::max(leftWidth, pictureHeight * aspect);
@@ -377,7 +393,6 @@ namespace {
         buildPicture(ui, picture);
         buildBio(ui, greenScreen(ui, bioRect));
 
-        float buttonHeight = ui.dp(44.0f);
         MuiRect buttons = { right.x, right.bottom() - buttonHeight, right.w, buttonHeight };
         buildStats(ui, greenScreen(ui, { right.x, right.y, right.w, buttons.y - gap - right.y }));
         buildButtons(ui, buttons);

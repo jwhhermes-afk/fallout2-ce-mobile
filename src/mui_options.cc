@@ -15,7 +15,6 @@
 #include "message.h"
 #include "mui_metal.h"
 #include "preferences.h"
-#include "screen_orientation.h"
 #include "scripts.h"
 #include "svga.h"
 #include "worldmap.h"
@@ -32,7 +31,7 @@ namespace {
     constexpr int kTextExit = 218;
 
     // Game menu (the game's options window): where and when at the top,
-    // continue, save, load, settings, turn the screen, exit (on the world map without save
+    // continue, save, load, settings, exit (on the world map without save
     // and load, as the game has no options there). A tap outside or back
     // continues.
     class GameMenuScreen : public MuiScreen {
@@ -42,7 +41,6 @@ namespace {
             Save,
             Load,
             Settings,
-            Turn,
             Exit,
         };
 
@@ -119,32 +117,17 @@ namespace {
             const char* fallback;
             Action action;
         };
-        MuiTurnScreenText turn = muiTurnScreenText();
         const Button allButtons[] = {
             { "menu.continue", kTextContinue, "Continue", Action::None },
             { "menu.save", kTextSaveGame, "Save game", Action::Save },
             { "menu.load", kTextLoadGame, "Load game", Action::Load },
             { "menu.settings", kTextSettings, "Settings", Action::Settings },
-            { "menu.turn", turn.textId, turn.fallback, Action::Turn },
             { "menu.exit", kTextExit, "Exit", Action::Exit },
         };
-        const Button* buttons[6];
+        const Button* buttons[5];
         int buttonCount = 0;
         for (const Button& button : allButtons) {
-            bool shown = true;
-            switch (button.action) {
-            case Action::Save:
-            case Action::Load:
-                shown = saveLoad;
-                break;
-            case Action::Turn:
-                // Not over the world map: its state is of its screen.
-                shown = saveLoad && screenOrientationCanChange();
-                break;
-            default:
-                break;
-            }
-            if (shown) {
+            if (saveLoad || (button.action != Action::Save && button.action != Action::Load)) {
                 buttons[buttonCount++] = &button;
             }
         }
@@ -239,11 +222,6 @@ std::u32string muiPlaceText(int map, int elevation, MessageList* names)
     return place;
 }
 
-MuiTurnScreenText muiTurnScreenText()
-{
-    return screenIsPortrait() ? MuiTurnScreenText { 1011, "Landscape screen" } : MuiTurnScreenText { 1010, "Portrait screen" };
-}
-
 int muiOptionsScreenRun()
 {
     return muiGameMenuRun(true, nullptr);
@@ -256,7 +234,6 @@ int muiGameMenuRun(bool saveLoad, const std::u32string* place)
 
     // As the game's window: 1 - a game was saved or loaded.
     int result = 0;
-    bool turn = false;
     while (!screen.finished) {
         sharedFpsLimiter.mark();
 
@@ -293,11 +270,6 @@ int muiGameMenuRun(bool saveLoad, const std::u32string* place)
         case GameMenuScreen::Action::Settings:
             doPreferences(false);
             break;
-        case GameMenuScreen::Action::Turn:
-            // Back in the game, to see it.
-            turn = true;
-            screen.finished = true;
-            break;
         case GameMenuScreen::Action::Exit:
             showQuitConfirmationDialog();
             break;
@@ -309,9 +281,6 @@ int muiGameMenuRun(bool saveLoad, const std::u32string* place)
     }
 
     muiRemove(&screen);
-    if (turn) {
-        screenSetPortrait(!screenIsPortrait());
-    }
     return result;
 }
 

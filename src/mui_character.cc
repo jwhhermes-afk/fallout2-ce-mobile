@@ -219,6 +219,8 @@ namespace {
         bool appearance = false;
         // Tablet windows: the roomy layout (`muiIsTallContent`).
         bool tall = false;
+        // Upright: the header in two rows, the card under the lists.
+        bool upright = false;
         // Its header's sizes (they fit the width).
         bool roomyHeader = false;
         Tab tab = Tab::Stats;
@@ -430,12 +432,20 @@ namespace {
         tall = muiIsTallContent(ui);
         float gap = ui.dp(tall ? 10.0f : 8.0f);
         float headerHeight = ui.dp(tall ? 44.0f : 32.0f);
+        upright = muiIsUprightContent(ui);
+        if (upright) {
+            headerHeight = ui.dp(36.0f) * 2.0f + ui.dp(6.0f);
+        }
         buildHeader(ui, { content.x, content.y, content.w, headerHeight });
 
         MuiRect body = { content.x, content.y + headerHeight + gap, content.w, content.h - headerHeight - gap };
         float cardWidth = tall ? std::clamp(body.w * 0.364f, ui.dp(260.0f), ui.dp(340.0f)) : std::clamp(body.w * 0.35f, ui.dp(220.0f), ui.dp(300.0f));
         MuiRect main = { body.x, body.y, body.w - cardWidth - gap, body.h };
         MuiRect cardRect = { main.right() + gap, body.y, cardWidth, body.h };
+        if (upright) {
+            main = { body.x, body.y, body.w, std::floor(body.h * 0.6f) };
+            cardRect = { body.x, main.bottom() + gap, body.w, body.bottom() - main.bottom() - gap };
+        }
 
         buildMain(ui, main);
 
@@ -641,12 +651,20 @@ namespace {
         return width;
     }
 
-    void CharacterScreen::buildHeader(MuiContext& ui, const MuiRect& rect)
+    void CharacterScreen::buildHeader(MuiContext& ui, const MuiRect& header)
     {
         const MuiTheme& theme = muiTheme();
         // Tall: the mockup's sizes while everything fits the width.
-        roomyHeader = tall && headerWidth(ui, rect.h, true) <= rect.w;
+        roomyHeader = tall && headerWidth(ui, header.h, true) <= header.w;
         float gap = ui.dp(roomyHeader ? 8.0f : 6.0f);
+        // Upright: its rows, [rect] the one being filled.
+        MuiRect rect = header;
+        if (upright) {
+            rect.h = (header.h - gap) / 2.0f;
+        }
+        MuiRect second = { header.x, header.bottom() - rect.h, header.w, rect.h };
+        float buttonWidth = ui.dp(roomyHeader ? 130.0f : (upright ? 92.0f : 110.0f));
+        MuiRect button = { rect.right() - buttonWidth, rect.y, buttonWidth, rect.h };
         float x = rect.x;
         bool tapped;
 
@@ -661,6 +679,14 @@ namespace {
                 name = characterEditorNameIsDefault() ? std::u32string() : gameText(critterGetName(gDude));
                 ui.takeTextInput();
                 beginTextInput();
+            }
+
+            // Upright the name and the gender are over the age and the points.
+            float afterName = x;
+            MuiRect nameRow = rect;
+            if (upright) {
+                rect = second;
+                x = rect.x;
             }
 
             // Age stepper.
@@ -683,7 +709,8 @@ namespace {
             // Gender toggles (on the appearance tab when there is one).
             if (!appearance) {
                 int gender = critterGetStat(gDude, STAT_GENDER);
-                x += chip(ui, "character.gender", x, rect, editorText(kEditorMale + gender), theme.text, MuiIcon::Edit, false, &tapped) + gap;
+                float width = chip(ui, "character.gender", upright ? afterName : x, nameRow, editorText(kEditorMale + gender), theme.text, MuiIcon::Edit, false, &tapped);
+                x += upright ? 0.0f : width + gap;
                 if (tapped) {
                     _gsound_red_butt_press(-1, 0);
                     characterEditorSetGender(gender == 0 ? 1 : 0);
@@ -696,9 +723,7 @@ namespace {
                 select(Item::Level, 0);
             }
 
-            float doneWidth = ui.dp(roomyHeader ? 130.0f : 110.0f);
-            MuiRect done = { rect.right() - doneWidth, rect.y, doneWidth, rect.h };
-            if (textButton(ui, "character.done", done, ceText(kTextDone, "DONE"), MuiKeyKind::Amber, true)) {
+            if (textButton(ui, "character.done", button, ceText(kTextDone, "DONE"), MuiKeyKind::Amber, true)) {
                 pending = Pending::Done;
             }
             return;
@@ -717,6 +742,11 @@ namespace {
         x += chip(ui, "character.hp", x, rect, number(hp) + U"/" + number(maxHp), theme.text, MuiIcon::HitPoints, true, &tapped) + gap;
         if (tapped) {
             select(Item::HitPoints, 0);
+        }
+
+        if (upright) {
+            rect = second;
+            x = rect.x;
         }
 
         std::u32string experience = editorText(kEditorExperience) + U" " + number(pcGetStat(PC_STAT_EXPERIENCE));
@@ -739,9 +769,7 @@ namespace {
 
         // Puts back what was changed here (the game's Cancel).
         if (characterEditorHasChanges()) {
-            float resetWidth = ui.dp(roomyHeader ? 130.0f : 110.0f);
-            MuiRect reset = { rect.right() - resetWidth, rect.y, resetWidth, rect.h };
-            if (textButton(ui, "character.reset", reset, ceText(kTextReset, "Reset"), MuiKeyKind::Dark, true)) {
+            if (textButton(ui, "character.reset", button, ceText(kTextReset, "Reset"), MuiKeyKind::Dark, true)) {
                 _gsound_red_butt_press(-1, 0);
                 characterEditorRevert();
                 perkStep = PerkStep::Closed;
@@ -1789,6 +1817,11 @@ namespace {
         MuiRect safe = ui.safeRect().inset(ui.dp(10.0f));
         float width = std::min(safe.w * 0.9f, ui.dp(760.0f));
         float height = std::min(safe.h * 0.9f, ui.dp(330.0f));
+        if (upright) {
+            // The list over the card.
+            width = safe.w - ui.dp(12.0f);
+            height = std::min(safe.h * 0.9f, ui.dp(640.0f));
+        }
         MuiRect panel = { safe.centerX() - width / 2.0f, safe.centerY() - height / 2.0f, width, height };
         // The metal goes around it, what's on it is as large as without one.
         muiDrawPlate(panel.inset(-ui.dp(6.0f)), ui.dp(1.0f), true);
@@ -1799,6 +1832,10 @@ namespace {
         float cardWidth = std::clamp(inner.w * 0.38f, ui.dp(220.0f), ui.dp(300.0f));
         MuiRect left = { inner.x, inner.y, inner.w - cardWidth - gap, inner.h };
         MuiRect cardRect = { left.right() + gap, inner.y, cardWidth, inner.h };
+        if (upright) {
+            left = { inner.x, inner.y, inner.w, std::floor((inner.h - gap) * 0.55f) };
+            cardRect = { inner.x, left.bottom() + gap, inner.w, inner.bottom() - left.bottom() - gap };
+        }
 
         // Options of this step with their cards.
         int title = kEditorPickPerk;

@@ -112,6 +112,14 @@ MuiScreenPlan muiScreenPlan(float safeWidth, float safeHeight, int windows, int 
 
     // Rule 2 (or the player's choices) in the frame's area.
     chooseLayout(&plan, plan.windowed ? window : screenContent(safeWidth, safeHeight), layout);
+
+    // Rule 3.
+    if (safeHeight > safeWidth && plan.scale < kFitScale) {
+        plan.windowed = false;
+        plan.tablet = false;
+        plan.upright = true;
+        plan.scale = std::clamp((safeWidth - kScreenMarginDp * 2.0f) / kUprightMinWidthDp, kLeastScale, 1.0f);
+    }
     return plan;
 }
 

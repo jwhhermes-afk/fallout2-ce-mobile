@@ -17,8 +17,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.Display;
 import android.view.DisplayCutout;
+import android.view.OrientationEventListener;
+import android.view.Surface;
 import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 
@@ -299,6 +303,8 @@ public class MainActivity extends SDLActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        isPaused = false;
+        updateHoldListener(true);
         UpdateManager.resumed(true);
         if (!noExit) {
             CloudSaves.gameShown(this, game);
@@ -311,6 +317,8 @@ public class MainActivity extends SDLActivity {
 
     @Override
     protected void onPause() {
+        isPaused = true;
+        updateHoldListener(false);
         watchHandler.removeCallbacks(watch);
         if (hangDialog != null) {
             hangDialog.dismiss();
@@ -449,8 +457,7 @@ public class MainActivity extends SDLActivity {
     }
 
     // SDL's choice at the start, by the window's size (the game makes it
-    // upright by its setting). Upright not upside down: the screens drawn
-    // turned are read with the phone on its side.
+    // upright by its setting).
     @Override
     public void setOrientationBis(int w, int h, boolean resizable, String hint) {
         requestOrientation(h > w);
@@ -458,6 +465,64 @@ public class MainActivity extends SDLActivity {
 
     private void requestOrientation(boolean portrait) {
         setRequestedOrientation(portrait ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    }
+
+    // How the device is held, for the game turning with it: the system
+    // doesn't turn the screen by itself, the game does when it can.
+    private OrientationEventListener holdListener;
+    private boolean holdWatched = false;
+    private boolean isPaused = true;
+    private volatile HeldOrientation held;
+
+    // Called from native code (screen_orientation.cc): whether
+    // `heldOrientation` is asked for now.
+    public void watchHold(boolean watch) {
+        runOnUiThread(() -> {
+            holdWatched = watch;
+            updateHoldListener(!isPaused);
+        });
+    }
+
+    // Called from native code (screen_orientation.cc): HeldOrientation's.
+    public int heldOrientation() {
+        HeldOrientation orientation = held;
+        return orientation != null ? orientation.current(SystemClock.uptimeMillis()) : HeldOrientation.UNKNOWN;
+    }
+
+    private void updateHoldListener(boolean shown) {
+        if (holdWatched && shown) {
+            if (holdListener == null) {
+                final HeldOrientation orientation = new HeldOrientation(isNaturallyUpright());
+                holdListener = new OrientationEventListener(this) {
+                    @Override
+                    public void onOrientationChanged(int degrees) {
+                        orientation.turned(degrees, SystemClock.uptimeMillis());
+                    }
+                };
+                held = orientation;
+            }
+            if (holdListener.canDetectOrientation()) {
+                holdListener.enable();
+            }
+        } else {
+            if (holdListener != null) {
+                holdListener.disable();
+                holdListener = null;
+            }
+            held = null;
+        }
+    }
+
+    // The sensor's degrees are from the device's natural position: a phone's
+    // is upright, a tablet's may be sideways.
+    @SuppressWarnings("deprecation") // The whole display on every version.
+    private boolean isNaturallyUpright() {
+        Display display = getWindowManager().getDefaultDisplay();
+        DisplayMetrics metrics = new DisplayMetrics();
+        display.getRealMetrics(metrics);
+        int rotation = display.getRotation();
+        boolean turned = rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270;
+        return (metrics.heightPixels >= metrics.widthPixels) != turned;
     }
 
     // Called from native code (touch.cc): the system's touch & hold delay

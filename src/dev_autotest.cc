@@ -774,7 +774,6 @@ static const char* const kDevIconNames[] = {
     "Telegram",
     "YouTube",
     "GitHub",
-    "TurnScreen",
 };
 static_assert(sizeof(kDevIconNames) / sizeof(kDevIconNames[0]) == static_cast<size_t>(MuiIcon::Count), "an icon without a name");
 

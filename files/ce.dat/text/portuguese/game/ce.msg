@@ -470,6 +470,8 @@
 {1008}{}{Mover-se pela cidade}
 {1009}{}{Só pode mover-se pela cidade onde possa descansar.}
 
-# Turning the screen: the main menu, the game menu.
-{1010}{}{Tela vertical}
-{1011}{}{Tela horizontal}
+# The screen's position (the settings, Display).
+{1010}{}{Posição da tela}
+{1011}{}{Horizontal}
+{1012}{}{Vertical}
+{1013}{}{Auto: o jogo gira com o telefone}

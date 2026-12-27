@@ -17,6 +17,8 @@ namespace fallout {
 //    to among those fitting it; none fitting,
 //    the one needing the least shrinking, as a compromise (the player may
 //    change the UI size).
+// 3. An upright screen too narrow for the layouts chosen so (a phone held
+//    upright): the upright ones on the whole screen, whatever is chosen.
 // `[touch] windows` and `[touch] layout` other than Auto decide their part.
 
 // `[touch] windows`: game screens as windows by the rule above, never,
@@ -63,6 +65,10 @@ namespace screen_plan {
     constexpr float kPhoneMinHeightDp = 300.0f;
     constexpr float kPhoneShape = 2.05f;
 
+    // The upright layouts, one part under another: the least width of the
+    // area, the tabs in a row under it.
+    constexpr float kUprightMinWidthDp = 340.0f;
+
     // A layout fits when it needs to be at most this much smaller; smaller
     // than the least, the frame isn't drawn (it squeezes instead).
     constexpr float kFitScale = 0.9f;
@@ -74,6 +80,8 @@ struct MuiScreenPlan {
     bool windowed = false;
     // The tablet's layouts (`muiIsTallContent`).
     bool tablet = false;
+    // The upright layouts (`muiIsUprightContent`), the phone's sizes.
+    bool upright = false;
     // Of the UI size's dp, for the screen's frame and all inside it.
     float scale = 1.0f;
 };

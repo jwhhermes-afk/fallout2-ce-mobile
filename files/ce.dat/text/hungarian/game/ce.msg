@@ -470,6 +470,8 @@
 {1008}{}{Utazás a városban}
 {1009}{}{A városban csak ott utazhatsz, ahol pihenni is lehet.}
 
-# Turning the screen: the main menu, the game menu.
-{1010}{}{Álló képernyõ}
-{1011}{}{Fekvõ képernyõ}
+# The screen's position (the settings, Display).
+{1010}{}{Képernyõ helyzete}
+{1011}{}{Fekvõ}
+{1012}{}{Álló}
+{1013}{}{Auto: a játék a telefonnal együtt fordul}

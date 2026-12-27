@@ -470,6 +470,8 @@
 {1008}{}{Reisen in der Stadt}
 {1009}{}{In der Stadt reisen Sie nur dort, wo Sie rasten können.}
 
-# Turning the screen: the main menu, the game menu.
-{1010}{}{Hochformat}
+# The screen's position (the settings, Display).
+{1010}{}{Bildschirmlage}
 {1011}{}{Querformat}
+{1012}{}{Hochformat}
+{1013}{}{Auto: Das Spiel dreht sich mit dem Telefon}

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 
 #include <SDL.h>
 
@@ -194,11 +193,6 @@ static float hudGetOutputScale(int* outputWidth, int* outputHeight)
     *outputWidth = 0;
     *outputHeight = 0;
     if (gSdlRenderer != nullptr && SDL_GetRendererOutputSize(gSdlRenderer, outputWidth, outputHeight) == 0 && *outputWidth > 0 && *outputHeight > 0) {
-        // While the mobile UI is drawn turned (`MuiScreen::needsWideScreen`)
-        // that is its texture's size, not the display's.
-        if (SDL_GetRenderTarget(gSdlRenderer) != nullptr) {
-            std::swap(*outputWidth, *outputHeight);
-        }
         return std::min(static_cast<float>(*outputWidth) / screenGetWidth(),
             static_cast<float>(*outputHeight) / screenGetHeight());
     }

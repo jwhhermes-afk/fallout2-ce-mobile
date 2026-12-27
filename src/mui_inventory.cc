@@ -346,6 +346,21 @@ namespace {
             float characterHeight = std::floor(right.h * 0.387f);
             buildCharacterTall(ui, view, { right.x, right.y, right.w, characterHeight });
             buildInfo(ui, view, { right.x, right.y + characterHeight + gap, right.w, right.h - characterHeight - gap });
+        } else if (muiIsUprightContent(ui)) {
+            // The filters and the bottom over the whole width; between them
+            // the items on the left (dragged sideways), the character over
+            // the summary on the right.
+            float rowHeight = ui.dp(40.0f);
+            buildHeader(ui, view, { content.x, content.y, content.w, rowHeight });
+            buildBottom(ui, { content.x, content.bottom() - rowHeight, content.w, rowHeight });
+
+            float height = content.h - (rowHeight + gap) * 2.0f;
+            MuiRect left = { content.x, content.y + rowHeight + gap, std::floor(content.w * 0.47f), height };
+            MuiRect right = { left.right() + gap, left.y, content.right() - left.right() - gap, height };
+            buildList(ui, left);
+            float characterHeight = std::floor(std::min(right.w * 1.55f, height * 0.5f));
+            buildCharacter(ui, view, { right.x, right.y, right.w, characterHeight });
+            buildInfo(ui, view, { right.x, right.y + characterHeight + gap, right.w, right.h - characterHeight - gap });
         } else {
             float leftWidth = content.w * 0.4f;
             float centerWidth = content.w * 0.27f;
@@ -541,7 +556,9 @@ namespace {
     {
         float gap = ui.dp(8.0f);
 
-        MuiRect figure = { rect.x, rect.y, rect.w * 0.58f, rect.h * 0.52f };
+        // Upright: as high as the hands under it leave.
+        float figureHeight = muiIsUprightContent(ui) ? rect.h - gap - (rect.w - gap) / 2.0f : rect.h * 0.52f;
+        MuiRect figure = { rect.x, rect.y, rect.w * 0.58f, figureHeight };
         buildFigure(ui, view, figure);
 
         float armorSize = rect.right() - figure.right() - gap;

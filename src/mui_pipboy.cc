@@ -126,6 +126,8 @@ namespace {
         bool resting = false;
         // Tablet windows: the roomy sizes (`muiIsTallContent`).
         bool tall = false;
+        // Upright: the lists over their details.
+        bool upright = false;
 
         PipboyScreen()
         {
@@ -294,6 +296,7 @@ namespace {
         MuiRect content = frame.content;
         MuiRect tabs = frame.tabs;
         tall = muiIsTallContent(ui);
+        upright = muiIsUprightContent(ui);
 
         // While resting only the stop button takes touches.
         bool interactive = ui.isInteractive;
@@ -308,7 +311,7 @@ namespace {
 
         float gap = ui.dp(tall ? 10.0f : 6.0f);
         float headerHeight = ui.dp(tall ? 40.0f : 30.0f);
-        float sectionsHeight = ui.dp(tall ? 44.0f : 34.0f);
+        float sectionsHeight = ui.dp(tall || upright ? 44.0f : 34.0f);
         buildHeader(ui, { content.x, content.y, content.w, headerHeight });
         buildSections(ui, { content.x, content.y + headerHeight + gap, content.w, sectionsHeight });
 
@@ -318,6 +321,10 @@ namespace {
         float listGap = ui.dp(tall ? 10.0f : 8.0f);
         MuiRect list = { body.x, body.y, listWidth, body.h };
         MuiRect detail = { list.right() + listGap, body.y, body.right() - list.right() - listGap, body.h };
+        if (upright) {
+            list = { body.x, body.y, body.w, std::floor(body.h * 0.4f) };
+            detail = { body.x, list.bottom() + listGap, body.w, body.bottom() - list.bottom() - listGap };
+        }
 
         switch (section) {
         case Section::Quests:

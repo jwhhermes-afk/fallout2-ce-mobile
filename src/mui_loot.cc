@@ -88,9 +88,11 @@ namespace {
         std::vector<MuiListItem> lists[SIDE_COUNT];
         // Tablet windows: the roomy sizes (`muiIsTallContent`).
         bool tall = false;
+        bool upright = false;
         MuiRect listRects[SIDE_COUNT];
         std::vector<MuiRect> partyTabRects;
 
+        bool showsPartyTabs(const LootView& view) const;
         void buildHeader(MuiContext& ui, const LootView& view, Side side, const MuiRect& rect);
         void buildPartyTabs(MuiContext& ui, const LootView& view, const MuiRect& rect);
         void buildTargetName(MuiContext& ui, const LootView& view, const MuiRect& rect);
@@ -131,7 +133,8 @@ namespace {
         const MuiRect& content = frame.content;
         const MuiRect& tabs = frame.tabs;
 
-        MuiRect back = { tabs.x, tabs.y, tabs.w, tabs.w };
+        float tabSize = std::min(tabs.w, tabs.h);
+        MuiRect back = { tabs.x, tabs.y, tabSize, tabSize };
         if (muiTabButton(ui, "loot.back", back, MuiIcon::Back, false, false) || frame.tappedOutside) {
             lootRequestClose();
         }
@@ -140,16 +143,30 @@ namespace {
         lists[SIDE_RIGHT] = muiInventoryItems(view.rightOwner, filters[SIDE_RIGHT]);
 
         tall = muiIsTallContent(ui);
-        float gap = ui.dp(12.0f);
+        // Upright the sides stay beside each other (items are dragged
+        // sideways), the party's tabs go over both, the filters and the
+        // bottom take two rows each.
+        upright = muiIsUprightContent(ui);
+        float gap = ui.dp(upright ? 8.0f : 12.0f);
         float sideWidth = (content.w - gap) / 2.0f;
         float headerHeight = ui.dp(tall ? 36.0f : 30.0f);
         float filterHeight = ui.dp(tall ? 40.0f : 30.0f);
         float bottomHeight = ui.dp(tall ? 44.0f : 34.0f);
         float rowGap = ui.dp(tall ? 8.0f : 6.0f);
+        float top = content.y;
+        if (upright) {
+            headerHeight = ui.dp(36.0f);
+            filterHeight = ui.dp(79.0f);
+            bottomHeight = ui.dp(76.0f);
+            if (showsPartyTabs(view)) {
+                buildPartyTabs(ui, view, { content.x, top, content.w, headerHeight });
+                top += headerHeight + rowGap;
+            }
+        }
 
         for (int side = 0; side < SIDE_COUNT; side++) {
             float x = content.x + side * (sideWidth + gap);
-            float y = content.y;
+            float y = top;
             buildHeader(ui, view, static_cast<Side>(side), { x, y, sideWidth, headerHeight });
             y += headerHeight + rowGap;
 
@@ -166,6 +183,13 @@ namespace {
         drawDragged(ui);
     }
 
+    // Upright: the party's tabs are over both sides (not while a container of
+    // the side they switch is open).
+    bool LootScreen::showsPartyTabs(const LootView& view) const
+    {
+        return view.party.size() > 1 && (view.partySwitchesTarget ? view.rightContainer : view.leftContainer) == nullptr;
+    }
+
     // Left: party tabs or the looter's name; right: what is looted. An open
     // container replaces them with a way back.
     void LootScreen::buildHeader(MuiContext& ui, const LootView& view, Side side, const MuiRect& rect)
@@ -178,7 +202,7 @@ namespace {
         }
 
         bool tabsHere = view.party.size() > 1 && (side == SIDE_RIGHT) == view.partySwitchesTarget;
-        if (tabsHere) {
+        if (tabsHere && !upright) {
             buildPartyTabs(ui, view, rect);
         } else if (side == SIDE_LEFT) {
             std::u32string name = muiDecodeGameText(objectGetName(view.looter));
@@ -380,7 +404,10 @@ namespace {
         // The button's part of the row, the glass takes the rest.
         float buttonWidth = rect.w * 0.55f;
         MuiRect gauge = rect;
-        if (!view.steal) {
+        if (upright) {
+            // The button under the glass.
+            gauge.h = ui.dp(32.0f);
+        } else if (!view.steal) {
             gauge.w -= buttonWidth + ui.dp(4.0f);
             if (side == SIDE_RIGHT) {
                 gauge.x = rect.right() - gauge.w;
@@ -422,6 +449,9 @@ namespace {
 
         const std::vector<MuiListItem>& items = lists[side];
         MuiRect button = { side == SIDE_LEFT ? rect.right() - buttonWidth : rect.x, rect.y, buttonWidth, rect.h };
+        if (upright) {
+            button = { rect.x, rect.y + ui.dp(36.0f), rect.w, rect.h - ui.dp(36.0f) };
+        }
         bool pressed;
         if (ui.touchable(side == SIDE_LEFT ? "loot.give_all" : "loot.take_all", button, &pressed) && !items.empty()) {
             LootAction action;

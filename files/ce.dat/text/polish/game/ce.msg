@@ -470,6 +470,8 @@
 {1008}{}{Podró¿ po mieœcie}
 {1009}{}{Po mieœcie mo¿na podró¿owaæ tylko tam, gdzie mo¿na odpocz¹æ.}
 
-# Turning the screen: the main menu, the game menu.
-{1010}{}{Ekran pionowy}
-{1011}{}{Ekran poziomy}
+# The screen's position (the settings, Display).
+{1010}{}{Po³o¿enie ekranu}
+{1011}{}{Poziomo}
+{1012}{}{Pionowo}
+{1013}{}{Auto: gra obraca siê razem z telefonem}

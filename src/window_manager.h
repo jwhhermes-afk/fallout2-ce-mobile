@@ -291,6 +291,11 @@ bool windowIsValidWindowId(int win);
 // CE: The screen has another size (`screenResize`): the windows' buffers and
 // the background follow, the other windows are kept on the screen.
 bool windowManagerHandleScreenResized();
+
+// CE: Whether a window made for the screen as it is shows over the map: a
+// movie, the endings, the game's own modal windows.
+bool windowManagerHasScreenWindow();
+
 // CE: Another size for [win] at the same top left corner, its contents black.
 // For windows without buttons (the map's).
 bool windowResize(int win, int width, int height);

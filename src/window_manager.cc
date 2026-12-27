@@ -352,6 +352,17 @@ bool windowManagerHandleScreenResized()
     return true;
 }
 
+bool windowManagerHasScreenWindow()
+{
+    for (int index = 1; index < gWindowsLength; index++) {
+        WindowFlags flags = gWindows[index]->flags;
+        if ((flags & WINDOW_HIDDEN) == 0 && (flags & (WINDOW_MODAL | WINDOW_MOVE_ON_TOP)) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool windowResize(int win, int width, int height)
 {
     Window* window = windowGetWindow(win);

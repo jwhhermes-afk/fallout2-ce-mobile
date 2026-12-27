@@ -544,6 +544,11 @@ bool touchControlsHandleUiDrag(const Gesture* gesture, int dx, int dy)
     return true;
 }
 
+bool touchControlsMenuIsOpen()
+{
+    return gRadialMenu.open;
+}
+
 bool touchControlsGetRadialMenuItemPosition(int menuItem, int* x, int* y)
 {
     if (!gRadialMenu.open) {
