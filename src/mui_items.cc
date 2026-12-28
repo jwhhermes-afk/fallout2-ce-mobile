@@ -152,6 +152,13 @@ int muiItemsWeight(const std::vector<MuiListItem>& items)
     return weight;
 }
 
+void muiSortByWeight(std::vector<MuiListItem>& items)
+{
+    std::stable_sort(items.begin(), items.end(), [](const MuiListItem& a, const MuiListItem& b) {
+        return itemStackWeight(a.item, a.quantity) > itemStackWeight(b.item, b.quantity);
+    });
+}
+
 float muiItemCellSize(MuiContext& ui, bool roomy)
 {
     return ui.dp(roomy ? 88.0f : 68.0f);
@@ -296,6 +303,23 @@ void muiDrawItemCell(MuiContext& ui, const MuiRect& rect, Object* item, int quan
     }
 
     muiDrawItemAmount(ui, inner, item, quantity);
+}
+
+void muiDrawItemWeight(MuiContext& ui, const MuiRect& rect, Object* item, int quantity)
+{
+    const MuiTheme& theme = muiTheme();
+    std::u32string label = muiDecodeUtf8(std::to_string(itemStackWeight(item, quantity)).c_str());
+    float size = ui.dp(11.0f);
+    float iconSize = ui.dp(9.0f);
+    float width = muiTextWidth(label, size) + iconSize + ui.dp(7.0f);
+    MuiRect inner = ui.metal ? rect.inset(ui.dp(2.5f)) : rect;
+    MuiRect plate = { inner.x, inner.y, width, muiLineHeight(size) + ui.dp(1.0f) };
+
+    // Dark under it: the item's art reaches there.
+    muiFillRoundRect(plate, ui.dp(3.0f), muiRgb(0x07100A, 200));
+    muiDrawIcon(MuiIcon::Weight, plate.x + ui.dp(2.0f) + iconSize / 2.0f, plate.centerY(), iconSize, theme.accent);
+    MuiRect labelRect = { plate.x + iconSize + ui.dp(4.0f), plate.y, width, plate.h };
+    muiDrawTextAligned(label, labelRect, size, theme.text, MuiAlign::Start, MuiAlign::Center);
 }
 
 void muiDrawItemAmount(MuiContext& ui, const MuiRect& rect, Object* item, int quantity)

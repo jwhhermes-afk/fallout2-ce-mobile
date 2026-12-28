@@ -232,6 +232,10 @@ std::vector<MuiListItem> muiInventoryItems(Object* owner, const MuiItemFilterSta
 // Total weight of the listed items.
 int muiItemsWeight(const std::vector<MuiListItem>& items);
 
+// The heaviest first, a stack by its whole weight; equal ones keep their
+// order.
+void muiSortByWeight(std::vector<MuiListItem>& items);
+
 // The one item cell size of every screen's grid, px ([roomy] - the tablet
 // windows' tall layouts): grids take the column count keeping their cells
 // nearest it (`muiItemColumns`).
@@ -273,6 +277,9 @@ void muiDrawItemAmount(MuiContext& ui, const MuiRect& rect, Object* item, int qu
 // are (`itemStackAmount`: ammo in rounds, always, as the game shows), at the
 // top right [price] (barter: of one in the deal; < 0: not shown).
 void muiDrawItemCell(MuiContext& ui, const MuiRect& rect, Object* item, int quantity, bool pressed, int price = -1);
+
+// Weight of the whole stack at the top left of its cell.
+void muiDrawItemWeight(MuiContext& ui, const MuiRect& rect, Object* item, int quantity);
 
 // The dragged item under the finger: its cell ([quantity] of its stack) and,
 // above, its name with how many the least part that moves is (one, ammo's

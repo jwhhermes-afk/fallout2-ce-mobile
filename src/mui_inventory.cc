@@ -83,6 +83,16 @@ namespace {
         }
     }
 
+    // Sort mark: lines getting shorter downwards, the heaviest first.
+    void drawSortMark(float x, float y, float size, float thickness, MuiColor color)
+    {
+        constexpr float kLengths[] = { 1.0f, 0.65f, 0.3f };
+        for (int line = 0; line < 3; line++) {
+            float lineY = y + (line - 1) * size * 0.34f;
+            muiDrawPolyline({ { x - size / 2.0f, lineY }, { x - size / 2.0f + size * kLengths[line], lineY } }, thickness, color);
+        }
+    }
+
     // Texts in `game\ce.msg`.
     constexpr int kTextDrop = 147;
     constexpr int kTextDropAll = 156;
@@ -170,6 +180,9 @@ namespace {
         // Its info's rows, dp (`kInfoRowSteps`).
         float infoRowDp = 0.0f;
         MuiItemFilterState filter;
+        // The heaviest first (whole stacks), their weights on the cells. Kept
+        // until the game is closed.
+        bool sortByWeight = false;
         Object* selected = nullptr;
         unsigned int examinedVersion = 0;
         unsigned int dropAllTime = 0;
@@ -302,6 +315,9 @@ namespace {
         }
 
         items = muiInventoryItems(view.listOwner, view.container != nullptr ? MuiItemFilterState() : filter);
+        if (sortByWeight) {
+            muiSortByWeight(items);
+        }
 
         // Selected item is gone (dropped, used up).
         if (selected != nullptr && selected != view.leftHand && selected != view.rightHand && selected != view.armor) {
@@ -482,6 +498,9 @@ namespace {
             }
 
             muiDrawItemCell(ui, cellRect, item, items[index].quantity, pressed || item == selected);
+            if (sortByWeight) {
+                muiDrawItemWeight(ui, cellRect, item, items[index].quantity);
+            }
             drawFlash(ui, cellRect, flash.target == FlashTarget::Item && flash.item == item);
 
             // What dropping the dragged item here does: load ammo, put into
@@ -502,7 +521,8 @@ namespace {
         muiPopClip();
     }
 
-    // Weight of the shown items, "Drop all" of them.
+    // Weight of the shown items (tap sorts them by it, the next one brings the
+    // game's order back), "Drop all" of them.
     void InventoryScreen::buildBottom(MuiContext& ui, const MuiRect& rect)
     {
         const MuiTheme& theme = muiTheme();
@@ -511,11 +531,25 @@ namespace {
         // items weigh (the total with what is worn and held is on the right).
         MuiRect button = { rect.right() - rect.w * 0.55f, rect.y, rect.w * 0.55f, rect.h };
         MuiRect gauge = { rect.x, rect.y, button.x - ui.dp(8.0f) - rect.x, rect.h };
-        muiDrawGlass(gauge.inset(0.0f, ui.dp(2.0f)), ui.dp(1.0f), ui.dp(5.0f));
+        bool sortPressed;
+        if (ui.touchable("inventory.sort_weight", gauge, &sortPressed)) {
+            sortByWeight = !sortByWeight;
+            ui.setScroll("inventory.list", 0.0f);
+        }
+
+        MuiKeyState sortState;
+        sortState.pressed = sortPressed;
+        sortState.lit = sortByWeight;
+        float sortOffset;
+        muiDrawTextKey(gauge, ui.dp(1.0f), sortState, &sortOffset);
+        float gaugeY = gauge.centerY() + sortOffset;
         float iconSize = ui.dp(tall ? 20.0f : 15.0f);
-        drawIcon(MuiIcon::Weight, gauge.x + iconSize / 2.0f + ui.dp(8.0f), gauge.centerY(), iconSize, theme.accent);
-        MuiRect weightRect = { gauge.x + iconSize + ui.dp(14.0f), gauge.y, gauge.w - iconSize - ui.dp(18.0f), gauge.h };
-        muiDrawTextAligned(number(muiItemsWeight(items)), weightRect, ui.dp(tall ? 17.0f : 14.0f), theme.text, MuiAlign::Start, MuiAlign::Center);
+        drawIcon(MuiIcon::Weight, gauge.x + iconSize / 2.0f + ui.dp(8.0f), gaugeY, iconSize, theme.accent);
+        float markSize = ui.dp(tall ? 18.0f : 14.0f);
+        drawSortMark(gauge.right() - ui.dp(9.0f) - markSize / 2.0f, gaugeY, markSize, ui.dp(2.0f), sortByWeight ? theme.text : theme.accent);
+        MuiRect weightRect = { gauge.x + iconSize + ui.dp(14.0f), gauge.y + sortOffset, gauge.w - iconSize - markSize - ui.dp(27.0f), gauge.h };
+        std::u32string weightText = number(muiItemsWeight(items));
+        muiDrawTextAligned(weightText, weightRect, muiFitTextSize(weightText, weightRect.w, ui.dp(tall ? 17.0f : 14.0f), ui.dp(10.0f)), theme.text, MuiAlign::Start, MuiAlign::Center);
 
         bool confirming = dropAllTime != 0 && ui.now - dropAllTime < kConfirmMs;
         bool pressed;
