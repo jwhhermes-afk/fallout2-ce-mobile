@@ -305,7 +305,16 @@ void muiDrawItemCell(MuiContext& ui, const MuiRect& rect, Object* item, int quan
     muiDrawItemAmount(ui, inner, item, quantity);
 }
 
-void muiDrawItemWeight(MuiContext& ui, const MuiRect& rect, Object* item, int quantity)
+void muiDrawSortMark(float x, float y, float size, float thickness, MuiColor color)
+{
+    constexpr float kLengths[] = { 1.0f, 0.65f, 0.3f };
+    for (int line = 0; line < 3; line++) {
+        float lineY = y + (line - 1) * size * 0.34f;
+        muiDrawPolyline({ { x - size / 2.0f, lineY }, { x - size / 2.0f + size * kLengths[line], lineY } }, thickness, color);
+    }
+}
+
+void muiDrawItemWeight(MuiContext& ui, const MuiRect& rect, Object* item, int quantity, bool atBottom)
 {
     const MuiTheme& theme = muiTheme();
     std::u32string label = muiDecodeUtf8(std::to_string(itemStackWeight(item, quantity)).c_str());
@@ -313,7 +322,8 @@ void muiDrawItemWeight(MuiContext& ui, const MuiRect& rect, Object* item, int qu
     float iconSize = ui.dp(9.0f);
     float width = muiTextWidth(label, size) + iconSize + ui.dp(7.0f);
     MuiRect inner = ui.metal ? rect.inset(ui.dp(2.5f)) : rect;
-    MuiRect plate = { inner.x, inner.y, width, muiLineHeight(size) + ui.dp(1.0f) };
+    float height = muiLineHeight(size) + ui.dp(1.0f);
+    MuiRect plate = { inner.x, atBottom ? inner.bottom() - height : inner.y, width, height };
 
     // Dark under it: the item's art reaches there.
     muiFillRoundRect(plate, ui.dp(3.0f), muiRgb(0x07100A, 200));

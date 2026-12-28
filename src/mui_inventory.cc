@@ -83,16 +83,6 @@ namespace {
         }
     }
 
-    // Sort mark: lines getting shorter downwards, the heaviest first.
-    void drawSortMark(float x, float y, float size, float thickness, MuiColor color)
-    {
-        constexpr float kLengths[] = { 1.0f, 0.65f, 0.3f };
-        for (int line = 0; line < 3; line++) {
-            float lineY = y + (line - 1) * size * 0.34f;
-            muiDrawPolyline({ { x - size / 2.0f, lineY }, { x - size / 2.0f + size * kLengths[line], lineY } }, thickness, color);
-        }
-    }
-
     // Texts in `game\ce.msg`.
     constexpr int kTextDrop = 147;
     constexpr int kTextDropAll = 156;
@@ -546,7 +536,7 @@ namespace {
         float iconSize = ui.dp(tall ? 20.0f : 15.0f);
         drawIcon(MuiIcon::Weight, gauge.x + iconSize / 2.0f + ui.dp(8.0f), gaugeY, iconSize, theme.accent);
         float markSize = ui.dp(tall ? 18.0f : 14.0f);
-        drawSortMark(gauge.right() - ui.dp(9.0f) - markSize / 2.0f, gaugeY, markSize, ui.dp(2.0f), sortByWeight ? theme.text : theme.accent);
+        muiDrawSortMark(gauge.right() - ui.dp(9.0f) - markSize / 2.0f, gaugeY, markSize, ui.dp(2.0f), sortByWeight ? theme.text : theme.accent);
         MuiRect weightRect = { gauge.x + iconSize + ui.dp(14.0f), gauge.y + sortOffset, gauge.w - iconSize - markSize - ui.dp(27.0f), gauge.h };
         std::u32string weightText = number(muiItemsWeight(items));
         muiDrawTextAligned(weightText, weightRect, muiFitTextSize(weightText, weightRect.w, ui.dp(tall ? 17.0f : 14.0f), ui.dp(10.0f)), theme.text, MuiAlign::Start, MuiAlign::Center);

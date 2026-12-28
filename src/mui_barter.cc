@@ -79,6 +79,10 @@ namespace {
     public:
         MuiItemFilterState playerFilter;
         MuiItemFilterState bartererFilter;
+        // A side's items sorted by weight, the heaviest first (whole stacks),
+        // their weights on the cells. Kept until the game is closed.
+        bool playerSorted = false;
+        bool bartererSorted = false;
         bool wasActive = false;
 
         std::vector<MuiListItem> lists[LIST_COUNT];
@@ -133,6 +137,7 @@ namespace {
         BarterLayout layoutUpright(MuiContext& ui, const MuiRect& content);
         void buildSum(MuiContext& ui, const BarterView& view, const std::u32string& title, int value, const MuiRect& header, const MuiRect& sum);
         void buildList(MuiContext& ui, const BarterView& view, int list, int columns, const MuiRect& rect);
+        MuiRect buildTotalsKey(MuiContext& ui, const std::string& id, const MuiRect& rect, int list, bool* sorted);
         void buildPartyTabs(MuiContext& ui, const BarterView& view, const MuiRect& rect);
         void handleTap(int list, Object* item);
         void openActionMenu(MuiContext& ui, int list, Object* item);
@@ -150,14 +155,6 @@ namespace {
     std::u32string number(int value)
     {
         return muiDecodeUtf8(std::to_string(value).c_str());
-    }
-
-    // Glass for a line of text on the metal; what the text gets of it is
-    // returned. A little lower than [rect], as the keys beside it.
-    MuiRect drawGauge(MuiContext& ui, const MuiRect& rect)
-    {
-        muiDrawGlass(rect.inset(0.0f, ui.dp(1.0f)), ui.dp(1.0f), ui.dp(5.0f));
-        return rect.inset(ui.dp(8.0f), 0.0f);
     }
 
     // [text] after the weight icon, as the other screens show weight: at the
@@ -237,6 +234,12 @@ namespace {
         lists[LIST_PLAYER_TABLE] = muiInventoryItems(view.playerTable, all);
         lists[LIST_BARTERER_TABLE] = muiInventoryItems(view.bartererTable, all);
         lists[LIST_BARTERER] = muiInventoryItems(view.barterer, bartererFilter);
+        if (playerSorted) {
+            muiSortByWeight(lists[LIST_PLAYER]);
+        }
+        if (bartererSorted) {
+            muiSortByWeight(lists[LIST_BARTERER]);
+        }
 
         buildList(ui, view, LIST_PLAYER, layout.sideColumns, player.list);
         buildList(ui, view, LIST_PLAYER_TABLE, layout.tableColumns, player.table);
@@ -251,7 +254,7 @@ namespace {
         if (playerFilter.filter != MuiItemFilter::All) {
             playerInfo += U"  (" + number(muiItemsWeight(lists[LIST_PLAYER])) + U")";
         }
-        drawWeight(ui, playerInfo, drawGauge(ui, player.totals), infoSize, theme.text, MuiAlign::Start, muiCarriedRatio(view.dude));
+        drawWeight(ui, playerInfo, buildTotalsKey(ui, "barter.sort.player", player.totals, LIST_PLAYER, &playerSorted), infoSize, theme.text, MuiAlign::Start, muiCarriedRatio(view.dude));
 
         // The trader as the player: weight / carry weight (and of the shown
         // category), at the right.
@@ -260,7 +263,7 @@ namespace {
         if (bartererFilter.filter != MuiItemFilter::All) {
             bartererInfo += U"  (" + number(muiItemsWeight(lists[LIST_BARTERER])) + U")";
         }
-        drawWeight(ui, bartererInfo, drawGauge(ui, barterer.totals), infoSize, over ? kMuiOverLimit : theme.text, layout.upright ? MuiAlign::Start : MuiAlign::End, muiCarriedRatio(view.barterer));
+        drawWeight(ui, bartererInfo, buildTotalsKey(ui, "barter.sort.barterer", barterer.totals, LIST_BARTERER, &bartererSorted), infoSize, over ? kMuiOverLimit : theme.text, layout.upright ? MuiAlign::Start : MuiAlign::End, muiCarriedRatio(view.barterer));
 
         if (ui.button("barter.offer.button", layout.button, muiDecodeGameText(text(kTextOffer, "OFFER")), MuiButtonStyle::Primary)) {
             barterRequest(BarterRequest::Offer);
@@ -389,6 +392,29 @@ namespace {
         }
     }
 
+    // Key under a side's weight: sorts its [list] by weight, the next tap brings
+    // the game's order back. What the text gets of it is returned.
+    MuiRect BarterScreen::buildTotalsKey(MuiContext& ui, const std::string& id, const MuiRect& rect, int list, bool* sorted)
+    {
+        const MuiTheme& theme = muiTheme();
+        bool pressed;
+        if (ui.touchable(id, rect, &pressed)) {
+            *sorted = !*sorted;
+            ui.setScroll(kListIds[list], 0.0f);
+        }
+
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.lit = *sorted;
+        float offset;
+        muiDrawTextKey(rect, ui.dp(1.0f), state, &offset);
+
+        float markSize = ui.dp(tall ? 18.0f : 14.0f);
+        float padding = ui.dp(9.0f);
+        muiDrawSortMark(rect.right() - padding - markSize / 2.0f, rect.centerY() + offset, markSize, ui.dp(2.0f), *sorted ? theme.text : theme.accent);
+        return { rect.x + padding, rect.y + offset, rect.w - markSize - padding * 3.0f, rect.h };
+    }
+
     void BarterScreen::buildPartyTabs(MuiContext& ui, const BarterView& view, const MuiRect& rect)
     {
         const MuiTheme& theme = muiTheme();
@@ -515,6 +541,10 @@ namespace {
                 price = barterGetItemPrice(items[index].item, 1, playerSide);
             }
             muiDrawItemCell(ui, cellRect, items[index].item, items[index].quantity, pressed, price);
+            // Not on money: it weighs nothing and its sum takes the place.
+            if (((list == LIST_PLAYER && playerSorted) || (list == LIST_BARTERER && bartererSorted)) && ProtoId(items[index].item) != ItemProtoTypeId::Money) {
+                muiDrawItemWeight(ui, cellRect, items[index].item, items[index].quantity, true);
+            }
 
             if (tapped && !scrolling) {
                 handleTap(list, items[index].item);

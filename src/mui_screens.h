@@ -278,8 +278,13 @@ void muiDrawItemAmount(MuiContext& ui, const MuiRect& rect, Object* item, int qu
 // top right [price] (barter: of one in the deal; < 0: not shown).
 void muiDrawItemCell(MuiContext& ui, const MuiRect& rect, Object* item, int quantity, bool pressed, int price = -1);
 
-// Weight of the whole stack at the top left of its cell.
-void muiDrawItemWeight(MuiContext& ui, const MuiRect& rect, Object* item, int quantity);
+// Weight of the whole stack at the top left of its cell, or at the bottom left
+// (the prices are at the top).
+void muiDrawItemWeight(MuiContext& ui, const MuiRect& rect, Object* item, int quantity, bool atBottom = false);
+
+// Sort mark centered at ([x], [y]): lines getting shorter downwards, the
+// heaviest first.
+void muiDrawSortMark(float x, float y, float size, float thickness, MuiColor color);
 
 // The dragged item under the finger: its cell ([quantity] of its stack) and,
 // above, its name with how many the least part that moves is (one, ammo's
