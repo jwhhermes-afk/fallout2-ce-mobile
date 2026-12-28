@@ -464,6 +464,8 @@
 {1005}{}{akèní body}
 {1006}{}{potøebná síla}
 {1007}{}{váha}
+# Looking at ammo: "5mm JHP, caliber 5mm".
+{1014}{}{ráže}
 
 # The map screen: the town map, to go to another place in town;
 # 1009: not now.

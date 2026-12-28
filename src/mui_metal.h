@@ -4,6 +4,8 @@
 #include "mui_draw.h"
 #include "mui_icons.h"
 
+#include <string>
+
 namespace fallout {
 
 // The mobile UI's worn metal look: plates with screws, raised keys in dark
@@ -117,6 +119,65 @@ void muiDrawThinScreen(const MuiRect& rect, float dp);
 // its ends.
 inline constexpr float kMuiNameplatePadding = 14.0f;
 void muiDrawNameplate(const MuiRect& rect, float dp, MuiColor* text, MuiColor* dim = nullptr);
+
+// Parts of an old device, cut by tools/pipboy/slice_parts.py and
+// slice_parts_2.py.
+
+// Round red button in a metal ring, pushed in or not.
+void muiDrawPushButton(float x, float y, float radius, float dp, bool pressed);
+
+// Window with number drums [height] high: every digit of [text] is on a drum
+// (at least two of them), dots and colons are between them.
+float muiCounterWidth(const std::u32string& text, float height);
+// Color of the digits.
+inline constexpr MuiColor kMuiCounterInk = muiRgb(0xF0E7C8);
+void muiDrawCounter(float x, float y, float height, float dp, const std::u32string& text, MuiColor ink = kMuiCounterInk);
+
+// Round bulbs in a thin metal rim.
+enum class MuiBulb {
+    Off,
+    Green,
+    Amber,
+    Red,
+};
+void muiDrawBulb(float x, float y, float radius, MuiBulb bulb);
+
+// Gauge with a needle at [ratio] (0-1, a little further when it's more);
+// [frame] - in a wide ring with screws.
+void muiDrawDial(float x, float y, float radius, float ratio, bool frame);
+
+// Round knob with a mark, turned to [ratio] (0-1).
+void muiDrawKnob(float x, float y, float radius, float ratio);
+
+// Glass tube in metal ends, filled with light up to [ratio] (0-1).
+void muiDrawTube(const MuiRect& rect, float dp, float ratio);
+
+// Metal tray for an item on a green screen.
+void muiDrawTray(const MuiRect& rect, float dp, bool lit);
+
+// Data disk; what is written on its label (may be empty).
+inline constexpr float kMuiDiskRatio = 190.0f / 128.0f;
+void muiDrawDisk(const MuiRect& rect, const std::u32string& label);
+
+// Radio valve, [height] high, standing on [bottom].
+inline constexpr float kMuiValveRatio = 135.0f / 200.0f;
+void muiDrawValve(float x, float bottom, float height, bool on);
+
+// Paper label on sticky tape and black plastic tape under a name; the color
+// to write on them with is returned.
+MuiColor muiDrawPaper(const MuiRect& rect, float dp);
+MuiColor muiDrawTape(const MuiRect& rect, float dp);
+
+// Speaker grille; width to height of the picture. Nothing is drawn without
+// pictures for this and the ones below: they are only decoration.
+inline constexpr float kMuiSpeakerRatio = 479.0f / 280.0f;
+void muiDrawSpeaker(const MuiRect& rect);
+// Cable with a connector at each end, along [rect]; at least
+// `kMuiCableEnds` of its heights long.
+inline constexpr float kMuiCableEnds = 5.5f;
+void muiDrawCable(const MuiRect& rect);
+// Metal brackets on the four corners of [rect], [size] long.
+void muiDrawCorners(const MuiRect& rect, float size);
 
 // Signal lamp.
 void muiDrawLamp(float x, float y, float radius, bool on);

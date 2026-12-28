@@ -162,14 +162,18 @@ namespace {
 
     // [text] after the weight icon, as the other screens show weight: at the
     // start of [rect], centered in it or at its end. Long ones get smaller.
-    void drawWeight(MuiContext& ui, const std::u32string& text, const MuiRect& rect, float size, MuiColor color, MuiAlign horizontal)
+    // With a [ratio] a gauge instead of the icon.
+    void drawWeight(MuiContext& ui, const std::u32string& text, const MuiRect& rect, float size, MuiColor color, MuiAlign horizontal, float ratio = -1.0f)
     {
-        float iconSize = size * 1.3f;
+        bool gauge = ratio >= 0.0f;
+        float iconSize = gauge ? std::min(rect.h, ui.dp(34.0f)) : size * 1.3f;
         float gap = ui.dp(5.0f);
         size = muiFitTextSize(text, rect.w - iconSize - gap, size, ui.dp(8.0f));
         float width = iconSize + gap + muiTextWidth(text, size);
         float x = horizontal == MuiAlign::Center ? rect.centerX() - width / 2.0f : (horizontal == MuiAlign::End ? rect.right() - width : rect.x);
-        if (!muiDrawIconPicture(MuiIcon::Weight, x + iconSize / 2.0f, rect.centerY(), iconSize)) {
+        if (gauge) {
+            muiDrawDial(x + iconSize / 2.0f, rect.centerY(), iconSize / 2.0f, ratio, false);
+        } else if (!muiDrawIconPicture(MuiIcon::Weight, x + iconSize / 2.0f, rect.centerY(), iconSize)) {
             muiDrawIcon(MuiIcon::Weight, x + iconSize / 2.0f, rect.centerY(), size, color);
         }
         muiDrawTextAligned(text, { x + iconSize + gap, rect.y, width, rect.h }, size, color, MuiAlign::Start, MuiAlign::Center);
@@ -216,8 +220,9 @@ namespace {
         if (!view.partyMemberBarter) {
             bartererName += U"  $" + number(itemGetTotalCaps(view.barterer));
         }
-        MuiRect nameRect = drawGauge(ui, barterer.header);
-        muiDrawTextAligned(bartererName, nameRect, muiFitTextSize(bartererName, nameRect.w, nameSize, ui.dp(9.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
+        MuiColor nameColor = muiDrawTape(barterer.header, ui.dp(1.0f));
+        MuiRect nameRect = barterer.header.inset(ui.dp(10.0f), 0.0f);
+        muiDrawTextAligned(bartererName, nameRect, muiFitTextSize(bartererName, nameRect.w, nameSize, ui.dp(9.0f)), nameColor, MuiAlign::Start, MuiAlign::Center);
 
         // Table titles and prices (weights when bartering with a party
         // member), filters.
@@ -246,7 +251,7 @@ namespace {
         if (playerFilter.filter != MuiItemFilter::All) {
             playerInfo += U"  (" + number(muiItemsWeight(lists[LIST_PLAYER])) + U")";
         }
-        drawWeight(ui, playerInfo, drawGauge(ui, player.totals), infoSize, theme.text, MuiAlign::Start);
+        drawWeight(ui, playerInfo, drawGauge(ui, player.totals), infoSize, theme.text, MuiAlign::Start, muiCarriedRatio(view.dude));
 
         // The trader as the player: weight / carry weight (and of the shown
         // category), at the right.
@@ -255,7 +260,7 @@ namespace {
         if (bartererFilter.filter != MuiItemFilter::All) {
             bartererInfo += U"  (" + number(muiItemsWeight(lists[LIST_BARTERER])) + U")";
         }
-        drawWeight(ui, bartererInfo, drawGauge(ui, barterer.totals), infoSize, over ? kMuiOverLimit : theme.text, layout.upright ? MuiAlign::Start : MuiAlign::End);
+        drawWeight(ui, bartererInfo, drawGauge(ui, barterer.totals), infoSize, over ? kMuiOverLimit : theme.text, layout.upright ? MuiAlign::Start : MuiAlign::End, muiCarriedRatio(view.barterer));
 
         if (ui.button("barter.offer.button", layout.button, muiDecodeGameText(text(kTextOffer, "OFFER")), MuiButtonStyle::Primary)) {
             barterRequest(BarterRequest::Offer);
@@ -391,7 +396,8 @@ namespace {
 
         // Only the player: just the name.
         if (view.party.size() <= 1) {
-            muiDrawTextAligned(muiDecodeGameText(objectGetName(view.dude)), drawGauge(ui, rect), ui.dp(tall ? 16.0f : 14.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
+            MuiColor color = muiDrawTape(rect, ui.dp(1.0f));
+            muiDrawTextAligned(muiDecodeGameText(objectGetName(view.dude)), rect.inset(ui.dp(10.0f), 0.0f), ui.dp(tall ? 16.0f : 14.0f), color, MuiAlign::Start, MuiAlign::Center);
             return;
         }
 

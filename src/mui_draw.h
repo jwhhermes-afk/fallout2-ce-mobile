@@ -168,6 +168,10 @@ struct MuiNinePatch {
 // (smaller when they don't fit). false - no such picture, nothing is drawn.
 bool muiDrawNinePatch(const MuiNinePatch& patch, const MuiRect& rect, float scale, MuiColor tint = { 255, 255, 255, 255 });
 
+// The whole picture over [rect], turned by [degrees] clockwise around the
+// point [pivotX], [pivotY] (0-1 of [rect]). false as above.
+bool muiDrawPictureTurned(const char* path, const MuiRect& rect, float degrees, float pivotX, float pivotY);
+
 // Fits texture of [width] x [height] into [rect] keeping aspect ratio.
 MuiRect muiFitRect(const MuiRect& rect, float width, float height);
 

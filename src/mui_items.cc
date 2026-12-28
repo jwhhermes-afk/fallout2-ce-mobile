@@ -178,6 +178,15 @@ std::u32string muiCarriedText(Object* owner, bool* over)
     return muiDecodeUtf8(text.c_str());
 }
 
+float muiCarriedRatio(Object* owner)
+{
+    if (ProtoId(owner).objectType() != OBJ_TYPE_CRITTER) {
+        return -1.0f;
+    }
+    int carry = critterGetStat(owner, STAT_CARRY_WEIGHT);
+    return carry > 0 ? static_cast<float>(objectGetInventoryWeight(owner)) / carry : -1.0f;
+}
+
 bool muiContainerVolume(Object* owner, int* used, int* capacity)
 {
     if (ProtoId(owner).objectType() != OBJ_TYPE_ITEM || itemGetType(owner) != ITEM_TYPE_CONTAINER) {
@@ -246,7 +255,7 @@ void muiDrawItemImage(MuiContext& ui, const MuiRect& rect, Object* item, bool pr
 {
     const MuiTheme& theme = muiTheme();
     if (ui.metal) {
-        muiDrawGlass(rect, ui.dp(1.0f), ui.dp(5.0f), pressed);
+        muiDrawTray(rect, ui.dp(1.0f), pressed);
     } else {
         muiFillRoundRect(rect, ui.dp(5.0f), pressed ? theme.buttonPressed : theme.button);
         muiStrokeRoundRect(rect, ui.dp(5.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
@@ -277,14 +286,16 @@ void muiDrawItemCell(MuiContext& ui, const MuiRect& rect, Object* item, int quan
     const MuiTheme& theme = muiTheme();
     muiDrawItemImage(ui, rect, item, pressed);
 
+    // Numbers inside the tray's rim.
+    MuiRect inner = ui.metal ? rect.inset(ui.dp(2.5f)) : rect;
     if (price >= 0) {
         std::string label = "$" + std::to_string(price);
         float size = ui.dp(10.0f);
-        MuiRect labelRect = { rect.x, rect.y + ui.dp(2.0f), rect.w - ui.dp(4.0f), muiLineHeight(size) };
-        muiDrawTextAligned(muiDecodeUtf8(label.c_str()), labelRect, size, theme.textDim, MuiAlign::End, MuiAlign::Start);
+        MuiRect labelRect = { inner.x, inner.y + ui.dp(2.0f), inner.w - ui.dp(4.0f), muiLineHeight(size) };
+        muiDrawTextAligned(muiDecodeUtf8(label.c_str()), labelRect, size, ui.metal ? theme.text.withAlpha(215) : theme.textDim, MuiAlign::End, MuiAlign::Start);
     }
 
-    muiDrawItemAmount(ui, rect, item, quantity);
+    muiDrawItemAmount(ui, inner, item, quantity);
 }
 
 void muiDrawItemAmount(MuiContext& ui, const MuiRect& rect, Object* item, int quantity)

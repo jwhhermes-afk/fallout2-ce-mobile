@@ -233,7 +233,7 @@ namespace {
 
         void buildTabs(MuiContext& ui, const MuiRect& list);
         void buildList(MuiContext& ui, const MuiRect& list);
-        void buildTallRow(MuiContext& ui, SlotRow& row, const MuiRect& rect, bool isSelected);
+        void buildTallRow(MuiContext& ui, SlotRow& row, int index, const MuiRect& rect, bool isSelected);
         void buildDetails(MuiContext& ui, const MuiRect& details);
         void buildDescriptionEditor(MuiContext& ui);
         void buildLoadingPlate(MuiContext& ui);
@@ -546,6 +546,7 @@ namespace {
         float offset = ui.scroll("loadsave.slots", scrollArea, rows.size() * rowHeight);
 
         float numberWidth = ui.dp(31.0f);
+        float diskHeight = ui.dp(25.0f);
         float badgeWidth = ui.dp(43.0f);
         int count = static_cast<int>(rows.size()) + (hasNewRow ? 1 : 0);
         for (int index = 0; index < count; index++) {
@@ -578,7 +579,7 @@ namespace {
             float textWidth = rect.right() - textX - ui.dp(5.0f);
 
             if (tall && !isNew) {
-                buildTallRow(ui, rows[rowIndex], rect, slot == selected);
+                buildTallRow(ui, rows[rowIndex], rowIndex, rect, slot == selected);
                 muiPopClip();
                 continue;
             }
@@ -589,7 +590,8 @@ namespace {
                 state.lit = selected == slot;
                 float keyOffset;
                 muiDrawTextKey(rect, ui.dp(1.0f), state, &keyOffset);
-                std::u32string title = U"+ " + text(kTextNewSave, "New save");
+                muiDrawDisk({ rect.x + ui.dp(6.0f), rect.centerY() - diskHeight * 0.45f + keyOffset, diskHeight * 0.9f * kMuiDiskRatio, diskHeight * 0.9f }, U"+");
+                std::u32string title = text(kTextNewSave, "New save");
                 muiDrawTextAligned(title, { textX, rect.y + keyOffset, textWidth, rect.h }, muiFitTextSize(title, textWidth, ui.dp(15.0f), ui.dp(11.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
                 muiPopClip();
                 continue;
@@ -597,9 +599,9 @@ namespace {
 
             const MobileSaveSlotInfo& info = rows[rowIndex].info;
 
-            // Position in the list, newest first.
+            // Position in the list, newest first, on the disk's label.
             std::string number = std::to_string(rowIndex + 1);
-            muiDrawTextAligned(muiDecodeUtf8(number.c_str()), { rect.x + ui.dp(4.0f), rect.y, numberWidth, rect.h }, ui.dp(12.0f), theme.textDim, MuiAlign::End, MuiAlign::Center);
+            muiDrawDisk({ rect.x + ui.dp(2.0f), rect.centerY() - diskHeight / 2.0f, diskHeight * kMuiDiskRatio, diskHeight }, muiDecodeUtf8(number.c_str()));
 
             float badgeRight = rect.right() - ui.dp(2.0f);
             if (std::u32string kind = kindOf(slot); !kind.empty()) {
@@ -638,7 +640,7 @@ namespace {
     // Tall layout's row: the save's thumbnail, its title, where, when in
     // the game; quick saves and saves of other game files marked at the
     // right.
-    void LoadSaveScreen::buildTallRow(MuiContext& ui, SlotRow& row, const MuiRect& rect, bool isSelected)
+    void LoadSaveScreen::buildTallRow(MuiContext& ui, SlotRow& row, int index, const MuiRect& rect, bool isSelected)
     {
         const MuiTheme& theme = muiTheme();
         const MobileSaveSlotInfo& info = row.info;
@@ -658,6 +660,11 @@ namespace {
             muiDrawTextureCover(texture, thumbnail.inset(ui.dp(1.0f)));
         }
         muiStrokeRoundRect(thumbnail, ui.dp(4.0f), ui.dp(1.0f), theme.panelBorder);
+
+        // Its disk over the picture's corner.
+        float diskHeight = ui.dp(27.0f);
+        float diskWidth = diskHeight * kMuiDiskRatio;
+        muiDrawDisk({ thumbnail.right() - diskWidth + ui.dp(5.0f), thumbnail.bottom() - diskHeight + ui.dp(5.0f), diskWidth, diskHeight }, muiDecodeUtf8(std::to_string(index + 1).c_str()));
 
         float textX = thumbnail.right() + ui.dp(12.0f);
         float right = rect.right() - ui.dp(8.0f);
@@ -690,10 +697,10 @@ namespace {
         }
 
         float y = rect.centerY() - lines.size() * lineHeight / 2.0f;
-        for (size_t index = 0; index < lines.size(); index++) {
-            MuiColor color = index != 0 ? theme.textDim : (!occupied ? kDanger : (isSelected ? theme.accent : theme.text));
-            float size = muiFitTextSize(lines[index].first, width, lines[index].second, ui.dp(11.0f));
-            muiDrawTextAligned(lines[index].first, { textX, y, width, lineHeight }, size, color, MuiAlign::Start, MuiAlign::Center);
+        for (size_t line = 0; line < lines.size(); line++) {
+            MuiColor color = line != 0 ? theme.textDim : (!occupied ? kDanger : (isSelected ? theme.accent : theme.text));
+            float size = muiFitTextSize(lines[line].first, width, lines[line].second, ui.dp(11.0f));
+            muiDrawTextAligned(lines[line].first, { textX, y, width, lineHeight }, size, color, MuiAlign::Start, MuiAlign::Center);
             y += lineHeight;
         }
     }

@@ -265,7 +265,7 @@ namespace {
         bool row(MuiContext& ui, const std::string& id, const MuiRect& rect, bool selected, bool* pressed, float touchRight = 0.0f);
         bool smallButton(MuiContext& ui, const std::string& id, const MuiRect& rect, MuiIcon icon, bool enabled, MuiKeyKind kind = MuiKeyKind::Cream);
         bool textButton(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, MuiKeyKind kind, bool enabled, bool lit = false);
-        float chip(MuiContext& ui, const std::string& id, float x, const MuiRect& bar, const std::u32string& text, MuiColor color, MuiIcon icon, bool hasIcon, bool* tapped);
+        float chip(MuiContext& ui, const std::string& id, float x, const MuiRect& bar, const std::u32string& text, MuiColor color, MuiIcon icon, bool hasIcon, bool* tapped, bool paper = false);
 
         void openPerkPanel();
         void choosePerk();
@@ -578,8 +578,9 @@ namespace {
         return tapped && enabled;
     }
 
-    // Chip of the header at [x]; returns its width.
-    float CharacterScreen::chip(MuiContext& ui, const std::string& id, float x, const MuiRect& bar, const std::u32string& text, MuiColor color, MuiIcon icon, bool hasIcon, bool* tapped)
+    // Chip of the header at [x], [paper] - a label stuck to the metal (the
+    // name); returns its width.
+    float CharacterScreen::chip(MuiContext& ui, const std::string& id, float x, const MuiRect& bar, const std::u32string& text, MuiColor color, MuiIcon icon, bool hasIcon, bool* tapped, bool paper)
     {
         float size = ui.dp(roomyHeader ? 16.0f : 14.0f);
         float padding = ui.dp(roomyHeader ? 14.0f : 9.0f);
@@ -593,7 +594,11 @@ namespace {
             *tapped = wasTapped;
         }
 
-        muiDrawGlass(rect, ui.dp(1.0f), ui.dp(5.0f), pressed);
+        if (paper) {
+            color = muiDrawPaper(rect, ui.dp(1.0f));
+        } else {
+            muiDrawGlass(rect, ui.dp(1.0f), ui.dp(5.0f), pressed);
+        }
 
         float cursor = rect.x + padding;
         if (hasIcon) {
@@ -672,7 +677,7 @@ namespace {
             // Name (tap edits), age, gender, character points; done at the
             // right.
             std::u32string nameText = gameText(characterEditorNameIsDefault() ? characterEditorGetText(kEditorName) : critterGetName(gDude));
-            x += chip(ui, "character.name", x, rect, nameText, theme.accent, MuiIcon::Edit, true, &tapped) + gap;
+            x += chip(ui, "character.name", x, rect, nameText, theme.accent, MuiIcon::Edit, true, &tapped, true) + gap;
             if (tapped) {
                 _gsound_red_butt_press(-1, 0);
                 nameOpen = true;
@@ -729,7 +734,7 @@ namespace {
             return;
         }
 
-        x += chip(ui, "character.name", x, rect, gameText(critterGetName(gDude)), theme.accent, MuiIcon::Edit, false, nullptr) + gap;
+        x += chip(ui, "character.name", x, rect, gameText(critterGetName(gDude)), theme.accent, MuiIcon::Edit, false, nullptr, true) + gap;
 
         x += chip(ui, "character.level", x, rect, editorText(kEditorLevel) + U" " + number(pcGetStat(PC_STAT_LEVEL)), theme.text, MuiIcon::Edit, false, &tapped) + gap;
         if (tapped) {
@@ -761,10 +766,20 @@ namespace {
 
         if (skillPointsInPlay()) {
             int skillPoints = pcGetStat(PC_STAT_UNSPENT_SKILL_POINTS);
-            chip(ui, "character.skillpoints", x, rect, editorText(kEditorSkillPoints) + U" " + number(skillPoints), skillPoints != 0 ? kNotice : theme.textDim, MuiIcon::Edit, false, &tapped);
+            x += gap + chip(ui, "character.skillpoints", x, rect, editorText(kEditorSkillPoints) + U" " + number(skillPoints), skillPoints != 0 ? kNotice : theme.textDim, MuiIcon::Edit, false, &tapped);
             if (tapped) {
                 select(Item::SkillPoints, 0);
             }
+        }
+
+        // The way to the next level in a glass tube, where there's room left.
+        float tubeRight = rect.y == button.y && characterEditorHasChanges() ? button.x - gap : rect.right();
+        int previous = pcGetExperienceForLevel(pcGetStat(PC_STAT_LEVEL));
+        if (next > previous && previous >= 0 && tubeRight - x >= ui.dp(80.0f)) {
+            float tubeHeight = rect.h * 0.72f;
+            float tubeWidth = std::min(tubeRight - x, ui.dp(260.0f));
+            float ratio = static_cast<float>(pcGetStat(PC_STAT_EXPERIENCE) - previous) / (next - previous);
+            muiDrawTube({ x, rect.centerY() - tubeHeight / 2.0f, tubeWidth, tubeHeight }, ui.dp(1.0f), ratio);
         }
 
         // Puts back what was changed here (the game's Cancel).

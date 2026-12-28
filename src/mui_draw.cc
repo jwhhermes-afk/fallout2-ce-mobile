@@ -1519,6 +1519,39 @@ bool muiDrawNinePatch(const MuiNinePatch& patch, const MuiRect& rect, float scal
     return true;
 }
 
+bool muiDrawPictureTurned(const char* path, const MuiRect& rect, float degrees, float pivotX, float pivotY)
+{
+    if (gRenderer == nullptr) {
+        return false;
+    }
+
+    const PngTexture& png = pngTexture(path);
+    if (png.levels.empty()) {
+        return false;
+    }
+
+    float angle = degrees * 3.14159265f / 180.0f;
+    float sine = std::sin(angle);
+    float cosine = std::cos(angle);
+    MuiColor tint = { 255, 255, 255, 255 };
+    auto corner = [&](float u, float v) {
+        float x = (u - pivotX) * rect.w;
+        float y = (v - pivotY) * rect.h;
+        return vertex(rect.x + pivotX * rect.w + x * cosine - y * sine, rect.y + pivotY * rect.h + x * sine + y * cosine, tint, u, v);
+    };
+
+    gVertices.clear();
+    gVertices.push_back(corner(0.0f, 0.0f));
+    gVertices.push_back(corner(1.0f, 0.0f));
+    gVertices.push_back(corner(1.0f, 1.0f));
+    gVertices.push_back(corner(0.0f, 0.0f));
+    gVertices.push_back(corner(1.0f, 1.0f));
+    gVertices.push_back(corner(0.0f, 1.0f));
+    SDL_Texture* texture = png.levels[muiMipLevel(rect.h / png.height, static_cast<int>(png.levels.size()))];
+    SDL_RenderGeometry(gRenderer, texture, gVertices.data(), static_cast<int>(gVertices.size()), nullptr, 0);
+    return true;
+}
+
 MuiRect muiFitRect(const MuiRect& rect, float width, float height)
 {
     if (width <= 0.0f || height <= 0.0f) {

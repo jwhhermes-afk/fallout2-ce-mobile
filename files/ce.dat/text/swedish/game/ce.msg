@@ -464,6 +464,8 @@
 {1005}{}{handlingspoäng}
 {1006}{}{styrka som krävs}
 {1007}{}{vikt}
+# Looking at ammo: "5mm JHP, caliber 5mm".
+{1014}{}{kaliber}
 
 # The map screen: the town map, to go to another place in town;
 # 1009: not now.

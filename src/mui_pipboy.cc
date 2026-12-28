@@ -179,7 +179,7 @@ namespace {
         bool playerButton(MuiContext& ui, const std::string& id, const MuiRect& rect, MuiIcon icon);
 
         bool row(MuiContext& ui, const std::string& id, const MuiRect& rect, bool selected);
-        void listRows(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::vector<std::u32string>& names, const std::vector<std::u32string>& details, int* selected);
+        void listRows(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::vector<std::u32string>& names, const std::vector<std::u32string>& details, int* selected, bool disks = false);
         void drawEmpty(MuiContext& ui, const MuiRect& rect, const std::u32string& text);
         void drawText(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& title, const std::vector<std::u32string>& paragraphs);
         bool restButton(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, const std::u32string& detail, bool enabled);
@@ -287,6 +287,9 @@ namespace {
         // Opaque over the map, or a window over it.
         MuiScreenFrame frame = muiScreenFrame(ui, kBackground);
 
+        // On the metal's edge, under everything else.
+        muiDrawCorners(frame.window, ui.dp(tall ? 34.0f : 28.0f));
+
         // Leaving the holodisks stops the narration.
         if (section != Section::Data && narratedHolodisk != -1) {
             pipboySoundStop();
@@ -311,7 +314,7 @@ namespace {
 
         float gap = ui.dp(tall ? 10.0f : 6.0f);
         float headerHeight = ui.dp(tall ? 40.0f : 30.0f);
-        float sectionsHeight = ui.dp(tall || upright ? 44.0f : 34.0f);
+        float sectionsHeight = ui.dp(upright ? 60.0f : (tall ? 44.0f : 34.0f));
         buildHeader(ui, { content.x, content.y, content.w, headerHeight });
         buildSections(ui, { content.x, content.y + headerHeight + gap, content.w, sectionsHeight });
 
@@ -350,33 +353,47 @@ namespace {
         ui.isInteractive = interactive;
     }
 
-    // Date, time (runs while resting), holiday greeting.
+    // Date and time on drums (the time runs while resting), holiday
+    // greeting; a cable to the speaker where there's room left.
     void PipboyScreen::buildHeader(MuiContext& ui, const MuiRect& rect)
     {
-        const MuiTheme& theme = muiTheme();
-        float size = ui.dp(tall ? 16.0f : 14.0f);
-        float padding = ui.dp(tall ? 14.0f : 9.0f);
+        float gap = ui.dp(tall ? 8.0f : 6.0f);
         float x = rect.x;
 
-        std::vector<std::pair<std::u32string, MuiColor>> chips = {
-            { dateText(), theme.accent },
-            { clockText(gameTimeGetHour()), theme.accent },
-        };
+        for (const std::u32string& text : { dateText(), clockText(gameTimeGetHour()) }) {
+            muiDrawCounter(x, rect.y, rect.h, ui.dp(1.0f), text);
+            x += muiCounterWidth(text, rect.h) + gap;
+        }
 
         const char* holiday = pipboyGetHoliday();
         if (holiday != nullptr) {
-            chips.push_back({ gameText(holiday), theme.textDim });
+            std::u32string text = gameText(holiday);
+            float padding = ui.dp(tall ? 14.0f : 9.0f);
+            float room = rect.right() - x - padding * 2.0f;
+            float size = muiFitTextSize(text, room, ui.dp(tall ? 16.0f : 14.0f), ui.dp(9.0f));
+            MuiRect chip = { x, rect.y, std::min(muiTextWidth(text, size), room) + padding * 2.0f, rect.h };
+            muiDrawGlass(chip, ui.dp(1.0f), ui.dp(5.0f));
+            muiDrawTextAligned(text, chip, size, muiTheme().textDim, MuiAlign::Center, MuiAlign::Center);
+            x += chip.w + gap;
         }
 
-        for (const auto& chip : chips) {
-            float width = muiTextWidth(chip.first, size) + padding * 2.0f;
-            MuiRect chipRect = { x, rect.y, width, rect.h };
-            muiDrawGlass(chipRect, ui.dp(1.0f), ui.dp(5.0f));
-            muiDrawTextAligned(chip.first, chipRect, size, chip.second, MuiAlign::Center, MuiAlign::Center);
-            x += width + ui.dp(tall ? 8.0f : 6.0f);
+        float speakerWidth = rect.h * kMuiSpeakerRatio;
+        MuiRect speaker = { rect.right() - speakerWidth, rect.y, speakerWidth, rect.h };
+        if (speaker.x < x) {
+            return;
         }
+
+        // Plugged into the metal on both sides.
+        float cableHeight = rect.h * 0.42f;
+        MuiRect cable = { x - gap - ui.dp(1.0f), rect.centerY() - cableHeight / 2.0f, speaker.x - x + gap + ui.dp(2.0f), cableHeight };
+        if (cable.w >= cableHeight * kMuiCableEnds) {
+            muiDrawCable(cable);
+        }
+        muiDrawSpeaker(speaker);
     }
 
+    // Red buttons with their names on glass, the chosen one pushed in and
+    // lit; the whole cell takes the touch.
     void PipboyScreen::buildSections(MuiContext& ui, const MuiRect& rect)
     {
         const struct {
@@ -397,21 +414,36 @@ namespace {
         for (int index = 0; index < count; index++) {
             labels.push_back(ceText(sections[index].text, sections[index].fallback));
         }
-        MuiTabRow tabRow = muiLayoutTabRow(rect, labels, gap, ui.dp(10.0f), ui.dp(tall ? 16.0f : 14.0f), ui.dp(10.0f));
+        // The button at the left of its name; upright, where the cells are
+        // narrow, over it.
+        float button = upright ? rect.h * 0.62f : rect.h + ui.dp(3.0f);
+        float inset = upright ? 0.0f : button * 0.88f;
+        MuiTabRow tabRow = muiLayoutTabRow(rect, labels, gap, inset + ui.dp(10.0f), ui.dp(tall ? 16.0f : 14.0f), ui.dp(10.0f));
 
         for (int index = 0; index < count; index++) {
             const MuiRect& tabRect = tabRow.cells[index];
             bool active = static_cast<int>(section) == index;
             bool pressed;
             bool tapped = ui.touchable(sections[index].id, tabRect, &pressed);
-            MuiKeyState state;
-            state.pressed = pressed;
-            state.lit = active;
-            float offset;
-            MuiColor color = muiDrawKey(tabRect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
+
+            MuiRect glass = tabRect;
+            float buttonX = tabRect.x + button / 2.0f - ui.dp(1.5f);
+            float buttonY = tabRect.centerY();
+            if (upright) {
+                glass.y += button * 0.94f;
+                glass.h -= button * 0.94f;
+                buttonX = tabRect.centerX();
+                buttonY = tabRect.y + button / 2.0f - ui.dp(1.5f);
+            } else {
+                glass = { tabRect.x + button / 2.0f, tabRect.y + ui.dp(2.0f), tabRect.w - button / 2.0f, tabRect.h - ui.dp(4.0f) };
+            }
+            muiDrawGlass(glass, ui.dp(1.0f), ui.dp(5.0f), active || pressed);
+            muiDrawPushButton(buttonX, buttonY, button / 2.0f, ui.dp(1.0f), active || pressed);
+
+            MuiRect name = { tabRect.x + inset, glass.y, tabRect.w - inset, glass.h };
             const std::u32string& label = labels[index];
-            float size = muiFitTextSize(label, tabRect.w - ui.dp(10.0f), tabRow.textSize, ui.dp(10.0f));
-            muiDrawTextAligned(label, { tabRect.x, tabRect.y + offset, tabRect.w, tabRect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+            float size = muiFitTextSize(label, name.w - ui.dp(8.0f), tabRow.textSize, ui.dp(10.0f));
+            muiDrawTextAligned(label, name, size, active || pressed ? muiTheme().accent : muiTheme().text, MuiAlign::Center, MuiAlign::Center);
 
             if (tapped && !active) {
                 _gsound_red_butt_press(-1, 0);
@@ -435,8 +467,9 @@ namespace {
         return tapped;
     }
 
-    // Scrolling list of rows with an optional detail at the right (counts).
-    void PipboyScreen::listRows(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::vector<std::u32string>& names, const std::vector<std::u32string>& details, int* selected)
+    // Scrolling list of rows with an optional detail at the right (counts),
+    // [disks] - a data disk before each name.
+    void PipboyScreen::listRows(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::vector<std::u32string>& names, const std::vector<std::u32string>& details, int* selected, bool disks)
     {
         const MuiTheme& theme = muiTheme();
         greenScreen(ui, rect);
@@ -464,8 +497,14 @@ namespace {
 
             const std::u32string& detail = index < static_cast<int>(details.size()) ? details[index] : std::u32string();
             float detailWidth = detail.empty() ? 0.0f : muiTextWidth(detail, size) + padding;
-            float textSize = muiFitTextSize(names[index], rowRect.w - padding * 2.0f - detailWidth, size, ui.dp(10.0f));
-            muiDrawTextAligned(names[index], { rowRect.x + padding, rowRect.y, rowRect.w, rowRect.h }, textSize, index == *selected ? theme.accent : theme.text, MuiAlign::Start, MuiAlign::Center);
+            float textX = rowRect.x + padding;
+            if (disks) {
+                float diskHeight = rowHeight * 0.62f;
+                muiDrawDisk({ rowRect.x + ui.dp(4.0f), rowRect.centerY() - diskHeight / 2.0f, diskHeight * kMuiDiskRatio, diskHeight }, U"");
+                textX = rowRect.x + ui.dp(11.0f) + diskHeight * kMuiDiskRatio;
+            }
+            float textSize = muiFitTextSize(names[index], rowRect.right() - padding - textX - detailWidth, size, ui.dp(10.0f));
+            muiDrawTextAligned(names[index], { textX, rowRect.y, rowRect.w, rowRect.h }, textSize, index == *selected ? theme.accent : theme.text, MuiAlign::Start, MuiAlign::Center);
             if (!detail.empty()) {
                 muiDrawTextAligned(detail, { rowRect.x, rowRect.y, rowRect.w - padding, rowRect.h }, size, theme.textDim, MuiAlign::End, MuiAlign::Center);
             }
@@ -639,7 +678,7 @@ namespace {
         for (const PipboyHolodisk& entry : holodisks) {
             names.push_back(gameText(entry.name));
         }
-        listRows(ui, "pipboy.data", list, names, {}, &holodisk);
+        listRows(ui, "pipboy.data", list, names, {}, &holodisk, true);
 
         const PipboyHolodisk& entry = holodisks[holodisk];
         resetDetail(ui, "data." + std::to_string(entry.index));
@@ -904,10 +943,20 @@ namespace {
 
         greenScreen(ui, left);
         MuiRect inner = left.inset(ui.dp(12.0f));
-        float clockSize = std::min(ui.dp(48.0f), inner.w / 4.0f);
-        float y = inner.y + ui.dp(12.0f);
-        muiDrawTextAligned(clockText(time), { inner.x, y, inner.w, muiLineHeight(clockSize) }, clockSize, theme.accent, MuiAlign::Center, MuiAlign::Start);
-        y += muiLineHeight(clockSize);
+        std::u32string clock = clockText(time);
+        // Leaves room for the lines below it and the stop button.
+        float clockRoom = inner.h - ui.dp(4.0f + 6.0f + (tall ? 34.0f + 24.0f : 30.0f + 22.0f) + 48.0f);
+        float clockHeight = std::max(ui.dp(32.0f), std::min({ ui.dp(64.0f), inner.w / 2.6f, clockRoom }));
+        float y = inner.y + ui.dp(4.0f);
+        muiDrawCounter(inner.centerX() - muiCounterWidth(clock, clockHeight) / 2.0f, y, clockHeight, ui.dp(1.0f), clock);
+        // Radio valves beside it, they glow while the time runs.
+        float valveSpace = (inner.w - muiCounterWidth(clock, clockHeight)) / 2.0f;
+        float valveHeight = std::min(clockHeight, valveSpace / kMuiValveRatio * 0.9f);
+        if (valveHeight >= ui.dp(28.0f)) {
+            muiDrawValve(inner.x + valveSpace / 2.0f, y + clockHeight, valveHeight, resting);
+            muiDrawValve(inner.right() - valveSpace / 2.0f, y + clockHeight, valveHeight, resting);
+        }
+        y += clockHeight + ui.dp(6.0f);
         muiDrawTextAligned(dateText(), { inner.x, y, inner.w, ui.dp(tall ? 22.0f : 20.0f) }, ui.dp(tall ? 16.0f : 14.0f), theme.textDim, MuiAlign::Center, MuiAlign::Start);
         y += ui.dp(tall ? 34.0f : 30.0f);
 

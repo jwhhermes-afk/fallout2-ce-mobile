@@ -4270,6 +4270,35 @@ std::string inventoryGetWeaponStatsLine(Object* critter, Object* item)
     return line;
 }
 
+// Caliber of the ammo as a labelled value, false - it isn't ammo or has none.
+static bool inventoryGetAmmoCaliber(Object* item, std::string* label, std::string* value)
+{
+    if (item == nullptr || itemGetType(item) != ITEM_TYPE_AMMO || ammoGetCaliber(item) == CALIBER_TYPE_NONE) {
+        return false;
+    }
+
+    *value = protoGetCaliberName(ammoGetCaliber(item));
+    MessageListItem messageListItem;
+    messageListItem.num = 1014;
+    *label = messageListGetItem(&gCeMessageList, &messageListItem) ? messageListItem.text : "caliber";
+    return !value->empty();
+}
+
+std::string inventoryGetAmmoNameLine(Object* item)
+{
+    if (item == nullptr || itemGetType(item) != ITEM_TYPE_AMMO) {
+        return "";
+    }
+
+    std::string line = objectGetName(item);
+    std::string label;
+    std::string caliber;
+    if (inventoryGetAmmoCaliber(item, &label, &caliber)) {
+        line += ", " + label + " " + caliber;
+    }
+    return line;
+}
+
 void inventoryGetArmorParts(Object* item, std::vector<InventoryTextPart>* parts)
 {
     parts->clear();
@@ -5285,6 +5314,12 @@ static void inventoryRunItemActionMenu(int keyCode, int inventoryWindowType, int
         break;
     case GAME_MOUSE_ACTION_MENU_ITEM_LOOK:
         if (inventoryWindowType != INVENTORY_WINDOW_TYPE_NORMAL) {
+            // CE: Which ammo it is, before what it does.
+            std::string ammoName = inventoryGetAmmoNameLine(item);
+            if (!ammoName.empty()) {
+                gInventoryPrintItemDescriptionHandler(ammoName.c_str());
+            }
+
             if (objectExamineFunc(_stack[0], item, gInventoryPrintItemDescriptionHandler) != -1) {
                 // CE: The normal inventory shows these in its info panel.
                 std::string stats = inventoryGetWeaponStatsLine(_stack[0], item);
@@ -5599,6 +5634,12 @@ void inventoryGetItemInfo(Object* item, InventoryItemInfo* info)
                 snprintf(value, sizeof(value), "%d/%d%%", armorGetDamageThreshold(item, damageTypes[index]), armorGetDamageResistance(item, damageTypes[index]));
                 info->rows.push_back({ messageListItem.text, value });
             }
+        }
+    } else if (itemType == ITEM_TYPE_AMMO) {
+        std::string label;
+        std::string caliber;
+        if (inventoryGetAmmoCaliber(item, &label, &caliber)) {
+            info->rows.push_back({ label, caliber });
         }
     }
 }

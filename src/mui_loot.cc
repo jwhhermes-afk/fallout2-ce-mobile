@@ -206,8 +206,9 @@ namespace {
             buildPartyTabs(ui, view, rect);
         } else if (side == SIDE_LEFT) {
             std::u32string name = muiDecodeGameText(objectGetName(view.looter));
-            MuiRect label = drawGauge(ui, rect);
-            muiDrawTextAligned(name, label, muiFitTextSize(name, label.w, ui.dp(tall ? 16.0f : 14.0f), ui.dp(9.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
+            MuiColor color = muiDrawTape(rect, ui.dp(1.0f));
+            MuiRect label = rect.inset(ui.dp(10.0f), 0.0f);
+            muiDrawTextAligned(name, label, muiFitTextSize(name, label.w, ui.dp(tall ? 16.0f : 14.0f), ui.dp(9.0f)), color, MuiAlign::Start, MuiAlign::Center);
         } else {
             buildTargetName(ui, view, rect);
         }
@@ -284,9 +285,10 @@ namespace {
         }
 
         std::u32string name = muiDecodeGameText(objectGetName(view.target));
-        label = drawGauge(ui, label);
+        MuiColor color = muiDrawTape(label, ui.dp(1.0f));
+        label = label.inset(ui.dp(10.0f), 0.0f);
         muiPushClip(label);
-        muiDrawTextAligned(name, label, muiFitTextSize(name, label.w, ui.dp(tall ? 16.0f : 14.0f), ui.dp(9.0f)), theme.accent, view.targetCount > 1 ? MuiAlign::Center : MuiAlign::Start, MuiAlign::Center);
+        muiDrawTextAligned(name, label, muiFitTextSize(name, label.w, ui.dp(tall ? 16.0f : 14.0f), ui.dp(9.0f)), color, view.targetCount > 1 ? MuiAlign::Center : MuiAlign::Start, MuiAlign::Center);
         muiPopClip();
     }
 
@@ -415,10 +417,24 @@ namespace {
         }
         gauge = drawGauge(ui, gauge);
 
+        // A gauge instead of the weight's icon where there's a limit (never
+        // beside the volume).
+        float load = side == SIDE_LEFT
+            ? (view.carryWeight > 0 ? static_cast<float>(view.weight) / view.carryWeight : -1.0f)
+            : muiCarriedRatio(view.rightOwner);
+        float dial = load >= 0.0f && volume.empty() ? std::min(gauge.h, ui.dp(34.0f)) : 0.0f;
+        if (dial > 0.0f) {
+            muiDrawDial(side == SIDE_LEFT ? gauge.x + dial / 2.0f - ui.dp(4.0f) : gauge.right() - dial / 2.0f + ui.dp(4.0f), gauge.centerY(), dial / 2.0f, load, false);
+            gauge.w -= dial;
+            if (side == SIDE_LEFT) {
+                gauge.x += dial;
+            }
+        }
+
         // Long numbers get smaller together with their icons.
         float unit = ui.dp(1.0f);
         auto partWidth = [&](const std::u32string& text) {
-            return text.empty() ? 0.0f : (tall ? 28.0f : 23.0f) * unit + muiTextWidth(text, (tall ? 17.0f : 14.0f) * unit);
+            return text.empty() ? 0.0f : (dial > 0.0f ? 0.0f : (tall ? 28.0f : 23.0f) * unit) + muiTextWidth(text, (tall ? 17.0f : 14.0f) * unit);
         };
         auto fullWidth = [&]() {
             return partWidth(weight) + partWidth(volume) + (volume.empty() ? 0.0f : 14.0f * unit);
@@ -432,10 +448,14 @@ namespace {
         float iconSize = (tall ? 23.0f : 18.0f) * unit;
         float textSize = (tall ? 17.0f : 14.0f) * unit;
         auto drawPart = [&](MuiIcon icon, const std::u32string& text, float x, bool overLimit) {
-            if (!muiDrawIconPicture(icon, x + iconSize / 2.0f, gauge.centerY(), iconSize)) {
-                muiDrawIcon(icon, x + iconSize / 2.0f, gauge.centerY(), iconSize * 0.8f, theme.text);
+            float textX = x;
+            if (dial <= 0.0f) {
+                if (!muiDrawIconPicture(icon, x + iconSize / 2.0f, gauge.centerY(), iconSize)) {
+                    muiDrawIcon(icon, x + iconSize / 2.0f, gauge.centerY(), iconSize * 0.8f, theme.text);
+                }
+                textX += iconSize + 5.0f * unit;
             }
-            MuiRect textRect = { x + iconSize + 5.0f * unit, gauge.y, partWidth(text), gauge.h };
+            MuiRect textRect = { textX, gauge.y, partWidth(text), gauge.h };
             muiDrawTextAligned(text, textRect, textSize, overLimit ? kMuiOverLimit : theme.text, MuiAlign::Start, MuiAlign::Center);
         };
         drawPart(MuiIcon::Weight, weight, side == SIDE_LEFT ? gauge.x : gauge.right() - full, over);

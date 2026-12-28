@@ -238,6 +238,8 @@ int muiItemColumns(MuiContext& ui, float width, float gap, bool roomy);
 // What [owner] carries: critters - weight / carry weight ([over] when above
 // it), the rest - weight.
 std::u32string muiCarriedText(Object* owner, bool* over);
+// How full it is for a gauge (more than 1 - over), below 0 - no limit.
+float muiCarriedRatio(Object* owner);
 
 // Containers' room as the game's inventory tells it: their items' size and
 // the capacity (`containerGetMaxSize`) - a volume, not a weight. False for

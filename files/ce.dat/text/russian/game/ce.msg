@@ -477,6 +477,8 @@
 {1005}{}{ОД}
 {1006}{}{нужна сила}
 {1007}{}{вес}
+# Looking at ammo: "5mm JHP, caliber 5mm".
+{1014}{}{калибр}
 
 # The map screen: the town map, to go to another place in town;
 # 1009: not now.

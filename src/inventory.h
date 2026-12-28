@@ -365,6 +365,10 @@ void inventoryGetWeaponParts(Object* critter, Object* item, std::vector<Inventor
 // primary attack, strength it needs, weight. Empty if it's not a weapon.
 std::string inventoryGetWeaponStatsLine(Object* critter, Object* item);
 
+// Name and caliber of the ammo ("5mm JHP, caliber 5mm"), empty for anything
+// else: its description doesn't tell them.
+std::string inventoryGetAmmoNameLine(Object* item);
+
 // Armor's armor class as a label and a value.
 void inventoryGetArmorParts(Object* item, std::vector<InventoryTextPart>* parts);
 

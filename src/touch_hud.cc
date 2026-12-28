@@ -177,10 +177,6 @@ namespace {
 
     // HUD colors on top of the mobile UI theme.
     const MuiColor kPanelColor = muiRgb(0x0B120D, 200);
-    const MuiColor kBulbGreen = muiRgb(0x3CE03C);
-    const MuiColor kBulbYellow = muiRgb(0xF0D030);
-    const MuiColor kBulbRed = muiRgb(0xE84030);
-    const MuiColor kBulbEmpty = muiRgb(0x2A342C, 220);
     const MuiColor kHpYellow = muiRgb(0xFFE040);
     const MuiColor kHpRed = muiRgb(0xFF4A3A);
     const MuiColor kWarning = muiRgb(0xFFB000);
@@ -662,12 +658,11 @@ namespace {
         float numberSize = ui.dp(15.0f);
         float iconSize = ui.dp(14.0f);
         float gap = ui.dp(4.0f);
-        float bulbGap = ui.dp(1.0f);
 
         int hp = critterGetHitPoints(gDude);
         int maxHp = critterGetStat(gDude, STAT_MAXIMUM_HIT_POINTS);
         // Numbers as values everywhere (the inventory's), states over them.
-        MuiColor hpColor = theme.text;
+        MuiColor hpColor = kMuiCounterInk;
         if (hp < static_cast<int>(maxHp * 0.25)) {
             hpColor = kHpRed;
         } else if (hp < static_cast<int>(maxHp * 0.5)) {
@@ -692,33 +687,34 @@ namespace {
         }
         x += apNumberWidth + gap;
 
+        // On drums, three as on the game's bar.
         std::u32string hpText = numberText(std::max(hp, 0));
-        float hpNumberWidth = muiTextWidth(hpText, numberSize);
-        float hpNumberX = rect.right() - ui.dp(6.0f) - hpNumberWidth;
+        while (hpText.size() < 3) {
+            hpText.insert(hpText.begin(), U'0');
+        }
+        float hpHeight = rect.h + ui.dp(2.0f);
+        float hpNumberWidth = muiCounterWidth(hpText, hpHeight);
+        float hpNumberX = rect.right() + ui.dp(1.0f) - hpNumberWidth;
         float heartX = hpNumberX - gap - iconSize;
         drawGlassIcon(MuiIcon::HitPoints, heartX + iconSize / 2.0f, rect.centerY(), iconSize, 1.25f, theme.accent);
-        muiDrawTextAligned(hpText, { hpNumberX, rect.y, hpNumberWidth, rect.h }, numberSize, hpColor, MuiAlign::Start, MuiAlign::Center);
+        muiDrawCounter(hpNumberX, rect.y - ui.dp(1.0f), hpHeight, ui.dp(1.0f), hpText, hpColor);
 
-        // Tall bulbs (8 x 13 dp, narrower when many don't fit) spread over
-        // the room, their gaps up to 5 dp.
-        float available = heartX - gap * 2.0f - x;
-        float bulbWidth = std::clamp((available + bulbGap) / bulbCount - bulbGap, ui.dp(3.0f), ui.dp(8.0f));
-        if (bulbCount > 1) {
-            bulbGap = std::clamp((available - bulbWidth * bulbCount) / (bulbCount - 1), bulbGap, ui.dp(5.0f));
-        }
-        float bulbHeight = ui.dp(13.0f);
-        float bulbY = rect.centerY() - bulbHeight / 2.0f;
+        // Round bulbs up to 13 dp (smaller when many don't fit) spread over
+        // the room, their gaps up to 3 dp.
+        float available = heartX - gap - x;
+        float bulbSize = std::min(available / bulbCount - ui.dp(0.5f), std::min(ui.dp(13.0f), rect.h - ui.dp(4.0f)));
+        float bulbGap = bulbCount > 1 ? std::min((available - bulbSize * bulbCount) / (bulbCount - 1), ui.dp(3.0f)) : 0.0f;
         for (int index = 0; index < bulbCount; index++) {
-            MuiColor color = kBulbEmpty;
+            MuiBulb bulb = MuiBulb::Off;
             if (gActionPoints == -1) {
-                color = kBulbRed;
+                bulb = MuiBulb::Red;
             } else if (index < gActionPoints) {
-                color = kBulbGreen;
+                bulb = MuiBulb::Green;
             } else if (index < gActionPoints + gBonusActionPoints) {
-                color = kBulbYellow;
+                bulb = MuiBulb::Amber;
             }
-            muiFillRoundRect({ x, bulbY, bulbWidth, bulbHeight }, ui.dp(2.0f), color);
-            x += bulbWidth + bulbGap;
+            muiDrawBulb(x + bulbSize / 2.0f, rect.centerY(), bulbSize / 2.0f, bulb);
+            x += bulbSize + bulbGap;
         }
     }
 

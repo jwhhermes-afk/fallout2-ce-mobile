@@ -531,10 +531,279 @@ void muiDrawNameplate(const MuiRect& rect, float dp, MuiColor* text, MuiColor* d
     }
 }
 
+// The whole picture stretched over [rect]; [height] is the picture's, picks
+// how detailed it is drawn.
+static bool drawPart(const char* path, const MuiRect& rect, float height)
+{
+    return muiDrawNinePatch({ path, 0.0f, 0.0f, 0.0f, 0.0f }, rect, rect.h / height);
+}
+
+void muiDrawPushButton(float x, float y, float radius, float dp, bool pressed)
+{
+    MuiRect rect = { x - radius, y - radius, radius * 2.0f, radius * 2.0f };
+    if (drawPart(pressed ? "art\\intrface\\pip_push_down.png" : "art\\intrface\\pip_push.png", rect, 192.0f)) {
+        return;
+    }
+
+    muiFillCircle(x, y, radius, muiRgb(0x12110C));
+    muiFillCircle(x, y, radius - dp, muiRgb(0x5E584A));
+    muiFillCircle(x, y, radius * 0.72f, muiRgb(0x12110C));
+    muiFillCircle(x, y, radius * (pressed ? 0.58f : 0.64f), pressed ? muiRgb(0x8A1E16) : muiRgb(0xB8302A));
+}
+
+// Counter in the picture's pixels: its height, where the window's end with
+// the first drum is cut off, from one drum to the next, and the first drum's
+// middle. A dot takes `kCounterDot` heights more.
+constexpr float kCounterHeight = 306.0f;
+constexpr float kCounterEnd = 213.25f;
+constexpr float kCounterStep = 132.5f;
+constexpr float kCounterDrum = 147.0f;
+constexpr float kCounterDot = 0.1f;
+
+static bool isCounterDot(char32_t character)
+{
+    return character < U'0' || character > U'9';
+}
+
+float muiCounterWidth(const std::u32string& text, float height)
+{
+    int dots = static_cast<int>(std::count_if(text.begin(), text.end(), isCounterDot));
+    int drums = std::max(static_cast<int>(text.size()) - dots, 2);
+    return std::round(height * ((kCounterEnd * 2.0f + kCounterStep * (drums - 2)) / kCounterHeight + kCounterDot * dots));
+}
+
+void muiDrawCounter(float x, float y, float height, float dp, const std::u32string& text, MuiColor ink)
+{
+    // Pieces meet on whole pixels, without seams.
+    x = std::round(x);
+    float scale = height / kCounterHeight;
+    float size = height * 0.5f;
+    float centerY = y + height * 0.503f;
+    int drums = static_cast<int>(text.size() - std::count_if(text.begin(), text.end(), isCounterDot));
+    int drum = 0;
+    float cut = x;
+    for (char32_t character : text) {
+        float from = std::round(cut);
+        if (isCounterDot(character)) {
+            cut += height * kCounterDot;
+            drawPart("art\\intrface\\pip_counter_gap.png", { from, y, std::round(cut) - from, height }, 232.0f);
+            continue;
+        }
+
+        bool first = drum == 0;
+        bool last = drum == drums - 1;
+        cut += (first || last ? kCounterEnd : kCounterStep) * scale;
+        const char* path = first ? "art\\intrface\\pip_counter_left.png" : (last ? "art\\intrface\\pip_counter_right.png" : "art\\intrface\\pip_counter_drum.png");
+        if (!drawPart(path, { from, y, std::round(cut) - from, height }, 232.0f)) {
+            MuiRect rect = { x, y, muiCounterWidth(text, height), height };
+            muiDrawGlass(rect, dp, 5.0f * dp);
+            muiDrawTextAligned(text, rect, size, muiTheme().accent, MuiAlign::Center, MuiAlign::Center);
+            return;
+        }
+        drum++;
+    }
+
+    // Digits over all the pieces.
+    cut = x;
+    drum = 0;
+    for (char32_t character : text) {
+        if (isCounterDot(character)) {
+            float middle = cut + height * kCounterDot / 2.0f;
+            float radius = std::max(height * 0.036f, 1.0f);
+            auto dot = [&](float place) {
+                muiFillCircle(middle, centerY + height * place, radius + std::max(height * 0.015f, 1.0f), muiRgb(0x14130D));
+                muiFillCircle(middle, centerY + height * place, radius, ink);
+            };
+            if (character == U':') {
+                dot(-0.13f);
+                dot(0.13f);
+            } else {
+                dot(0.17f);
+            }
+            cut += height * kCounterDot;
+            continue;
+        }
+
+        float center = cut + (drum == 0 ? kCounterDrum : kCounterStep / 2.0f) * scale;
+        float width = kCounterStep * scale;
+        muiDrawTextAligned(std::u32string(1, character), { center - width / 2.0f, centerY - height / 2.0f, width, height }, size, ink, MuiAlign::Center, MuiAlign::Center);
+        cut += (drum == 0 ? kCounterEnd : kCounterStep) * scale;
+        drum++;
+    }
+}
+
+void muiDrawBulb(float x, float y, float radius, MuiBulb bulb)
+{
+    static const struct {
+        const char* path;
+        MuiColor color;
+    } kBulbs[] = {
+        { "art\\intrface\\pip_lamp_off.png", muiRgb(0x26261F) },
+        { "art\\intrface\\pip_lamp_green.png", muiRgb(0x35D648) },
+        { "art\\intrface\\pip_lamp_amber.png", muiRgb(0xF2C12E) },
+        { "art\\intrface\\pip_lamp_red.png", muiRgb(0xE8402C) },
+    };
+    const auto& look = kBulbs[static_cast<int>(bulb)];
+    if (!drawPart(look.path, { x - radius, y - radius, radius * 2.0f, radius * 2.0f }, 96.0f)) {
+        muiFillCircle(x, y, radius, muiRgb(0x12110C));
+        muiFillCircle(x, y, radius * 0.8f, look.color);
+    }
+}
+
+void muiDrawDial(float x, float y, float radius, float ratio, bool frame)
+{
+    MuiRect rect = { x - radius, y - radius, radius * 2.0f, radius * 2.0f };
+    if (!drawPart(frame ? "art\\intrface\\pip_gauge.png" : "art\\intrface\\pip_gauge_small.png", rect, frame ? 256.0f : 128.0f)) {
+        muiFillCircle(x, y, radius, muiRgb(0x5E584A));
+        muiFillCircle(x, y, radius * 0.86f, muiRgb(0x12301C));
+    }
+
+    // Half of the scale's sweep, and where the needle turns on its picture.
+    constexpr float kSweep = 129.0f;
+    constexpr float kPivot = 0.72f;
+    float degrees = (std::clamp(ratio, 0.0f, 1.06f) * 2.0f - 1.0f) * kSweep;
+    if (!frame) {
+        // Too small for the picture: a plain bright needle.
+        float angle = degrees * 3.14159265f / 180.0f;
+        float tail = radius * 0.2f;
+        float tip = radius * 0.68f;
+        muiDrawLine(x - std::sin(angle) * tail, y + std::cos(angle) * tail, x + std::sin(angle) * tip, y - std::cos(angle) * tip, std::max(radius * 0.13f, 1.5f), muiRgb(0xFF4A34));
+        muiFillCircle(x, y, radius * 0.17f, muiRgb(0x1A1914));
+        return;
+    }
+
+    float height = radius * 0.8f;
+    float width = height * 0.2f;
+    if (!muiDrawPictureTurned("art\\intrface\\pip_needle.png", { x - width / 2.0f, y - height * kPivot, width, height }, degrees, 0.5f, kPivot)) {
+        float angle = degrees * 3.14159265f / 180.0f;
+        muiDrawLine(x, y, x + std::sin(angle) * height * kPivot, y - std::cos(angle) * height * kPivot, std::max(radius * 0.08f, 1.0f), muiRgb(0xD84030));
+    }
+}
+
+void muiDrawKnob(float x, float y, float radius, float ratio)
+{
+    float degrees = (std::clamp(ratio, 0.0f, 1.0f) * 2.0f - 1.0f) * 135.0f;
+    if (!muiDrawPictureTurned("art\\intrface\\pip_knob.png", { x - radius, y - radius, radius * 2.0f, radius * 2.0f }, degrees, 0.5f, 0.5f)) {
+        float angle = degrees * 3.14159265f / 180.0f;
+        muiFillCircle(x, y, radius, muiRgb(0x2A2621));
+        muiDrawLine(x + std::sin(angle) * radius * 0.6f, y - std::cos(angle) * radius * 0.6f, x + std::sin(angle) * radius * 0.9f, y - std::cos(angle) * radius * 0.9f, std::max(radius * 0.1f, 1.0f), kMuiCounterInk);
+    }
+}
+
+void muiDrawTube(const MuiRect& rect, float dp, float ratio)
+{
+    // Its metal ends in the picture, and how far they go over the glass.
+    constexpr float kEnd = 105.0f;
+    constexpr float kHeight = 100.0f;
+    float scale = rect.h / kHeight;
+    ratio = std::clamp(ratio, 0.0f, 1.0f);
+    MuiRect glass = { rect.x + kEnd * scale, rect.y, rect.w - kEnd * scale * 2.0f, rect.h };
+    if (muiDrawNinePatch({ "art\\intrface\\pip_tube.png", kEnd, 0.0f, kEnd, 0.0f }, rect, scale)) {
+        if (ratio > 0.0f) {
+            drawPart("art\\intrface\\pip_tube_lit.png", { glass.x, glass.y, std::max(glass.w * ratio, dp), glass.h }, kHeight);
+        }
+        return;
+    }
+
+    muiDrawGlass(rect, dp, 4.0f * dp);
+    MuiRect light = rect.inset(3.0f * dp);
+    light.w *= ratio;
+    if (light.w > 0.0f) {
+        muiFillRoundRectVertical(light, 2.0f * dp, muiRgb(0x7CF58A), muiRgb(0x3FA84E));
+    }
+}
+
+void muiDrawTray(const MuiRect& rect, float dp, bool lit)
+{
+    MuiNinePatch patch = { lit ? "art\\intrface\\pip_tray_lit.png" : "art\\intrface\\pip_tray.png", 64.0f, 64.0f, 64.0f, 64.0f };
+    if (!muiDrawNinePatch(patch, rect, 0.15f * dp)) {
+        muiDrawGlass(rect, dp, 5.0f * dp, lit);
+        return;
+    }
+    // Darker bottom: small light numbers stand on it.
+    if (!lit) {
+        muiFillRoundRect(rect.inset(6.0f * dp), 2.5f * dp, muiRgb(0x020A05, 120));
+    }
+}
+
+void muiDrawDisk(const MuiRect& rect, const std::u32string& label)
+{
+    if (!drawPart("art\\intrface\\pip_disk.png", rect, 128.0f)) {
+        muiFillRoundRect(rect, rect.h * 0.1f, muiRgb(0x5E584A));
+        muiFillRect({ rect.x + rect.w * 0.12f, rect.y + rect.h * 0.33f, rect.w * 0.76f, rect.h * 0.32f }, kMuiCounterInk);
+    }
+    if (!label.empty()) {
+        MuiRect paper = { rect.x + rect.w * 0.13f, rect.y + rect.h * 0.33f, rect.w * 0.74f, rect.h * 0.32f };
+        float size = muiFitTextSize(label, paper.w, rect.h * 0.36f, rect.h * 0.2f);
+        muiDrawTextAligned(label, paper, size, muiRgb(0x1B1810), MuiAlign::Center, MuiAlign::Center);
+    }
+}
+
+void muiDrawValve(float x, float bottom, float height, bool on)
+{
+    float width = height * kMuiValveRatio;
+    if (on) {
+        // Its warm light on the glass behind.
+        for (int step = 4; step >= 1; step--) {
+            muiFillCircle(x, bottom - height * 0.55f, height * (0.3f + step * 0.09f), muiRgb(0xFF9A3C, 14));
+        }
+    }
+    drawPart(on ? "art\\intrface\\pip_valve_on.png" : "art\\intrface\\pip_valve_off.png", { x - width / 2.0f, bottom - height, width, height }, 200.0f);
+}
+
+MuiColor muiDrawPaper(const MuiRect& rect, float dp)
+{
+    // The sticky ends hang over the edges.
+    MuiRect whole = { rect.x - 6.0f * dp, rect.y, rect.w + 11.0f * dp, rect.h };
+    if (muiDrawNinePatch({ "art\\intrface\\pip_paper.png", 80.0f, 0.0f, 80.0f, 0.0f }, whole, rect.h / 130.0f)) {
+        return muiRgb(0x2A1E10);
+    }
+    muiDrawGlass(rect, dp, 5.0f * dp);
+    return muiTheme().accent;
+}
+
+MuiColor muiDrawTape(const MuiRect& rect, float dp)
+{
+    if (muiDrawNinePatch({ "art\\intrface\\pip_tape.png", 40.0f, 0.0f, 40.0f, 0.0f }, rect, rect.h / 100.0f)) {
+        return muiRgb(0xF0EBDC);
+    }
+    muiDrawGlass(rect.inset(0.0f, dp), dp, 5.0f * dp);
+    return muiTheme().accent;
+}
+
+void muiDrawSpeaker(const MuiRect& rect)
+{
+    drawPart("art\\intrface\\pip_speaker.png", rect, 280.0f);
+}
+
+void muiDrawCable(const MuiRect& rect)
+{
+    muiDrawNinePatch({ "art\\intrface\\pip_cable.png", 240.0f, 0.0f, 240.0f, 0.0f }, rect, rect.h / 90.0f);
+}
+
+void muiDrawCorners(const MuiRect& rect, float size)
+{
+    float width = size * 211.0f / 200.0f;
+    float right = rect.right() - width;
+    float bottom = rect.bottom() - size;
+    drawPart("art\\intrface\\pip_corner.png", { rect.x, rect.y, width, size }, 200.0f);
+    drawPart("art\\intrface\\pip_corner_right.png", { right, rect.y, width, size }, 200.0f);
+    drawPart("art\\intrface\\pip_corner_bottom.png", { rect.x, bottom, width, size }, 200.0f);
+    drawPart("art\\intrface\\pip_corner_bottom_right.png", { right, bottom, width, size }, 200.0f);
+}
+
 void muiDrawSwitch(const MuiRect& rect, float dp, bool on, bool pressed)
 {
     float height = std::min(rect.h, 28.0f * dp);
     float width = std::min(rect.w, 52.0f * dp);
+    // Lever: 308 x 160 in its picture.
+    float plate = std::min(height, width * 160.0f / 308.0f);
+    MuiRect lever = { rect.right() - plate * 308.0f / 160.0f, rect.centerY() - plate / 2.0f, plate * 308.0f / 160.0f, plate };
+    MuiNinePatch picture = { on ? "art\\intrface\\pip_switch_on.png" : "art\\intrface\\pip_switch_off.png", 0.0f, 0.0f, 0.0f, 0.0f };
+    if (muiDrawNinePatch(picture, lever, plate / 160.0f, pressed ? muiRgb(0xC8C8C8) : muiRgb(0xFFFFFF))) {
+        return;
+    }
+
     MuiRect groove = { rect.right() - width, rect.centerY() - height / 2.0f, width, height };
     muiDrawGlass(groove, dp, 5.0f * dp, on);
 
@@ -548,6 +817,26 @@ void muiDrawSwitch(const MuiRect& rect, float dp, bool on, bool pressed)
 
 void muiDrawSlider(const MuiRect& rect, float dp, float ratio, bool pressed)
 {
+    // Plate with a slot, a ribbed key in it. The slot's ends in the picture:
+    // the key goes from one to the other, the plate a little further.
+    constexpr float kSlot = 66.0f;
+    float plate = std::min(rect.h, 26.0f * dp);
+    float scale = plate / 150.0f;
+    MuiRect groovePlate = { rect.x - kSlot * scale, rect.centerY() - plate / 2.0f, rect.w + kSlot * scale * 2.0f, plate };
+    if (muiDrawNinePatch({ "art\\intrface\\pip_slider_groove.png", 80.0f, 0.0f, 80.0f, 0.0f }, groovePlate, scale)) {
+        float light = 14.0f * scale;
+        float middle = rect.x + rect.w * ratio;
+        if (ratio > 0.0f) {
+            muiFillRoundRect({ rect.x, rect.centerY() - light, middle - rect.x, light * 2.0f }, light, muiRgb(0x5CFF6E, 50));
+            muiFillRoundRectVertical({ rect.x, rect.centerY() - light / 2.0f, middle - rect.x, light }, light / 2.0f, muiRgb(0x9CFFA8), muiRgb(0x3FC854));
+        }
+        float height = plate * 0.86f;
+        float width = height * 161.0f / 90.0f;
+        MuiNinePatch key = { "art\\intrface\\pip_slider_knob.png", 0.0f, 0.0f, 0.0f, 0.0f };
+        muiDrawNinePatch(key, { middle - width / 2.0f, rect.centerY() - height / 2.0f, width, height }, height / 90.0f, pressed ? muiRgb(0xC8FFC8) : muiRgb(0xFFFFFF));
+        return;
+    }
+
     float height = 12.0f * dp;
     MuiRect groove = { rect.x, rect.centerY() - height / 2.0f, rect.w, height };
     muiDrawGlass(groove, dp, 4.0f * dp);

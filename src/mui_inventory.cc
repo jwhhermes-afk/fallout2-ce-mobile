@@ -574,6 +574,22 @@ namespace {
         MuiRect rightHand = { rect.right() - handSize, handsY, handSize, handSize };
         buildSlot(ui, view, InventorySlot::LeftHand, view.leftHand, leftHand, view.activeHand == HAND_LEFT);
         buildSlot(ui, view, InventorySlot::RightHand, view.rightHand, rightHand, view.activeHand == HAND_RIGHT);
+
+        // The carried weight on the metal left under them: a gauge up to
+        // what the character can carry, the weight on drums.
+        float dial = std::min(rect.bottom() - leftHand.bottom() - gap, ui.dp(84.0f));
+        if (dial >= ui.dp(44.0f) && view.carryWeight > 0) {
+            std::u32string weight = number(view.weight);
+            while (weight.size() < 3) {
+                weight.insert(weight.begin(), U'0');
+            }
+            float counterHeight = std::min(dial * 0.6f, ui.dp(38.0f));
+            float counterWidth = muiCounterWidth(weight, counterHeight);
+            float x = rect.centerX() - (dial + gap + counterWidth) / 2.0f;
+            float y = rect.bottom() - dial / 2.0f;
+            muiDrawDial(x + dial / 2.0f, y, dial / 2.0f, static_cast<float>(view.weight) / view.carryWeight, true);
+            muiDrawCounter(x + dial + gap, y - counterHeight / 2.0f, counterHeight, ui.dp(1.0f), weight, view.weight > view.carryWeight ? kEncumbered : kMuiCounterInk);
+        }
     }
 
     // Tall layout: the figure on the left; armor and the stats over the two
@@ -723,7 +739,11 @@ namespace {
         float width = rect.right() - ui.dp(5.0f) - x - iconSize - iconGap;
         for (int index = 0; index < lines; index++) {
             const Stat& stat = stats[index];
-            drawIcon(stat.icon, x + iconSize / 2.0f, y + lineHeight / 2.0f, iconSize, theme.accent);
+            if (stat.icon == MuiIcon::Weight && view.carryWeight > 0) {
+                muiDrawDial(x + iconSize / 2.0f, y + lineHeight / 2.0f, std::min(iconSize * 0.72f, lineHeight / 2.0f), static_cast<float>(view.weight) / view.carryWeight, false);
+            } else {
+                drawIcon(stat.icon, x + iconSize / 2.0f, y + lineHeight / 2.0f, iconSize, theme.accent);
+            }
             muiDrawTextAligned(stat.value, { x + iconSize + iconGap, y, width, lineHeight }, muiFitTextSize(stat.value, width, textSize, ui.dp(7.5f)), stat.color, MuiAlign::Start, MuiAlign::Center);
             y += lineHeight;
         }

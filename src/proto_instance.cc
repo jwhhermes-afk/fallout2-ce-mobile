@@ -254,6 +254,14 @@ int objectLookAtFunc(Object* critter, Object* target, void (*fn)(const char* str
 // 0x49AD78
 int objectExamine(Object* critter, Object* target)
 {
+    // CE: Which ammo it is, before what it does.
+    if (critter == gDude && !critterIsDead(critter) && ProtoId(target).objectType() == OBJ_TYPE_ITEM) {
+        std::string ammoName = inventoryGetAmmoNameLine(target);
+        if (!ammoName.empty()) {
+            displayMonitorAddMessage(ammoName.c_str());
+        }
+    }
+
     int rc = objectExamineFunc(critter, target, displayMonitorAddMessage);
 
     // CE: What a weapon can do is seen before picking it up.
@@ -530,6 +538,8 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
             // SFALL: Fix ammo details when examining in barter screen.
             // CE: Underlying `gameDialogRenderSupplementaryMessage` cannot
             // accumulate strings like `inventoryRenderItemDescription` does.
+            // The mobile UI's notifications: one, not three.
+            bool joined = fn == gameDialogRenderSupplementaryMessage || (fn == displayMonitorAddMessage && muiIsEnabled());
             char ammoFormattedText[260 * 3];
             ammoFormattedText[0] = '\0';
 
@@ -544,7 +554,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
             snprintf(formattedText, sizeof(formattedText),
                 ammoMessageListItem.text,
                 ammoGetArmorClassModifier(target));
-            if (fn == gameDialogRenderSupplementaryMessage) {
+            if (joined) {
                 strcat(ammoFormattedText, formattedText);
             } else {
                 fn(formattedText);
@@ -559,7 +569,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
             snprintf(formattedText, sizeof(formattedText),
                 ammoMessageListItem.text,
                 ammoGetDamageResistanceModifier(target));
-            if (fn == gameDialogRenderSupplementaryMessage) {
+            if (joined) {
                 strcat(ammoFormattedText, ", ");
                 strcat(ammoFormattedText, formattedText);
             } else {
@@ -576,7 +586,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
                 ammoMessageListItem.text,
                 ammoGetDamageMultiplier(target),
                 ammoGetDamageDivisor(target));
-            if (fn == gameDialogRenderSupplementaryMessage) {
+            if (joined) {
                 strcat(ammoFormattedText, ", ");
                 strcat(ammoFormattedText, formattedText);
                 strcat(ammoFormattedText, ".");

@@ -107,6 +107,8 @@ bool _proto_action_can_use_on(const ProtoId& protoId);
 bool _proto_action_can_talk_to(const ProtoId& protoId);
 int _proto_action_can_pickup(const ProtoId& protoId);
 char* protoGetName(const ProtoId& protoId);
+// CE: The caliber as the game calls it ("5mm").
+const char* protoGetCaliberName(CaliberType caliberType);
 char* protoGetDescription(const ProtoId& protoId);
 int proto_item_init(Proto* proto, const ProtoId& protoId);
 int proto_item_subdata_init(Proto* proto, ItemType type);

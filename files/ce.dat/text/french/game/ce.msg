@@ -464,6 +464,8 @@
 {1005}{}{points d'action}
 {1006}{}{force requise}
 {1007}{}{poids}
+# Looking at ammo: "5mm JHP, caliber 5mm".
+{1014}{}{calibre}
 
 # The map screen: the town map, to go to another place in town;
 # 1009: not now.

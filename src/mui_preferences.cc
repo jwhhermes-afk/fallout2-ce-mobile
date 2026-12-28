@@ -1667,6 +1667,14 @@ namespace {
         case RowKind::Slider: {
             float valueWidth = ui.dp(tall ? 64.0f : 56.0f);
             MuiRect track = { control.x + ui.dp(10.0f), control.y, control.w - valueWidth - ui.dp(20.0f), control.h };
+            if (row.section == Section::Sound && track.w >= ui.dp(120.0f)) {
+                // Volume knob at the slider's left, turned with it.
+                float radius = std::min(control.h / 2.0f + ui.dp(4.0f), ui.dp(18.0f));
+                float room = radius * 2.0f + ui.dp(10.0f);
+                muiDrawKnob(control.x + radius, control.centerY(), radius, (value - row.minValue) / (row.maxValue - row.minValue));
+                track.x += room;
+                track.w -= room;
+            }
             bool dragging = false;
             float newValue = ui.slider(id, track, value, row.minValue, row.maxValue, &dragging);
             if (newValue != value) {

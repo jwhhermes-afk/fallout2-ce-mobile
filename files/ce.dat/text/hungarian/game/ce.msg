@@ -464,6 +464,8 @@
 {1005}{}{akciópont}
 {1006}{}{szükséges erõ}
 {1007}{}{súly}
+# Looking at ammo: "5mm JHP, caliber 5mm".
+{1014}{}{kaliber}
 
 # The map screen: the town map, to go to another place in town;
 # 1009: not now.

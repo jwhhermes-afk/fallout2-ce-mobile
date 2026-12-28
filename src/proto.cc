@@ -370,6 +370,15 @@ char* protoGetName(const ProtoId& protoId)
     return protoGetMessage(protoId, PROTOTYPE_MESSAGE_NAME);
 }
 
+const char* protoGetCaliberName(CaliberType caliberType)
+{
+    if (caliberType < CALIBER_TYPE_FIRST || caliberType >= CALIBER_TYPE_COUNT || gCaliberTypeNames[caliberType] == nullptr) {
+        return "";
+    }
+
+    return gCaliberTypeNames[caliberType];
+}
+
 // 0x49EB1C proto_description
 char* protoGetDescription(const ProtoId& protoId)
 {
