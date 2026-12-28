@@ -151,8 +151,10 @@ SDL_Texture* muiIndexedTexture(const std::string& key, const unsigned char* data
 // [version] changes; crisp pixels.
 SDL_Texture* muiRgbaTexture(const std::string& key, const unsigned char* data, int width, int height, unsigned int version);
 // Picture stretched by nine parts: the corners keep their shape, the sides
-// stretch along themselves, the middle both ways. The ends are in the
-// picture's pixels.
+// stretch along themselves, the middle both ways. Where that would be more
+// than twice, they are repeated instead, mirrored, so that wear isn't smeared.
+// The ends are in the picture's pixels; without them the whole picture just
+// stretches.
 struct MuiNinePatch {
     // RGBA PNG among the game's files, "art\\intrface\\name.png".
     const char* path;

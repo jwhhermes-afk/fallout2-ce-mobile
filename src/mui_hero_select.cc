@@ -108,9 +108,10 @@ namespace {
         float doneWidth = ui.dp(120.0f);
         MuiRect done = { header.right() - doneWidth, header.y, doneWidth, header.h };
         MuiRect titleGlass = { header.x, header.y, done.x - gap - header.x, header.h };
-        muiDrawGlass(titleGlass, ui.dp(1.0f), ui.dp(5.0f));
-        MuiRect titleRect = titleGlass.inset(ui.dp(10.0f), 0.0f);
-        muiDrawTextAligned(titleText, titleRect, muiFitTextSize(titleText, titleRect.w, ui.dp(16.0f), ui.dp(10.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
+        MuiColor titleColor;
+        muiDrawNameplate(titleGlass, ui.dp(1.0f), &titleColor);
+        MuiRect titleRect = titleGlass.inset(ui.dp(kMuiNameplatePadding), 0.0f);
+        muiDrawTextAligned(titleText, titleRect, muiFitTextSize(titleText, titleRect.w, ui.dp(16.0f), ui.dp(10.0f)), titleColor, MuiAlign::Start, MuiAlign::Center);
         if (ui.button("heroselect.done", done, muiDecodeGameText(muiText(kTextDone, "DONE")), MuiButtonStyle::Primary)) {
             _gsound_red_butt_press(-1, 0);
             chosen = true;

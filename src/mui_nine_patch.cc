@@ -31,6 +31,16 @@ MuiNineAxis muiNineAxis(float start, float length, int size, float first, float 
     return axis;
 }
 
+int muiNineRepeats(float length, float size, float scale)
+{
+    float own = size * scale;
+    if (own < 1.0f || length <= own * 2.0f) {
+        return 1;
+    }
+    int count = static_cast<int>(std::ceil(length / (own * 2.0f)));
+    return count % 2 != 0 ? count : count + 1;
+}
+
 MuiImage muiHalveImage(const MuiImage& image)
 {
     MuiImage result;

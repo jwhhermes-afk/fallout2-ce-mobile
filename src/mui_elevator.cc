@@ -160,7 +160,6 @@ namespace {
         }
 
         // The card: a title line, the panel under it.
-        const MuiTheme& theme = muiTheme();
         float padding = ui.dp(8.0f);
         float titleHeight = ui.dp(26.0f);
         float scale = std::min((content.h * 0.96f - titleHeight - padding * 3.0f) / height, content.w * 0.9f / width);
@@ -180,15 +179,17 @@ namespace {
         ui.panel(card);
 
         MuiRect titleGlass = { card.x + padding, card.y + padding, card.w - padding * 2.0f, titleHeight };
-        muiDrawGlass(titleGlass, ui.dp(1.0f), ui.dp(5.0f));
-        MuiRect title = titleGlass.inset(ui.dp(8.0f), 0.0f);
-        muiDrawTextAligned(muiDecodeGameText(muiText(kTextTitle, "Elevator")), title, ui.dp(14.0f), theme.accent, MuiAlign::Start, MuiAlign::Center);
+        MuiColor titleColor;
+        MuiColor dimColor;
+        muiDrawNameplate(titleGlass, ui.dp(1.0f), &titleColor, &dimColor);
+        MuiRect title = titleGlass.inset(ui.dp(kMuiNameplatePadding), 0.0f);
+        muiDrawTextAligned(muiDecodeGameText(muiText(kTextTitle, "Elevator")), title, ui.dp(14.0f), titleColor, MuiAlign::Start, MuiAlign::Center);
         if (view.level >= 0 && view.level < 4 && view.keys[view.level] != '\0') {
             char name[2] = { view.keys[view.level], '\0' };
             char text[64];
             snprintf(text, sizeof(text), muiText(kTextCurrentLevel, "you're on level %s"), name);
             std::u32string current = muiDecodeGameText(text);
-            muiDrawTextAligned(current, title, muiFitTextSize(current, title.w * 0.6f, ui.dp(12.0f), ui.dp(9.0f)), theme.textDim, MuiAlign::End, MuiAlign::Center);
+            muiDrawTextAligned(current, title, muiFitTextSize(current, title.w * 0.6f, ui.dp(12.0f), ui.dp(9.0f)), dimColor, MuiAlign::End, MuiAlign::Center);
         }
 
         MuiRect panel = { card.x + padding, title.bottom() + padding, width * scale, height * scale };

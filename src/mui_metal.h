@@ -29,6 +29,10 @@ inline constexpr MuiNinePatch kMuiKeyDarkDown = muiKeyPatch("art\\intrface\\pip_
 inline constexpr MuiNinePatch kMuiKeyDarkAmber = muiKeyPatch("art\\intrface\\pip_key_dark_amber.png");
 inline constexpr MuiNinePatch kMuiKeyDarkRed = muiKeyPatch("art\\intrface\\pip_key_dark_red.png");
 
+// Light of a lamp key, white, stretched over the whole key: in the key's own
+// picture it would break up into a cross.
+inline constexpr MuiNinePatch kMuiKeyGlow = { "art\\intrface\\pip_key_glow.png", 0.0f, 0.0f, 0.0f, 0.0f };
+
 // The same keys in a wide metal frame with screws, for large buttons.
 constexpr MuiNinePatch muiFramePatch(const char* path)
 {
@@ -45,6 +49,10 @@ inline constexpr MuiNinePatch kMuiFrameDarkRed = muiFramePatch("art\\intrface\\p
 
 inline constexpr MuiNinePatch kMuiPanel = { "art\\intrface\\pip_panel.png", 110.0f, 110.0f, 110.0f, 110.0f };
 inline constexpr MuiNinePatch kMuiScreen = { "art\\intrface\\pip_screen.png", 130.0f, 130.0f, 130.0f, 130.0f };
+// Light and glare of the screen, over its glass: this far from the edges of
+// the picture above.
+inline constexpr MuiNinePatch kMuiScreenGlow = { "art\\intrface\\pip_screen_glow.png", 0.0f, 0.0f, 0.0f, 0.0f };
+inline constexpr float kMuiScreenGlass = 49.0f;
 inline constexpr MuiNinePatch kMuiPlate = { "art\\intrface\\pip_plate.png", 85.0f, 85.0f, 85.0f, 85.0f };
 
 enum class MuiKeyKind {
@@ -52,9 +60,9 @@ enum class MuiKeyKind {
     Cream,
     // Dark metal key with cream letters (icons, small keys).
     Dark,
-    // Dark metal key with amber letters in an amber frame (confirm).
+    // Amber lamp with dark letters (confirm).
     Amber,
-    // The same in red (delete, overwrite).
+    // Red lamp with light letters (delete, overwrite).
     Danger,
 };
 
@@ -103,6 +111,12 @@ void muiDrawScreen(const MuiRect& rect, float dp);
 // The same with a thin frame that goes into the gaps around [rect] (3 dp), so
 // what's on it is as large as without one.
 void muiDrawThinScreen(const MuiRect& rect, float dp);
+
+// Name plate with screws for a window's title on its metal; [text] and [dim]
+// are the colors to write on it with, at least `kMuiNameplatePadding` dp from
+// its ends.
+inline constexpr float kMuiNameplatePadding = 14.0f;
+void muiDrawNameplate(const MuiRect& rect, float dp, MuiColor* text, MuiColor* dim = nullptr);
 
 // Signal lamp.
 void muiDrawLamp(float x, float y, float radius, bool on);

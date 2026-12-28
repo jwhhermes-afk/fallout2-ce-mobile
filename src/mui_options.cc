@@ -143,8 +143,7 @@ namespace {
 
         ui.panel(card);
 
-        // Where and the game's date and time, on glass: green doesn't read on
-        // the metal.
+        // Where and the game's date and time.
         MuiRect header = { card.x + padding, card.y + padding, card.w - padding * 2.0f, headerHeight };
         int month;
         int day;
@@ -154,13 +153,15 @@ namespace {
         char date[48];
         snprintf(date, sizeof(date), "%02d.%02d.%04d  %02u:%02u", day, month, year, minutes / 60 % 24, minutes % 60);
         MuiRect glass = { header.x, header.y - ui.dp(2.0f), header.w, header.h - ui.dp(3.0f) };
-        muiDrawGlass(glass, ui.dp(1.0f), ui.dp(5.0f));
-        MuiRect line = glass.inset(ui.dp(9.0f), 0.0f);
+        MuiColor textColor;
+        MuiColor dimColor;
+        muiDrawNameplate(glass, ui.dp(1.0f), &textColor, &dimColor);
+        MuiRect line = glass.inset(ui.dp(kMuiNameplatePadding), 0.0f);
         MuiRect placeRect = { line.x, line.y, line.w * 0.52f, line.h };
         MuiRect dateRect = { placeRect.right(), line.y, line.w - placeRect.w, line.h };
         std::u32string where = hasPlace ? place : muiPlaceText(mapGetCurrentMap(), gElevation);
-        muiDrawTextAligned(where, placeRect, muiFitTextSize(where, placeRect.w - ui.dp(6.0f), ui.dp(12.0f), ui.dp(9.0f)), theme.text, MuiAlign::Start, MuiAlign::Center);
-        muiDrawTextAligned(muiDecodeUtf8(date), dateRect, ui.dp(11.0f), theme.textDim, MuiAlign::End, MuiAlign::Center);
+        muiDrawTextAligned(where, placeRect, muiFitTextSize(where, placeRect.w - ui.dp(6.0f), ui.dp(12.0f), ui.dp(9.0f)), textColor, MuiAlign::Start, MuiAlign::Center);
+        muiDrawTextAligned(muiDecodeUtf8(date), dateRect, ui.dp(11.0f), dimColor, MuiAlign::End, MuiAlign::Center);
 
         float y = header.bottom();
         for (int index = 0; index < buttonCount; index++) {

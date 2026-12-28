@@ -1,5 +1,8 @@
 #include "mui_metal.h"
 
+#include "mui.h"
+#include "mui_nine_patch.h"
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -139,11 +142,16 @@ static bool drawKeyPicture(const MuiRect& rect, float dp, MuiKeyKind kind, const
     // Pictures there are none of are the closest one, darker.
     MuiColor whole = muiRgb(0xFFFFFF);
     MuiColor darker = muiRgb(0xB4B4B4);
+    // A lamp that is off.
+    MuiColor dead = muiRgb(0x787878);
+    // Its light, transparent - none.
+    MuiColor glow = muiRgb(0xFFFFFF, 0);
     const MuiNinePatch* patch = &kMuiKeyCream;
     MuiColor tint = whole;
     if (state.lit) {
         patch = &kMuiKeyCreamLit;
-        tint = pressed || state.disabled ? darker : whole;
+        tint = state.disabled ? dead : (pressed ? darker : whole);
+        glow = muiRgb(0xE4FFD6, 110);
     } else if (kind == MuiKeyKind::Cream) {
         patch = state.disabled ? &kMuiKeyCreamOff : (pressed ? &kMuiKeyCreamDown : &kMuiKeyCream);
     } else if (kind == MuiKeyKind::Dark) {
@@ -151,9 +159,16 @@ static bool drawKeyPicture(const MuiRect& rect, float dp, MuiKeyKind kind, const
         tint = state.disabled ? darker : whole;
     } else {
         patch = kind == MuiKeyKind::Amber ? &kMuiKeyDarkAmber : &kMuiKeyDarkRed;
-        tint = pressed || state.disabled ? darker : whole;
+        tint = state.disabled ? dead : (pressed ? darker : whole);
+        glow = kind == MuiKeyKind::Amber ? muiRgb(0xFFE488, 120) : muiRgb(0xFF5A40, 90);
     }
-    return muiDrawNinePatch(*patch, rect, kMuiPatchScale * dp, tint);
+    if (!muiDrawNinePatch(*patch, rect, kMuiPatchScale * dp, tint)) {
+        return false;
+    }
+    if (glow.a != 0 && !state.disabled) {
+        muiDrawNinePatch(kMuiKeyGlow, rect.inset(4.0f * dp), 1.0f, pressed ? glow.withAlpha(glow.a / 2) : glow);
+    }
+    return true;
 }
 
 MuiColor muiDrawKey(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKeyState& state, float* offset)
@@ -171,8 +186,8 @@ MuiColor muiDrawKey(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKey
     } else if (kind == MuiKeyKind::Cream) {
         content = muiRgb(0x1B1810);
     } else {
-        content = kind == MuiKeyKind::Amber ? muiRgb(0xF2B23E) : (kind == MuiKeyKind::Danger ? muiRgb(0xFF8E72) : muiRgb(0xE2DABA));
-        if (pressed) {
+        content = kind == MuiKeyKind::Amber ? muiRgb(0x1E0F02) : (kind == MuiKeyKind::Danger ? muiRgb(0xFFF0DC) : muiRgb(0xE2DABA));
+        if (pressed && kind != MuiKeyKind::Amber) {
             content = scaled(content, 0.8f);
         }
     }
@@ -467,9 +482,28 @@ bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, Uint8 alpha)
     return muiDrawNinePatch(picture, { x - size / 2.0f, y - size / 2.0f, size, size }, size / kPictureSize, muiRgb(0xFFFFFF, alpha));
 }
 
+// [frame] - dp of the frame, thinner than [dp] around small screens.
+static bool drawScreenPicture(const MuiRect& rect, float frame, float dp)
+{
+    if (!muiDrawNinePatch(kMuiScreen, rect, kMuiPatchScale * frame)) {
+        return false;
+    }
+
+    float scale = muiNineScale(rect.w, rect.h, kMuiScreen.left, kMuiScreen.top, kMuiScreen.right, kMuiScreen.bottom, kMuiPatchScale * frame);
+    MuiRect glass = rect.inset(kMuiScreenGlass * scale);
+    // Scan lines aren't in the picture: stretched, they'd differ in width.
+    float step = std::max(std::round(3.0f * dp), 3.0f);
+    MuiRect lines = glass.inset(20.0f * scale);
+    for (float y = lines.y; y < lines.bottom(); y += step) {
+        muiFillRect({ lines.x, y, lines.w, std::max(std::floor(dp * 0.5f), 1.0f) }, muiRgb(0x000000, 46));
+    }
+    muiDrawNinePatch(kMuiScreenGlow, glass, 1.0f);
+    return true;
+}
+
 void muiDrawScreen(const MuiRect& rect, float dp)
 {
-    if (muiDrawNinePatch(kMuiScreen, rect, kMuiPatchScale * dp)) {
+    if (drawScreenPicture(rect, dp, dp)) {
         return;
     }
     muiDrawPlate(rect, dp, false);
@@ -478,7 +512,23 @@ void muiDrawScreen(const MuiRect& rect, float dp)
 
 void muiDrawThinScreen(const MuiRect& rect, float dp)
 {
-    muiDrawScreen(rect.inset(-3.0f * dp), 0.5f * dp);
+    MuiRect outer = rect.inset(-3.0f * dp);
+    if (!drawScreenPicture(outer, 0.5f * dp, dp)) {
+        muiDrawScreen(outer, 0.5f * dp);
+    }
+}
+
+void muiDrawNameplate(const MuiRect& rect, float dp, MuiColor* text, MuiColor* dim)
+{
+    bool plate = muiDrawNinePatch(kMuiPlate, rect, kMuiPatchScale * dp);
+    if (!plate) {
+        // Green on glass.
+        muiDrawGlass(rect, dp, 5.0f * dp);
+    }
+    *text = plate ? muiRgb(0xF4EBCB) : muiTheme().accent;
+    if (dim != nullptr) {
+        *dim = plate ? muiRgb(0xD8CFB0) : muiTheme().textDim;
+    }
 }
 
 void muiDrawSwitch(const MuiRect& rect, float dp, bool on, bool pressed)

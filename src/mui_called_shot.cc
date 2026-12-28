@@ -150,7 +150,6 @@ namespace {
 
     void CalledShotScreen::build(MuiContext& ui)
     {
-        const MuiTheme& theme = muiTheme();
         ui.metal = true;
         MuiRect area = freeArea(ui);
 
@@ -184,9 +183,10 @@ namespace {
 
         std::u32string name = muiDecodeGameText(objectGetName(critter));
         MuiRect nameGlass = { inner.x, inner.y, close.x - inner.x - ui.dp(8.0f), headerHeight };
-        muiDrawGlass(nameGlass, ui.dp(1.0f), ui.dp(5.0f));
-        MuiRect nameRect = nameGlass.inset(ui.dp(10.0f), 0.0f);
-        muiDrawTextAligned(name, nameRect, muiFitTextSize(name, nameRect.w, ui.dp(16.0f), ui.dp(11.0f)), theme.accent, MuiAlign::Start, MuiAlign::Center);
+        MuiColor titleColor;
+        muiDrawNameplate(nameGlass, ui.dp(1.0f), &titleColor);
+        MuiRect nameRect = nameGlass.inset(ui.dp(kMuiNameplatePadding), 0.0f);
+        muiDrawTextAligned(name, nameRect, muiFitTextSize(name, nameRect.w, ui.dp(16.0f), ui.dp(11.0f)), titleColor, MuiAlign::Start, MuiAlign::Center);
 
         // Columns: locations, picture, locations.
         MuiRect body = { inner.x, inner.y + headerHeight + ui.dp(8.0f), inner.w, inner.bottom() - inner.y - headerHeight - ui.dp(8.0f) };

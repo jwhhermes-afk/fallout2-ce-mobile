@@ -24,6 +24,12 @@ float muiNineScale(float width, float height, float left, float top, float right
 // [start]; the cuts are on whole pixels, so the parts meet without seams.
 MuiNineAxis muiNineAxis(float start, float length, int size, float first, float last, float scale);
 
+// How many times the middle, [size] picture pixels long, is repeated over
+// [length] output pixels so that it isn't stretched more than twice. Every
+// other copy is mirrored, and the number is odd: the copies meet each other
+// and both ends without seams.
+int muiNineRepeats(float length, float size, float scale);
+
 // RGBA image, bytes R, G, B, A.
 struct MuiImage {
     int width = 0;

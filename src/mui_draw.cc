@@ -1431,6 +1431,54 @@ static const PngTexture& pngTexture(const char* path)
     return entry;
 }
 
+// One piece of a picture along an axis: from / to on the screen and in it.
+struct NineStrip {
+    float from;
+    float to;
+    float textureFrom;
+    float textureTo;
+};
+
+static void nineStrips(const MuiNineAxis& axis, float ends, int size, float scale, std::vector<NineStrip>& strips)
+{
+    auto add = [&strips](float from, float to, float textureFrom, float textureTo) {
+        if (to > from) {
+            strips.push_back({ from, to, textureFrom, textureTo });
+        }
+    };
+
+    add(axis.position[0], axis.position[1], axis.texture[0], axis.texture[1]);
+
+    float from = axis.position[1];
+    float to = axis.position[2];
+    float textureFrom = axis.texture[1];
+    float textureTo = axis.texture[2];
+    float middle = size - ends;
+    if (ends > 0.0f && muiNineRepeats(to - from, middle, scale) > 1) {
+        // The wear next to the corners is there once, the calm half between
+        // is what repeats.
+        float side = std::round(middle * 0.25f * scale);
+        float textureSide = (textureTo - textureFrom) * 0.25f;
+        add(from, from + side, textureFrom, textureFrom + textureSide);
+        from += side;
+        to -= side;
+        textureFrom += textureSide;
+        textureTo -= textureSide;
+        float length = to - from;
+        int count = muiNineRepeats(length, middle * 0.5f, scale);
+        for (int index = 0; index < count; index++) {
+            bool mirrored = index % 2 != 0;
+            add(from + std::round(length * index / count), from + std::round(length * (index + 1) / count),
+                mirrored ? textureTo : textureFrom, mirrored ? textureFrom : textureTo);
+        }
+        add(to, to + side, textureTo, textureTo + textureSide);
+    } else {
+        add(from, to, textureFrom, textureTo);
+    }
+
+    add(axis.position[2], axis.position[3], axis.texture[2], axis.texture[3]);
+}
+
 bool muiDrawNinePatch(const MuiNinePatch& patch, const MuiRect& rect, float scale, MuiColor tint)
 {
     if (gRenderer == nullptr) {
@@ -1449,27 +1497,20 @@ bool muiDrawNinePatch(const MuiNinePatch& patch, const MuiRect& rect, float scal
     MuiNineAxis across = muiNineAxis(rect.x, rect.w, png.width, patch.left, patch.right, scale);
     MuiNineAxis down = muiNineAxis(rect.y, rect.h, png.height, patch.top, patch.bottom, scale);
 
-    gVertices.clear();
-    for (int row = 0; row < 3; row++) {
-        for (int column = 0; column < 3; column++) {
-            float x0 = across.position[column];
-            float x1 = across.position[column + 1];
-            float y0 = down.position[row];
-            float y1 = down.position[row + 1];
-            if (x1 <= x0 || y1 <= y0) {
-                continue;
-            }
+    std::vector<NineStrip> columns;
+    std::vector<NineStrip> rows;
+    nineStrips(across, patch.left + patch.right, png.width, scale, columns);
+    nineStrips(down, patch.top + patch.bottom, png.height, scale, rows);
 
-            float u0 = across.texture[column];
-            float u1 = across.texture[column + 1];
-            float v0 = down.texture[row];
-            float v1 = down.texture[row + 1];
-            gVertices.push_back(vertex(x0, y0, tint, u0, v0));
-            gVertices.push_back(vertex(x1, y0, tint, u1, v0));
-            gVertices.push_back(vertex(x1, y1, tint, u1, v1));
-            gVertices.push_back(vertex(x0, y0, tint, u0, v0));
-            gVertices.push_back(vertex(x1, y1, tint, u1, v1));
-            gVertices.push_back(vertex(x0, y1, tint, u0, v1));
+    gVertices.clear();
+    for (const NineStrip& row : rows) {
+        for (const NineStrip& column : columns) {
+            gVertices.push_back(vertex(column.from, row.from, tint, column.textureFrom, row.textureFrom));
+            gVertices.push_back(vertex(column.to, row.from, tint, column.textureTo, row.textureFrom));
+            gVertices.push_back(vertex(column.to, row.to, tint, column.textureTo, row.textureTo));
+            gVertices.push_back(vertex(column.from, row.from, tint, column.textureFrom, row.textureFrom));
+            gVertices.push_back(vertex(column.to, row.to, tint, column.textureTo, row.textureTo));
+            gVertices.push_back(vertex(column.from, row.to, tint, column.textureFrom, row.textureTo));
         }
     }
 

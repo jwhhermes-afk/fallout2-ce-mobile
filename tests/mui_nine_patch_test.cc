@@ -34,6 +34,12 @@ int main()
     check(muiNineScale(300.0f, 40.0f, 40.0f, 40.0f, 40.0f, 40.0f, 1.0f) == 0.5f, "scale reduced");
     check(muiNineScale(300.0f, 40.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f) == 1.0f, "no ends");
 
+    // The middle: stretched up to twice, then an odd number of copies.
+    check(muiNineRepeats(100.0f, 100.0f, 0.5f) == 1, "stretched twice");
+    check(muiNineRepeats(110.0f, 100.0f, 0.5f) == 3, "repeated");
+    check(muiNineRepeats(310.0f, 100.0f, 0.5f) == 5, "odd number");
+    check(muiNineRepeats(100.0f, 100.0f, 0.0f) == 1, "nothing to repeat");
+
     check(muiMipLevel(1.0f, 5) == 0 && muiMipLevel(0.6f, 5) == 0, "own size");
     check(muiMipLevel(0.5f, 5) == 1 && muiMipLevel(0.2f, 5) == 2, "halved");
     check(muiMipLevel(0.01f, 3) == 2 && muiMipLevel(0.0f, 3) == 2, "smallest");
