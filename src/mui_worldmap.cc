@@ -81,6 +81,10 @@ namespace {
 
         MuiWorldmapAction pending;
 
+        // Only the map in [rect], [area] on it marked, [reset] - shown with
+        // the party first (`muiWorldmapPicture`).
+        void buildPicture(MuiContext& ui, const MuiRect& rect, int area, bool reset);
+
     private:
         WorldmapMobileState state;
         MuiPanZoom view;
@@ -240,7 +244,9 @@ namespace {
                 fogPixels[index * 4 + 2] = 0;
                 fogPixels[index * 4 + 3] = value == 0 ? 255 : (value == 1 ? kFogKnownAlpha : 0);
             }
-            fogVersion++;
+            // One texture for the world map and its picture.
+            static unsigned int lastFogVersion = 0;
+            fogVersion = ++lastFogVersion;
         }
 
         SDL_Texture* texture = muiRgbaTexture("worldmap.fog", fogPixels.data(), state.subtilesPerRow, state.subtileRows, fogVersion);
@@ -672,6 +678,52 @@ namespace {
         }
     }
 
+    void WorldmapScreen::buildPicture(MuiContext& ui, const MuiRect& rect, int area, bool reset)
+    {
+        wmMobileGetState(&state);
+        state.destinationArea = area;
+        state.walking = false;
+        state.encounter = false;
+
+        muiFillRect(rect, kFogUnknown);
+        if (state.width <= 0 || state.height <= 0) {
+            return;
+        }
+
+        viewReady = viewReady && !reset;
+        bool first = !viewReady;
+        setupView(rect, ui);
+        if (first) {
+            for (const WorldmapMobileCity& city : state.cities) {
+                if (city.area != area) {
+                    continue;
+                }
+                // The town and the party with room around them, if the map
+                // shows both; otherwise the town.
+                float width = std::fabs(city.x - state.partyX) + ui.dp(120.0f) / view.zoom;
+                float height = std::fabs(city.y - state.partyY) + ui.dp(120.0f) / view.zoom;
+                float both = std::min(rect.w / width, rect.h / height);
+                if (both >= view.minZoom) {
+                    view.zoom = std::min(view.zoom, both);
+                    view.centerX = (city.x + state.partyX) / 2.0f;
+                    view.centerY = (city.y + state.partyY) / 2.0f;
+                } else {
+                    view.centerX = city.x;
+                    view.centerY = city.y;
+                }
+            }
+        }
+        ui.panZoom("worldmap.picture", rect, &view);
+        keepInside(rect);
+
+        muiPushClip(rect);
+        drawMap(ui, rect);
+        drawTowns(ui, rect);
+        drawFog(rect);
+        drawParty(ui, rect);
+        muiPopClip();
+    }
+
     WorldmapScreen* gWorldmapScreen = nullptr;
 
     // The town's picture from the game with its entrances; the town's name at
@@ -798,6 +850,12 @@ MuiWorldmapAction muiWorldmapTakeAction()
         gWorldmapScreen->pending = MuiWorldmapAction();
     }
     return action;
+}
+
+void muiWorldmapPicture(MuiContext& ui, const MuiRect& rect, int area, bool reset)
+{
+    static WorldmapScreen screen;
+    screen.buildPicture(ui, rect, area, reset);
 }
 
 void muiWorldmapMenuRun()

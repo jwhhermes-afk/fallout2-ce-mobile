@@ -477,3 +477,23 @@
 {1011}{}{Orizzontale}
 {1012}{}{Verticale}
 {1013}{}{Auto: il gioco ruota con il telefono}
+
+# The Pip-Boy's journal: conversations, who gave a quest, where and when, what
+# happened to it, its place on the world map.
+{1015}{}{Dialoghi}
+{1016}{}{Ancora nessun dialogo. D'ora in poi saranno tutti annotati qui.}
+{1017}{}{Assegnata da}
+{1018}{}{Dove}
+{1019}{}{Quando}
+{1020}{}{senza dialogo}
+{1021}{}{Non è annotato chi ha assegnato questa missione: è precedente al diario. Il seguito apparirà qui.}
+{1022}{}{Ricevuta}
+{1023}{}{Progresso}
+{1024}{}{Se ne è parlato}
+{1025}{}{Completata}
+{1026}{}{In corso}
+{1027}{}{Completate}
+{1028}{}{nuovo}
+{1029}{}{Missione}
+{1030}{}{Mostra sulla mappa del mondo}
+{1031}{}{Questo luogo non è ancora sulla tua mappa del mondo.}

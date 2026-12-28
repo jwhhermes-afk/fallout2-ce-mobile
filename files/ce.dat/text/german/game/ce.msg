@@ -477,3 +477,23 @@
 {1011}{}{Querformat}
 {1012}{}{Hochformat}
 {1013}{}{Auto: Das Spiel dreht sich mit dem Telefon}
+
+# The Pip-Boy's journal: conversations, who gave a quest, where and when, what
+# happened to it, its place on the world map.
+{1015}{}{Gespräche}
+{1016}{}{Noch keine Gespräche. Ab jetzt werden alle hier festgehalten.}
+{1017}{}{Auftraggeber}
+{1018}{}{Wo}
+{1019}{}{Wann}
+{1020}{}{ohne Gespräch}
+{1021}{}{Wer diesen Auftrag gab, wurde nicht festgehalten: Er stammt aus der Zeit vor dem Tagebuch. Alles Weitere steht dann hier.}
+{1022}{}{Erhalten}
+{1023}{}{Fortschritt}
+{1024}{}{Darüber gesprochen}
+{1025}{}{Erledigt}
+{1026}{}{Offen}
+{1027}{}{Erledigt}
+{1028}{}{neu}
+{1029}{}{Auftrag}
+{1030}{}{Auf der Weltkarte zeigen}
+{1031}{}{Dieser Ort ist noch nicht auf deiner Weltkarte.}

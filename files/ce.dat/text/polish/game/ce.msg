@@ -477,3 +477,23 @@
 {1011}{}{Poziomo}
 {1012}{}{Pionowo}
 {1013}{}{Auto: gra obraca siê razem z telefonem}
+
+# The Pip-Boy's journal: conversations, who gave a quest, where and when, what
+# happened to it, its place on the world map.
+{1015}{}{Rozmowy}
+{1016}{}{Nie ma jeszcze rozmów. Od teraz wszystkie s¹ tu zapisywane.}
+{1017}{}{Zleci³(a)}
+{1018}{}{Gdzie}
+{1019}{}{Kiedy}
+{1020}{}{bez rozmowy}
+{1021}{}{Nie zapisano, kto zleci³ to zadanie: pochodzi sprzed prowadzenia dziennika. Dalsze wydarzenia pojawi¹ siê tutaj.}
+{1022}{}{Otrzymano}
+{1023}{}{Postêp}
+{1024}{}{Rozmowa o tym}
+{1025}{}{Wykonane}
+{1026}{}{W toku}
+{1027}{}{Wykonane}
+{1028}{}{nowe}
+{1029}{}{Zadanie}
+{1030}{}{Poka¿ na mapie œwiata}
+{1031}{}{Tego miejsca nie ma jeszcze na twojej mapie œwiata.}

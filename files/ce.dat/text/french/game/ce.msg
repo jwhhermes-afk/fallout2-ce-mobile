@@ -477,3 +477,23 @@
 {1011}{}{Paysage}
 {1012}{}{Portrait}
 {1013}{}{Auto : le jeu tourne avec le téléphone}
+
+# The Pip-Boy's journal: conversations, who gave a quest, where and when, what
+# happened to it, its place on the world map.
+{1015}{}{Dialogues}
+{1016}{}{Aucun dialogue pour l'instant. Ils seront désormais tous notés ici.}
+{1017}{}{Donnée par}
+{1018}{}{Où}
+{1019}{}{Quand}
+{1020}{}{hors dialogue}
+{1021}{}{On ne sait pas qui a donné cette quête : elle date d'avant le journal. La suite sera notée ici.}
+{1022}{}{Reçue}
+{1023}{}{Progrès}
+{1024}{}{On en a parlé}
+{1025}{}{Terminée}
+{1026}{}{En cours}
+{1027}{}{Terminées}
+{1028}{}{nouveau}
+{1029}{}{Quête}
+{1030}{}{Voir sur la carte du monde}
+{1031}{}{Ce lieu n'est pas encore sur votre carte du monde.}

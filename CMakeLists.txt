@@ -253,6 +253,10 @@ set(FALLOUT_ENGINE_SOURCES
     "src/perk_defs.h"
     "src/perk.cc"
     "src/perk.h"
+    "src/journal_book.cc"
+    "src/journal_book.h"
+    "src/quest_journal.cc"
+    "src/quest_journal.h"
     "src/pipboy.cc"
     "src/pipboy.h"
     "src/proto_instance.cc"
@@ -950,6 +954,7 @@ if(UNIX AND NOT ANDROID AND NOT IOS AND NOT CMAKE_SYSTEM_NAME MATCHES "Emscripte
     ce_add_test(dfile_test "src/dfile.cc" "src/platform_compat.cc")
     target_link_libraries(dfile_test fpattern_windows::fpattern_windows ${ZLIB_LIBRARIES} ${SDL2_LIBRARIES})
     ce_add_test(mui_screen_plan_test "src/mui_screen_plan.cc")
+    ce_add_test(journal_book_test "src/journal_book.cc")
     ce_add_test(card_art_ink_test "src/card_art_ink.cc")
     ce_add_test(mui_nine_patch_test "src/mui_nine_patch.cc")
     ce_add_test(sfall_global_vars_test "src/sfall_global_vars.cc")

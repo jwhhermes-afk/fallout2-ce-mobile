@@ -3152,6 +3152,16 @@ const char* pipboyGetHoliday()
     return nullptr;
 }
 
+bool pipboyIsQuestVar(int gvar)
+{
+    for (int index = 0; index < gQuestsCount; index++) {
+        if (gQuestDescriptions[index].gvar == gvar) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::vector<PipboyQuestLocation> pipboyGetQuests()
 {
     std::vector<PipboyQuestLocation> locations;
@@ -3171,6 +3181,10 @@ std::vector<PipboyQuestLocation> pipboyGetQuests()
         if (it == locationIds.end()) {
             PipboyQuestLocation location;
             location.name = getmsg(&gMapMessageList, &messageListItem, quest->location);
+            // Names of the world map's areas start at 1500 in map.msg.
+            if (cityIsValid(quest->location - 1500)) {
+                location.area = quest->location - 1500;
+            }
             locations.push_back(location);
             locationIds.push_back(quest->location);
         }
@@ -3178,6 +3192,10 @@ std::vector<PipboyQuestLocation> pipboyGetQuests()
         PipboyQuest entry;
         entry.text = getmsg(&gQuestsMessageList, &messageListItem, quest->description);
         entry.completed = value >= quest->completedThreshold;
+        entry.gvar = quest->gvar;
+        entry.displayThreshold = quest->displayThreshold;
+        entry.completedThreshold = quest->completedThreshold;
+        entry.key = quest->description;
         locations[locationIndex].quests.push_back(entry);
         if (!entry.completed) {
             locations[locationIndex].activeCount++;

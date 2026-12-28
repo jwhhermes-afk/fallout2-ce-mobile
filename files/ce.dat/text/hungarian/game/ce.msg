@@ -477,3 +477,23 @@
 {1011}{}{Fekvõ}
 {1012}{}{Álló}
 {1013}{}{Auto: a játék a telefonnal együtt fordul}
+
+# The Pip-Boy's journal: conversations, who gave a quest, where and when, what
+# happened to it, its place on the world map.
+{1015}{}{Beszélgetések}
+{1016}{}{Még nincs beszélgetés. Mostantól mind ide kerül.}
+{1017}{}{Megbízó}
+{1018}{}{Hol}
+{1019}{}{Mikor}
+{1020}{}{beszélgetés nélkül}
+{1021}{}{Nincs feljegyezve, ki adta ezt a feladatot: a napló vezetése elõttrõl való. A folytatás itt jelenik meg.}
+{1022}{}{Megkapva}
+{1023}{}{Haladás}
+{1024}{}{Szó volt róla}
+{1025}{}{Teljesítve}
+{1026}{}{Folyamatban}
+{1027}{}{Teljesítettek}
+{1028}{}{új}
+{1029}{}{Feladat}
+{1030}{}{Mutasd a világtérképen}
+{1031}{}{Ez a hely még nincs a világtérképeden.}

@@ -56,6 +56,7 @@
 #include "platform_compat.h"
 #include "preferences.h"
 #include "proto.h"
+#include "quest_journal.h"
 #include "queue.h"
 #include "random.h"
 #include "scripts.h"
@@ -493,6 +494,7 @@ void gameReset()
     partyMembersReset();
     characterEditorInit();
     pipboyReset();
+    questJournalReset();
     _ResetLoadSave();
     gameDialogReset();
     combatReset();
@@ -1049,6 +1051,9 @@ int gameSetGlobalVar(GameGlobalVar var, int value)
             }
         }
     }
+
+    // CE: The journal writes down when and where quests change.
+    questJournalVarChanged(var, gGameGlobalVars[var], value);
 
     gGameGlobalVars[var] = value;
 

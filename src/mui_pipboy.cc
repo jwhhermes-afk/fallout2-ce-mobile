@@ -7,7 +7,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <map>
+#include <set>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "automap.h"
@@ -22,9 +27,11 @@
 #include "movie.h"
 #include "object.h"
 #include "pipboy.h"
+#include "quest_journal.h"
 #include "scripts.h"
 #include "stat.h"
 #include "svga.h"
+#include "worldmap.h"
 
 namespace fallout {
 
@@ -34,6 +41,8 @@ namespace {
     // Chosen row, over the green screen.
     const MuiColor kSelected = muiRgb(0x4CC45C, 56);
     const MuiColor kWarning = muiRgb(0xFF6E5E);
+    // New quests and the quests of conversations.
+    const MuiColor kNew = muiRgb(0xFFB000);
 
     // Texts in `game\ce.msg`.
     constexpr int kTextQuests = 199;
@@ -49,6 +58,23 @@ namespace {
     constexpr int kTextHours = 209;
     constexpr int kTextStop = 210;
     constexpr int kTextPlay = 211;
+    constexpr int kTextTalks = 1015;
+    constexpr int kTextNoTalks = 1016;
+    constexpr int kTextGivenBy = 1017;
+    constexpr int kTextWhere = 1018;
+    constexpr int kTextWhen = 1019;
+    constexpr int kTextNoTalk = 1020;
+    constexpr int kTextNoHistory = 1021;
+    constexpr int kTextReceived = 1022;
+    constexpr int kTextProgress = 1023;
+    constexpr int kTextMentioned = 1024;
+    constexpr int kTextStateDone = 1025;
+    constexpr int kTextStateActive = 1026;
+    constexpr int kTextDone = 1027;
+    constexpr int kTextNew = 1028;
+    constexpr int kTextQuest = 1029;
+    constexpr int kTextShowOnMap = 1030;
+    constexpr int kTextPlaceUnknown = 1031;
 
     // Texts in `game\pipboy.msg`.
     constexpr int kPipboyNoQuests = 203;
@@ -92,6 +118,62 @@ namespace {
         return number(day, 2) + U"." + number(month, 2) + U"." + number(year);
     }
 
+    // "25.07.2241, 09:15".
+    std::u32string momentText(const JournalMoment& moment)
+    {
+        return number(moment.day, 2) + U"." + number(moment.month, 2) + U"." + number(moment.year) + U", " + clockText(moment.hour);
+    }
+
+    enum class ArrowKind {
+        None,
+        Left,
+        Right,
+        Up,
+        Down,
+    };
+
+    void drawArrow(MuiContext& ui, float x, float y, ArrowKind kind, MuiColor color = muiTheme().textDim)
+    {
+        float along = ui.dp(3.0f);
+        float across = ui.dp(5.5f);
+        switch (kind) {
+        case ArrowKind::None:
+            return;
+        case ArrowKind::Left:
+            muiDrawPolyline({ { x + along, y - across }, { x - along, y }, { x + along, y + across } }, ui.dp(2.0f), color);
+            return;
+        case ArrowKind::Right:
+            muiDrawPolyline({ { x - along, y - across }, { x + along, y }, { x - along, y + across } }, ui.dp(2.0f), color);
+            return;
+        case ArrowKind::Up:
+            muiDrawPolyline({ { x - across, y + along }, { x, y - along }, { x + across, y + along } }, ui.dp(2.0f), color);
+            return;
+        case ArrowKind::Down:
+            muiDrawPolyline({ { x - across, y - along }, { x, y + along }, { x + across, y - along } }, ui.dp(2.0f), color);
+            return;
+        }
+    }
+
+    // Key with a line of text on its glass, an arrow before it.
+    bool textKey(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& text, bool lit, ArrowKind arrow)
+    {
+        MuiKeyState state;
+        state.lit = lit;
+        bool tapped = ui.touchable(id, rect, &state.pressed);
+        float offset;
+        muiDrawTextKey(rect, ui.dp(1.0f), state, &offset);
+
+        MuiColor color = lit || state.pressed ? muiTheme().accent : muiTheme().text;
+        MuiRect label = { rect.x + ui.dp(12.0f), rect.y + offset, rect.w - ui.dp(24.0f), rect.h };
+        if (arrow != ArrowKind::None) {
+            drawArrow(ui, label.x + ui.dp(3.0f), label.centerY(), arrow, color);
+            label.x += ui.dp(14.0f);
+            label.w -= ui.dp(14.0f);
+        }
+        muiDrawTextAligned(text, label, muiFitTextSize(text, label.w, ui.dp(15.0f), ui.dp(9.0f)), color, MuiAlign::Center, MuiAlign::Center);
+        return tapped;
+    }
+
     // Green screen of a list or its content.
     void greenScreen(MuiContext& ui, const MuiRect& rect)
     {
@@ -101,6 +183,7 @@ namespace {
 
     enum class Section {
         Quests,
+        Talks,
         Data,
         Maps,
         Videos,
@@ -115,7 +198,7 @@ namespace {
         Video,
     };
 
-    // Pip-Boy: quests, holodisks (data), saved automaps, seen movies, rest.
+    // Pip-Boy: quests with their history and conversations (quest_journal.h), holodisks (data), saved automaps, seen movies, rest.
     // Sections at the top, a list at the left, its content at the right, the
     // game screens' tabs at the edge. Works over the Pip-Boy's state and
     // rules (pipboy.h), the game's window isn't created.
@@ -153,6 +236,34 @@ namespace {
     private:
         Section section = Section::Quests;
         int quest = 0;
+        // `PipboyQuest::key` of the quest whose card is shown, -1 - the list.
+        int openQuest = -1;
+        // Its card shows the world map; the map is shown anew.
+        bool questMap = false;
+        bool questMapReset = false;
+        // Done quests unfolded.
+        bool doneOpen = false;
+        // Conversations unfolded on the card or in the talks' list.
+        std::set<int> openRows;
+
+        struct Person {
+            std::u32string name;
+            // `JournalConversation::id`, new ones first.
+            std::vector<int> conversations;
+        };
+        std::vector<Person> people;
+        unsigned int peopleRevision = 0;
+        bool peopleReady = false;
+        int person = 0;
+
+        struct TalkLine {
+            std::u32string text;
+            bool player;
+            // Of a paragraph's gap before it.
+            float gap;
+        };
+        std::unordered_map<std::string, std::vector<TalkLine>> wrappedTalks;
+
         int holodisk = 0;
         // Holodisk whose narration was started (-1 none).
         int narratedHolodisk = -1;
@@ -171,6 +282,12 @@ namespace {
         void buildHeader(MuiContext& ui, const MuiRect& rect);
         void buildSections(MuiContext& ui, const MuiRect& rect);
         void buildQuests(MuiContext& ui, const MuiRect& list, const MuiRect& detail);
+        void buildQuestCard(MuiContext& ui, const MuiRect& rect, const PipboyQuestLocation& location, const PipboyQuest& entry);
+        void questTowns(MuiContext& ui, const MuiRect& list, const std::vector<PipboyQuestLocation>& locations);
+        bool questIsNew(const PipboyQuest& entry) const;
+        void buildTalks(MuiContext& ui, const MuiRect& list, const MuiRect& detail);
+        float journalRow(MuiContext& ui, const std::string& scrollId, const MuiRect& inner, float y, bool draw, const std::u32string& title, const JournalMoment& moment, const JournalConversation* conversation, const std::vector<std::u32string>& quests);
+        const std::vector<TalkLine>& talkLines(const JournalConversation& conversation, float width, float size);
         void buildData(MuiContext& ui, const MuiRect& list, const MuiRect& detail);
         void buildMaps(MuiContext& ui, const MuiRect& list, const MuiRect& detail);
         void buildVideos(MuiContext& ui, const MuiRect& list, const MuiRect& detail);
@@ -179,11 +296,13 @@ namespace {
         bool playerButton(MuiContext& ui, const std::string& id, const MuiRect& rect, MuiIcon icon);
 
         bool row(MuiContext& ui, const std::string& id, const MuiRect& rect, bool selected);
-        void listRows(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::vector<std::u32string>& names, const std::vector<std::u32string>& details, int* selected, bool disks = false);
+        void listRows(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::vector<std::u32string>& names, const std::vector<std::u32string>& details, int* selected, bool disks = false, const std::vector<bool>& marks = {});
         void drawEmpty(MuiContext& ui, const MuiRect& rect, const std::u32string& text);
         void drawText(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& title, const std::vector<std::u32string>& paragraphs);
         bool restButton(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::u32string& label, const std::u32string& detail, bool enabled);
-        void resetDetail(MuiContext& ui, const std::string& key);
+        bool resetDetail(MuiContext& ui, const std::string& key);
+        MuiRect textRect(MuiContext& ui, const MuiRect& rect) const;
+        void scrollBody(MuiContext& ui, const std::string& id, const MuiRect& inner, const std::function<float(bool draw, float y)>& body);
     };
 
     PipboyScreen gPipboyScreen;
@@ -195,6 +314,13 @@ namespace {
         resting = false;
         section = rest ? Section::Rest : Section::Quests;
         quest = 0;
+        openQuest = -1;
+        questMap = false;
+        doneOpen = false;
+        openRows.clear();
+        person = 0;
+        peopleReady = false;
+        wrappedTalks.clear();
         holodisk = 0;
         narratedHolodisk = -1;
         mapLocation = 0;
@@ -222,6 +348,17 @@ namespace {
 
         if (fullscreen) {
             fullscreen = false;
+            return;
+        }
+
+        // The quest's map, its card, the list.
+        if (section == Section::Quests && openQuest != -1) {
+            soundPlayFile("ib1p1xx1");
+            if (questMap) {
+                questMap = false;
+            } else {
+                openQuest = -1;
+            }
             return;
         }
 
@@ -333,6 +470,9 @@ namespace {
         case Section::Quests:
             buildQuests(ui, list, detail);
             break;
+        case Section::Talks:
+            buildTalks(ui, list, detail);
+            break;
         case Section::Data:
             buildData(ui, list, detail);
             break;
@@ -402,6 +542,7 @@ namespace {
             const char* fallback;
         } sections[] = {
             { "pipboy.section.quests", kTextQuests, "Quests" },
+            { "pipboy.section.talks", kTextTalks, "Talks" },
             { "pipboy.section.data", kTextData, "Data" },
             { "pipboy.section.maps", kTextMaps, "Maps" },
             { "pipboy.section.videos", kTextVideos, "Videos" },
@@ -448,6 +589,7 @@ namespace {
             if (tapped && !active) {
                 _gsound_red_butt_press(-1, 0);
                 section = static_cast<Section>(index);
+                openQuest = -1;
                 detailKey.clear();
                 // The movie belongs to the videos section.
                 finishMovie();
@@ -468,8 +610,8 @@ namespace {
     }
 
     // Scrolling list of rows with an optional detail at the right (counts),
-    // [disks] - a data disk before each name.
-    void PipboyScreen::listRows(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::vector<std::u32string>& names, const std::vector<std::u32string>& details, int* selected, bool disks)
+    // [disks] - a data disk before each name, [marks] - a lamp (something new).
+    void PipboyScreen::listRows(MuiContext& ui, const std::string& id, const MuiRect& rect, const std::vector<std::u32string>& names, const std::vector<std::u32string>& details, int* selected, bool disks, const std::vector<bool>& marks)
     {
         const MuiTheme& theme = muiTheme();
         greenScreen(ui, rect);
@@ -497,6 +639,11 @@ namespace {
 
             const std::u32string& detail = index < static_cast<int>(details.size()) ? details[index] : std::u32string();
             float detailWidth = detail.empty() ? 0.0f : muiTextWidth(detail, size) + padding;
+            bool marked = index < static_cast<int>(marks.size()) && marks[index];
+            if (marked) {
+                muiDrawChangedLamp(rowRect.right() - detailWidth - padding - ui.dp(2.0f), rowRect.centerY(), ui.dp(3.5f));
+                detailWidth += ui.dp(16.0f);
+            }
             float textX = rowRect.x + padding;
             if (disks) {
                 float diskHeight = rowHeight * 0.62f;
@@ -525,12 +672,30 @@ namespace {
     }
 
     // Detail changed: its scroll starts at the top.
-    void PipboyScreen::resetDetail(MuiContext& ui, const std::string& key)
+    bool PipboyScreen::resetDetail(MuiContext& ui, const std::string& key)
     {
-        if (key != detailKey) {
-            detailKey = key;
-            ui.setScroll("pipboy.detail", 0.0f);
+        if (key == detailKey) {
+            return false;
         }
+        detailKey = key;
+        ui.setScroll("pipboy.detail", 0.0f);
+        return true;
+    }
+
+    // Text's place on the green screen over [rect].
+    MuiRect PipboyScreen::textRect(MuiContext& ui, const MuiRect& rect) const
+    {
+        return tall ? rect.inset(ui.dp(20.0f), ui.dp(16.0f)) : rect.inset(ui.dp(12.0f), ui.dp(10.0f));
+    }
+
+    // Scrolling content made by [body] from [y] down, twice: measured
+    // (returns its height), then drawn with its widgets.
+    void PipboyScreen::scrollBody(MuiContext& ui, const std::string& id, const MuiRect& inner, const std::function<float(bool draw, float y)>& body)
+    {
+        float offset = ui.scroll(id, inner, body(false, inner.y));
+        muiPushClip(inner);
+        body(true, inner.y - offset);
+        muiPopClip();
     }
 
     // Title and paragraphs, scrolling.
@@ -578,8 +743,27 @@ namespace {
 
     // MARK: Sections
 
+    void PipboyScreen::questTowns(MuiContext& ui, const MuiRect& list, const std::vector<PipboyQuestLocation>& locations)
+    {
+        std::vector<std::u32string> names;
+        std::vector<std::u32string> counts;
+        std::vector<bool> marks;
+        for (const PipboyQuestLocation& location : locations) {
+            names.push_back(gameText(location.name));
+            counts.push_back(location.activeCount != 0 ? number(location.activeCount) : U"");
+            marks.push_back(std::any_of(location.quests.begin(), location.quests.end(), [&](const PipboyQuest& entry) { return questIsNew(entry); }));
+        }
+
+        // Another town: its list instead of the card.
+        int before = quest;
+        listRows(ui, "pipboy.quests", list, names, counts, &quest, false, marks);
+        if (quest != before) {
+            openQuest = -1;
+        }
+    }
+
     // Locations with the count of quests to do; their quests, done ones at
-    // the end crossed out (like the game).
+    // the end crossed out (like the game). A tap on a quest opens its card.
     void PipboyScreen::buildQuests(MuiContext& ui, const MuiRect& list, const MuiRect& detail)
     {
         const MuiTheme& theme = muiTheme();
@@ -591,76 +775,468 @@ namespace {
 
         quest = std::min(quest, static_cast<int>(locations.size()) - 1);
 
-        std::vector<std::u32string> names;
-        std::vector<std::u32string> counts;
-        for (const PipboyQuestLocation& location : locations) {
-            names.push_back(gameText(location.name));
-            counts.push_back(location.activeCount != 0 ? number(location.activeCount) : U"");
+        if (openQuest != -1) {
+            for (const PipboyQuestLocation& location : locations) {
+                for (const PipboyQuest& entry : location.quests) {
+                    if (entry.key == openQuest) {
+                        // Upright the card takes the list's place too.
+                        MuiRect card = detail;
+                        if (upright) {
+                            card = { list.x, list.y, list.w, detail.bottom() - list.y };
+                        } else {
+                            questTowns(ui, list, locations);
+                        }
+                        if (openQuest != -1) {
+                            buildQuestCard(ui, card, location, entry);
+                        }
+                        return;
+                    }
+                }
+            }
+            openQuest = -1;
         }
-        listRows(ui, "pipboy.quests", list, names, counts, &quest);
+
+        questTowns(ui, list, locations);
 
         const PipboyQuestLocation& location = locations[quest];
         resetDetail(ui, std::string("quests.") + location.name);
 
+        const std::vector<PipboyQuest>& quests = location.quests;
+        int doneCount = static_cast<int>(quests.size()) - location.activeCount;
+        // Done ones are folded, unless there's nothing else.
+        bool showDone = doneOpen || location.activeCount == 0;
+
         greenScreen(ui, detail);
-        MuiRect inner = tall ? detail.inset(ui.dp(20.0f), ui.dp(16.0f)) : detail.inset(ui.dp(12.0f), ui.dp(10.0f));
+        MuiRect inner = textRect(ui, detail);
         float titleSize = ui.dp(tall ? 20.0f : 16.0f);
         float size = ui.dp(tall ? 16.0f : 14.0f);
         float lineHeight = muiLineHeight(size);
         float mark = ui.dp(tall ? 20.0f : 18.0f);
-        float textWidth = inner.w - mark;
+        float arrow = ui.dp(20.0f);
+        float rowPadding = ui.dp(tall ? 11.0f : 9.0f);
+        std::u32string newText = ceText(kTextNew, "new");
+        float newWidth = muiTextWidth(newText, ui.dp(12.0f)) + ui.dp(10.0f);
 
-        std::vector<const PipboyQuest*> ordered;
-        for (const PipboyQuest& entry : location.quests) {
-            if (!entry.completed) {
-                ordered.push_back(&entry);
+        const PipboyQuest* tapped = nullptr;
+        scrollBody(ui, "pipboy.detail", inner, [&](bool draw, float y) {
+            float top = y;
+            if (draw) {
+                muiDrawText(gameText(location.name), inner.x, y, titleSize, theme.accent);
+            }
+            y += muiLineHeight(titleSize) + ui.dp(4.0f);
+
+            auto questRow = [&](const PipboyQuest& entry) {
+                bool isNew = questIsNew(entry);
+                std::vector<std::u32string> lines = muiWrapText(gameText(entry.text), inner.w - mark - arrow - (isNew ? newWidth : 0.0f), size);
+                MuiRect rect = { inner.x - ui.dp(4.0f), y, inner.w + ui.dp(8.0f), std::max(lines.size() * lineHeight + rowPadding * 2.0f, ui.dp(44.0f)) };
+                y = rect.bottom();
+                if (!draw || rect.bottom() < inner.y || rect.y > inner.bottom()) {
+                    return;
+                }
+
+                if (row(ui, "pipboy.detail.quest." + std::to_string(entry.key), rect, false) && !ui.isScrolling("pipboy.detail")) {
+                    tapped = &entry;
+                }
+
+                float lineY = rect.centerY() - lines.size() * lineHeight / 2.0f;
+                float markY = lineY + lineHeight / 2.0f;
+                if (entry.completed) {
+                    // Check mark.
+                    float cx = inner.x + ui.dp(6.0f);
+                    muiDrawPolyline({ { cx - ui.dp(4.0f), markY }, { cx - ui.dp(1.0f), markY + ui.dp(3.0f) }, { cx + ui.dp(5.0f), markY - ui.dp(4.0f) } }, ui.dp(1.6f), theme.textDim);
+                } else {
+                    muiFillCircle(inner.x + ui.dp(6.0f), markY, ui.dp(3.0f), theme.accent);
+                }
+                for (const std::u32string& line : lines) {
+                    muiDrawText(line, inner.x + mark, lineY, size, entry.completed ? theme.textDim : theme.text);
+                    if (entry.completed) {
+                        // Crossed out, as the game shows done quests.
+                        float middle = lineY + lineHeight * 0.52f;
+                        muiDrawLine(inner.x + mark, middle, inner.x + mark + muiTextWidth(line, size), middle, ui.dp(1.0f), theme.textDim);
+                    }
+                    lineY += lineHeight;
+                }
+
+                float right = inner.right();
+                drawArrow(ui, right - ui.dp(6.0f), rect.centerY(), ArrowKind::Right);
+                if (isNew) {
+                    muiDrawTextAligned(newText, { right - arrow - newWidth, rect.y, newWidth, rect.h }, ui.dp(12.0f), kNew, MuiAlign::Center, MuiAlign::Center);
+                }
+            };
+
+            for (const PipboyQuest& entry : quests) {
+                if (!entry.completed) {
+                    questRow(entry);
+                }
+            }
+
+            if (doneCount != 0) {
+                MuiRect rect = { inner.x - ui.dp(4.0f), y + ui.dp(4.0f), inner.w + ui.dp(8.0f), ui.dp(44.0f) };
+                y = rect.bottom();
+                if (draw) {
+                    if (location.activeCount != 0) {
+                        muiDrawLine(inner.x, rect.y - ui.dp(2.0f), inner.right(), rect.y - ui.dp(2.0f), ui.dp(1.0f), theme.textDim.withAlpha(90));
+                        if (row(ui, "pipboy.detail.done", rect, false) && !ui.isScrolling("pipboy.detail")) {
+                            soundPlayFile("ib1p1xx1");
+                            doneOpen = !doneOpen;
+                        }
+                        drawArrow(ui, inner.right() - ui.dp(6.0f), rect.centerY(), showDone ? ArrowKind::Up : ArrowKind::Down);
+                    }
+                    muiDrawTextAligned(ceText(kTextDone, "Completed") + U": " + number(doneCount), { inner.x, rect.y, inner.w, rect.h }, size, theme.textDim, MuiAlign::Start, MuiAlign::Center);
+                }
+                if (showDone) {
+                    for (const PipboyQuest& entry : quests) {
+                        if (entry.completed) {
+                            questRow(entry);
+                        }
+                    }
+                }
+            }
+            return y - top;
+        });
+
+        if (tapped != nullptr) {
+            soundPlayFile("ib1p1xx1");
+            openQuest = tapped->key;
+            // Its own scroll: the list stays where it was.
+            ui.setScroll("pipboy.card", 0.0f);
+            questMap = false;
+            openRows.clear();
+            questJournalMarkSeen(tapped->key);
+            // The talk it was given in is open from the start.
+            for (const JournalEvent& event : questJournalGet().events()) {
+                if (event.gvar == tapped->gvar && event.from < tapped->displayThreshold && event.to >= tapped->displayThreshold) {
+                    openRows.insert(event.conversation);
+                    break;
+                }
             }
         }
-        for (const PipboyQuest& entry : location.quests) {
-            if (entry.completed) {
-                ordered.push_back(&entry);
+    }
+
+    // Given since the journal is kept and not opened yet.
+    bool PipboyScreen::questIsNew(const PipboyQuest& entry) const
+    {
+        const JournalBook& book = questJournalGet();
+        if (entry.completed || book.isSeen(entry.key)) {
+            return false;
+        }
+        return std::any_of(book.events().begin(), book.events().end(), [&](const JournalEvent& event) {
+            return event.gvar == entry.gvar && event.from < entry.displayThreshold && event.to >= entry.displayThreshold;
+        });
+    }
+
+    // A quest: who gave it, where and when, then what happened to it by date
+    // with the conversations; or its town on the world map.
+    void PipboyScreen::buildQuestCard(MuiContext& ui, const MuiRect& rect, const PipboyQuestLocation& location, const PipboyQuest& entry)
+    {
+        const MuiTheme& theme = muiTheme();
+        const JournalBook& book = questJournalGet();
+
+        // Keys over the screen: back to the list, the map.
+        float keyHeight = ui.dp(44.0f);
+        float gap = ui.dp(tall ? 10.0f : 7.0f);
+        float backWidth = std::round((rect.w - gap) * (upright ? 0.36f : 0.4f));
+        MuiRect backKey = { rect.x, rect.y, backWidth, keyHeight };
+        MuiRect mapKey = { backKey.right() + gap, rect.y, rect.right() - backKey.right() - gap, keyHeight };
+        MuiRect screen = { rect.x, rect.y + keyHeight + gap, rect.w, rect.h - keyHeight - gap };
+
+        bool hasMap = location.area != -1;
+        if (textKey(ui, "pipboy.quest.back", backKey, questMap ? ceText(kTextQuest, "Quest") : gameText(location.name), false, ArrowKind::Left)) {
+            back();
+            return;
+        }
+        if (hasMap && textKey(ui, "pipboy.quest.map", mapKey, ceText(kTextShowOnMap, "Show on the world map"), questMap, ArrowKind::None)) {
+            soundPlayFile("ib1p1xx1");
+            questMap = !questMap;
+            questMapReset = true;
+        }
+
+        greenScreen(ui, screen);
+        if (questMap && hasMap) {
+            if (!wmAreaIsKnown(static_cast<City>(location.area))) {
+                // Not given away: the player hasn't learned where it is.
+                drawEmpty(ui, screen, ceText(kTextPlaceUnknown, "This place isn't on your world map yet."));
+                return;
             }
+            muiWorldmapPicture(ui, screen.inset(ui.dp(3.0f)), location.area, questMapReset);
+            questMapReset = false;
+            return;
         }
 
-        std::vector<std::vector<std::u32string>> wrapped;
-        float height = muiLineHeight(titleSize) + ui.dp(8.0f);
-        for (const PipboyQuest* entry : ordered) {
-            wrapped.push_back(muiWrapText(gameText(entry->text), textWidth, size));
-            height += wrapped.back().size() * lineHeight + ui.dp(10.0f);
+        std::vector<const JournalEvent*> events;
+        const JournalEvent* given = nullptr;
+        for (const JournalEvent& event : book.events()) {
+            if (event.gvar != entry.gvar) {
+                continue;
+            }
+            // Before the quest was given only talks are told.
+            if (event.to < entry.displayThreshold && book.findConversation(event.conversation) == nullptr) {
+                continue;
+            }
+            if (given == nullptr && event.from < entry.displayThreshold && event.to >= entry.displayThreshold) {
+                given = &event;
+            }
+            events.push_back(&event);
         }
 
-        float offset = ui.scroll("pipboy.detail", inner, height);
+        MuiRect inner = textRect(ui, screen);
+        float titleSize = ui.dp(tall ? 19.0f : 16.0f);
+        float size = ui.dp(tall ? 16.0f : 14.0f);
+        float lineHeight = muiLineHeight(size);
 
-        muiPushClip(inner);
-        float y = inner.y - offset;
-        muiDrawText(gameText(location.name), inner.x, y, titleSize, theme.accent);
-        y += muiLineHeight(titleSize) + ui.dp(8.0f);
+        scrollBody(ui, "pipboy.card", inner, [&](bool draw, float y) {
+            float top = y;
+            auto text = [&](const std::u32string& value, float textSize, MuiColor color) {
+                for (const std::u32string& line : muiWrapText(value, inner.w, textSize)) {
+                    if (draw) {
+                        muiDrawText(line, inner.x, y, textSize, color);
+                    }
+                    y += muiLineHeight(textSize);
+                }
+            };
 
-        for (size_t index = 0; index < ordered.size(); index++) {
-            bool done = ordered[index]->completed;
-            MuiColor color = done ? theme.textDim : theme.text;
+            text(gameText(entry.text), titleSize, theme.accent);
+            y += ui.dp(2.0f);
+            text(entry.completed ? ceText(kTextStateDone, "Completed") : ceText(kTextStateActive, "In progress"), size, theme.textDim);
+            y += ui.dp(8.0f);
 
-            if (done) {
-                // Check mark.
-                float cx = inner.x + ui.dp(6.0f);
-                float cy = y + lineHeight / 2.0f;
-                muiDrawPolyline({ { cx - ui.dp(4.0f), cy }, { cx - ui.dp(1.0f), cy + ui.dp(3.0f) }, { cx + ui.dp(5.0f), cy - ui.dp(4.0f) } }, ui.dp(1.6f), theme.textDim);
+            if (given != nullptr) {
+                const JournalConversation* conversation = book.findConversation(given->conversation);
+                const std::pair<std::u32string, std::u32string> facts[] = {
+                    { ceText(kTextGivenBy, "Given by"), conversation != nullptr ? muiDecodeUtf8(conversation->name.c_str()) : ceText(kTextNoTalk, "not in a conversation") },
+                    { ceText(kTextWhere, "Where"), muiPlaceText(given->moment.map, given->moment.elevation) },
+                    { ceText(kTextWhen, "When"), momentText(given->moment) },
+                };
+                float nameWidth = 0.0f;
+                for (const auto& fact : facts) {
+                    nameWidth = std::max(nameWidth, muiTextWidth(fact.first, size));
+                }
+                nameWidth += ui.dp(14.0f);
+                for (const auto& fact : facts) {
+                    if (fact.second.empty()) {
+                        continue;
+                    }
+                    if (draw) {
+                        muiDrawText(fact.first, inner.x, y, size, theme.textDim);
+                    }
+                    for (const std::u32string& line : muiWrapText(fact.second, inner.w - nameWidth, size)) {
+                        if (draw) {
+                            muiDrawText(line, inner.x + nameWidth, y, size, theme.text);
+                        }
+                        y += lineHeight;
+                    }
+                    y += ui.dp(3.0f);
+                }
             } else {
-                muiFillCircle(inner.x + ui.dp(6.0f), y + lineHeight / 2.0f, ui.dp(3.0f), theme.accent);
+                text(ceText(kTextNoHistory, "Who gave this quest wasn't written down: it was taken before the journal was kept. What happens next will be here."), size, theme.textDim);
             }
+            y += ui.dp(8.0f);
 
-            for (const std::u32string& line : wrapped[index]) {
-                muiDrawText(line, inner.x + mark, y, size, color);
-                if (done) {
-                    // Crossed out, as the game shows done quests.
-                    float middle = y + lineHeight * 0.52f;
-                    muiDrawLine(inner.x + mark, middle, inner.x + mark + muiTextWidth(line, size), middle, ui.dp(1.0f), theme.textDim);
+            for (const JournalEvent* event : events) {
+                std::u32string kind;
+                if (event->to < entry.displayThreshold) {
+                    kind = ceText(kTextMentioned, "Talked about it");
+                } else if (event->from < entry.completedThreshold && event->to >= entry.completedThreshold) {
+                    kind = ceText(kTextStateDone, "Completed");
+                } else if (event->from < entry.displayThreshold) {
+                    kind = ceText(kTextReceived, "Received");
+                } else {
+                    kind = ceText(kTextProgress, "Progress");
+                }
+
+                const JournalConversation* conversation = book.findConversation(event->conversation);
+                std::u32string title = kind;
+                if (conversation != nullptr) {
+                    title += U": " + muiDecodeUtf8(conversation->name.c_str());
+                }
+                y += journalRow(ui, "pipboy.card", inner, y, draw, title, event->moment, conversation, {});
+            }
+            return y - top;
+        });
+    }
+
+    // People talked to, the last one first; the conversations with the chosen
+    // one, new ones first, the last one open.
+    void PipboyScreen::buildTalks(MuiContext& ui, const MuiRect& list, const MuiRect& detail)
+    {
+        const JournalBook& book = questJournalGet();
+        const std::vector<JournalConversation>& all = book.conversations();
+        if (all.empty()) {
+            drawEmpty(ui, { list.x, list.y, detail.right() - list.x, list.h }, ceText(kTextNoTalks, "No conversations yet. From now on they are all written down here."));
+            return;
+        }
+
+        if (!peopleReady || peopleRevision != book.revision()) {
+            peopleReady = true;
+            peopleRevision = book.revision();
+            people.clear();
+            std::map<std::pair<std::string, int>, size_t> indexes;
+            for (auto it = all.rbegin(); it != all.rend(); ++it) {
+                auto result = indexes.emplace(std::make_pair(it->name, it->script), people.size());
+                if (result.second) {
+                    people.push_back({ muiDecodeUtf8(it->name.c_str()), {} });
+                }
+                people[result.first->second].conversations.push_back(it->id);
+            }
+        }
+        person = std::min(person, static_cast<int>(people.size()) - 1);
+
+        std::vector<std::u32string> names;
+        std::vector<std::u32string> counts;
+        for (const Person& entry : people) {
+            names.push_back(entry.name);
+            counts.push_back(entry.conversations.size() > 1 ? number(static_cast<int>(entry.conversations.size())) : U"");
+        }
+        listRows(ui, "pipboy.talks", list, names, counts, &person);
+
+        const Person& chosen = people[person];
+        if (resetDetail(ui, "talks." + std::to_string(chosen.conversations.front()))) {
+            openRows = { chosen.conversations.front() };
+        }
+
+        // Quests of each conversation.
+        std::vector<PipboyQuestLocation> locations = pipboyGetQuests();
+        auto questsOf = [&](int conversation) {
+            std::vector<std::u32string> result;
+            for (const JournalEvent& event : book.events()) {
+                if (event.conversation != conversation) {
+                    continue;
+                }
+                for (const PipboyQuestLocation& location : locations) {
+                    for (const PipboyQuest& entry : location.quests) {
+                        if (entry.gvar == event.gvar) {
+                            result.push_back(gameText(entry.text));
+                        }
+                    }
+                }
+            }
+            return result;
+        };
+
+        greenScreen(ui, detail);
+        MuiRect inner = textRect(ui, detail);
+        float titleSize = ui.dp(tall ? 20.0f : 16.0f);
+        scrollBody(ui, "pipboy.detail", inner, [&](bool draw, float y) {
+            float top = y;
+            for (const std::u32string& line : muiWrapText(chosen.name, inner.w, titleSize)) {
+                if (draw) {
+                    muiDrawText(line, inner.x, y, titleSize, muiTheme().accent);
+                }
+                y += muiLineHeight(titleSize);
+            }
+            y += ui.dp(6.0f);
+
+            for (int id : chosen.conversations) {
+                const JournalConversation* conversation = book.findConversation(id);
+                if (conversation != nullptr) {
+                    y += journalRow(ui, "pipboy.detail", inner, y, draw, U"", conversation->moment, conversation, questsOf(id));
+                }
+            }
+            return y - top;
+        });
+    }
+
+    // An entry of the journal in the scroll area [scrollId]: what, when and where, a tap opens the
+    // conversation under it. Returns its height.
+    float PipboyScreen::journalRow(MuiContext& ui, const std::string& scrollId, const MuiRect& inner, float y, bool draw, const std::u32string& title, const JournalMoment& moment, const JournalConversation* conversation, const std::vector<std::u32string>& quests)
+    {
+        const MuiTheme& theme = muiTheme();
+        float top = y;
+        float size = ui.dp(tall ? 16.0f : 14.0f);
+        float smallSize = ui.dp(tall ? 14.0f : 12.5f);
+        bool hasLines = conversation != nullptr && !conversation->lines.empty();
+        float width = inner.w - ui.dp(24.0f);
+
+        std::vector<std::pair<std::u32string, bool>> head;
+        for (const std::u32string& line : muiWrapText(title, width, size)) {
+            if (!title.empty()) {
+                head.push_back({ line, true });
+            }
+        }
+        std::u32string place = muiPlaceText(moment.map, moment.elevation);
+        std::u32string when = momentText(moment) + (place.empty() ? U"" : U", " + place);
+        for (const std::u32string& line : muiWrapText(when, width, smallSize)) {
+            head.push_back({ line, false });
+        }
+
+        float height = 0.0f;
+        for (const auto& line : head) {
+            height += muiLineHeight(line.second ? size : smallSize);
+        }
+        MuiRect rect = { inner.x - ui.dp(4.0f), y + ui.dp(2.0f), inner.w + ui.dp(8.0f), std::max(height + ui.dp(10.0f), ui.dp(44.0f)) };
+        y = rect.bottom();
+
+        int id = conversation != nullptr ? conversation->id : 0;
+        bool open = hasLines && openRows.count(id) != 0;
+        if (draw) {
+            muiDrawLine(inner.x, top, inner.right(), top, ui.dp(1.0f), theme.textDim.withAlpha(90));
+            if (rect.bottom() >= inner.y && rect.y <= inner.bottom()) {
+                if (hasLines) {
+                    if (row(ui, scrollId + ".talk." + std::to_string(id), rect, false) && !ui.isScrolling(scrollId)) {
+                        soundPlayFile("ib1p1xx1");
+                        if (open) {
+                            openRows.erase(id);
+                        } else {
+                            openRows.insert(id);
+                        }
+                    }
+                    drawArrow(ui, inner.right() - ui.dp(6.0f), rect.centerY(), open ? ArrowKind::Up : ArrowKind::Down);
+                }
+                float lineY = rect.centerY() - height / 2.0f;
+                for (const auto& line : head) {
+                    float lineSize = line.second ? size : smallSize;
+                    muiDrawText(line.first, inner.x, lineY, lineSize, line.second || title.empty() ? theme.text : theme.textDim);
+                    lineY += muiLineHeight(lineSize);
+                }
+            }
+        }
+
+        for (const std::u32string& quest : quests) {
+            for (const std::u32string& line : muiWrapText(ceText(kTextQuest, "Quest") + U": " + quest, inner.w, smallSize)) {
+                if (draw) {
+                    muiDrawText(line, inner.x, y, smallSize, kNew);
+                }
+                y += muiLineHeight(smallSize);
+            }
+            y += ui.dp(4.0f);
+        }
+
+        if (open) {
+            float lineHeight = muiLineHeight(size);
+            y += ui.dp(2.0f);
+            for (const TalkLine& line : talkLines(*conversation, inner.w, size)) {
+                y += line.gap * ui.dp(8.0f);
+                if (draw && y + lineHeight >= inner.y && y <= inner.bottom()) {
+                    muiDrawText(line.text, inner.x, y, size, line.player ? theme.accent : theme.text);
                 }
                 y += lineHeight;
             }
-            y += ui.dp(10.0f);
+            y += ui.dp(12.0f);
         }
-        muiPopClip();
+        return y - top;
+    }
+
+    // The conversation as the dialog screen's "what was said" shows it.
+    const std::vector<PipboyScreen::TalkLine>& PipboyScreen::talkLines(const JournalConversation& conversation, float width, float size)
+    {
+        // Kept: the texts are wrapped once, not every frame.
+        std::string key = std::to_string(conversation.id) + ":" + std::to_string(conversation.lines.size()) + ":" + std::to_string(width) + ":" + std::to_string(size);
+        auto it = wrappedTalks.find(key);
+        if (it != wrappedTalks.end()) {
+            return it->second;
+        }
+
+        std::u32string speaker = muiDecodeUtf8(conversation.name.c_str());
+        std::u32string dude = gameText(objectGetName(gDude));
+        std::vector<TalkLine> lines;
+        for (const JournalLine& said : conversation.lines) {
+            float gap = lines.empty() ? 0.0f : (said.player ? 0.5f : 1.0f);
+            for (const std::u32string& text : muiWrapText((said.player ? dude : speaker) + U": " + muiDecodeUtf8(said.text.c_str()), width, size)) {
+                lines.push_back({ text, said.player, gap });
+                gap = 0.0f;
+            }
+        }
+        return wrappedTalks.emplace(key, std::move(lines)).first->second;
     }
 
     // Holodisks and their text (lines of the game joined into paragraphs).

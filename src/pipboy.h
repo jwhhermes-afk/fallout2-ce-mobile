@@ -65,13 +65,25 @@ const char* pipboyGetHoliday();
 struct PipboyQuest {
     const char* text;
     bool completed;
+    // Its global variable: the quest is shown from [displayThreshold], done
+    // from [completedThreshold].
+    int gvar;
+    int displayThreshold;
+    int completedThreshold;
+    // Unique among quests (several can share a variable).
+    int key;
 };
 
 struct PipboyQuestLocation {
     const char* name;
     std::vector<PipboyQuest> quests;
     int activeCount = 0;
+    // World map's area, -1 - not one.
+    int area = -1;
 };
+
+// Global variable [gvar] is of a quest.
+bool pipboyIsQuestVar(int gvar);
 
 // Quests shown now (global variable thresholds), by location.
 std::vector<PipboyQuestLocation> pipboyGetQuests();

@@ -128,6 +128,11 @@ int muiSectionList(MuiContext& ui, const std::string& idPrefix, const MuiRect& c
 // Where [map] / [elevation] is: "city · map" as the game names them (empty
 // for an unknown map).
 std::u32string muiPlaceText(int map, int elevation);
+
+// The world map as the party knows it over [rect], [area] on it marked: a
+// finger moves it, two zoom. [reset] - it's shown anew, with the area and the
+// party in view (mui_worldmap.cc).
+void muiWorldmapPicture(MuiContext& ui, const MuiRect& rect, int area, bool reset);
 // The same with names from [names] (MAP.MSG loaded by the caller: the game
 // loads it only for a game, not in the main menu).
 std::u32string muiPlaceText(int map, int elevation, MessageList* names);

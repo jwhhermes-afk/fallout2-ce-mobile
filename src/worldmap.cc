@@ -8097,8 +8097,15 @@ void wmMobileGetState(WorldmapMobileState* state)
         }
 
         CitySizeDescription* citySizeDescription = &(wmSphereData[city->size]);
-        int circleWidth = citySizeDescription->frmImage.getWidth();
-        int circleHeight = citySizeDescription->frmImage.getHeight();
+        // Loaded while the world map is open; the Pip-Boy shows the towns
+        // without it.
+        FrmImage circleImage;
+        const FrmImage* circle = &(citySizeDescription->frmImage);
+        if (!circle->isLocked() && circleImage.lock(FrmId(citySizeDescription->fid))) {
+            circle = &circleImage;
+        }
+        int circleWidth = circle->getWidth();
+        int circleHeight = circle->getHeight();
 
         WorldmapMobileCity item;
         item.area = index;

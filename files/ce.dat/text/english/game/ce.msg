@@ -488,3 +488,23 @@
 {1011}{}{Landscape}
 {1012}{}{Portrait}
 {1013}{}{Auto: the game turns with the phone}
+
+# The Pip-Boy's journal: conversations, who gave a quest, where and when, what
+# happened to it, its place on the world map.
+{1015}{}{Talks}
+{1016}{}{No conversations yet. From now on they are all written down here.}
+{1017}{}{Given by}
+{1018}{}{Where}
+{1019}{}{When}
+{1020}{}{not in a conversation}
+{1021}{}{Who gave this quest wasn't written down: it was taken before the journal was kept. What happens next will be here.}
+{1022}{}{Received}
+{1023}{}{Progress}
+{1024}{}{Talked about it}
+{1025}{}{Completed}
+{1026}{}{In progress}
+{1027}{}{Completed}
+{1028}{}{new}
+{1029}{}{Quest}
+{1030}{}{Show on the world map}
+{1031}{}{This place isn't on your world map yet.}

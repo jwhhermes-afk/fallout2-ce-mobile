@@ -57,6 +57,7 @@
 #include "platform_compat.h"
 #include "preferences.h"
 #include "proto.h"
+#include "quest_journal.h"
 #include "queue.h"
 #include "random.h"
 #include "save_catalog.h"
@@ -119,6 +120,9 @@ namespace fallout {
 #define CRITTERS_DIR_NAME "critters"
 #define ITEMS_DIR_NAME "items"
 #define PROTO_FILE_EXT "pro"
+
+// CE: The journal (quest_journal.h) in a save's folder.
+static constexpr char kJournalFileName[] = "journal.sav";
 
 typedef int LoadGameHandler(File* stream);
 typedef int SaveGameHandler(File* stream);
@@ -2365,6 +2369,13 @@ static int lsgWriteGameFiles()
         return -1;
     }
 
+    // The journal: a save without it is still whole.
+    char journalPath[COMPAT_MAX_PATH];
+    snprintf(journalPath, sizeof(journalPath), "%s\\SAVEGAME\\SLOT%.2d\\%s", _patches, _slot_cursor + 1, kJournalFileName);
+    if (!questJournalSave(journalPath, _LSData[_slot_cursor].gameTime)) {
+        debugPrint("LOADSAVE (CE): ** Error saving %s **\n", journalPath);
+    }
+
     // Keep the original SAVE.DAT thumbnail for compatibility. The mobile
     // picker can use a wider image captured from the current world view.
     char previewPath[COMPAT_MAX_PATH];
@@ -2482,6 +2493,10 @@ static int lsgLoadGameInSlot(int slot)
     char ceSavePath[COMPAT_MAX_PATH];
     snprintf(ceSavePath, sizeof(ceSavePath), "%s\\SAVEGAME\\SLOT%.2d\\ce.sav", _patches, _slot_cursor + 1);
     ceLoadGameData(ceSavePath);
+
+    char journalPath[COMPAT_MAX_PATH];
+    snprintf(journalPath, sizeof(journalPath), "%s\\SAVEGAME\\SLOT%.2d\\%s", _patches, _slot_cursor + 1, kJournalFileName);
+    questJournalLoad(journalPath, _LSData[slot].gameTime);
 
     snprintf(_str, sizeof(_str), "%s\\", "MAPS");
     MapDirErase(_str, "BAK");

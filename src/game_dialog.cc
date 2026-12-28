@@ -42,6 +42,7 @@
 #include "party_member.h"
 #include "perk.h"
 #include "proto.h"
+#include "quest_journal.h"
 #include "queue.h"
 #include "random.h"
 #include "scripts.h"
@@ -960,6 +961,14 @@ void gameDialogEnter(Object* speaker, int mode)
 
     _dialog_state_fix = 1;
     gGameDialogSpeaker = speaker;
+
+    // CE: The journal's conversation: until this function returns, what the
+    // scripts do right after the talk belongs to it.
+    questJournalBeginConversation(speaker, false);
+    struct JournalConversationGuard {
+        ~JournalConversationGuard() { questJournalEndConversation(false); }
+    } journalConversationGuard;
+
     gGameDialogSpeakerIsPartyMember = objectIsPartyMember(speaker);
 
     _dialogue_just_started = 1;
@@ -1111,6 +1120,8 @@ int _gdialogInitFromScript(const HeadFrmId& headFrmId, HeadFidget reaction)
         return 0;
     }
 
+    questJournalBeginConversation(gGameDialogSpeaker, true);
+
     animationStop();
 
     _boxesWereDisabled = indicatorBarHide();
@@ -1172,6 +1183,7 @@ int _gdialogExitFromScript()
 
     gameDialogEndLips();
     dialogReviewEntriesClear();
+    questJournalEndConversation(true);
     tickersRemove(gameDialogTicker);
 
     touch_set_touchscreen_mode(false);
@@ -1358,6 +1370,7 @@ int gameDialogAddTextOptionWithProc(int messageListId, const char* text, int pro
 int gameDialogSetMessageReply(Program* program, int messageListId, int messageId)
 {
     gameDialogAddReviewMessage(messageListId, messageId);
+    questJournalAddReply(_scr_get_msg_str(messageListId, messageId));
 
     dialogReplyProgram = program;
     dialogReplyMessageListId = messageListId;
@@ -1377,6 +1390,7 @@ int gameDialogSetTextReply(Program* program, int messageListId, const char* text
     }
 
     gameDialogAddReviewText(text);
+    questJournalAddReply(text);
 
     dialogReplyProgram = program;
     dialogReplyTextOffset = 0;
@@ -2407,6 +2421,23 @@ int gameDialogProcessUI()
     return 0;
 }
 
+// Text of an option without the bullet or the number before it.
+static const char* gameDialogOptionWords(const char* text)
+{
+    if (numberOptions) {
+        const char* words = text;
+        while (*words >= '0' && *words <= '9') {
+            words++;
+        }
+        if (words != text && words[0] == '.' && words[1] == ' ') {
+            return words + 2;
+        }
+    } else if (text[0] == '\x95' && text[1] == ' ') {
+        return text + 2;
+    }
+    return text;
+}
+
 // 0x4468DC
 int _gdProcessChoice(int optionIndex)
 {
@@ -2428,6 +2459,9 @@ int _gdProcessChoice(int optionIndex)
         gameDialogSetReviewOptionText(dialogOptionEntry->text);
     } else {
         gameDialogSetReviewOptionMessage(dialogOptionEntry->messageListId, dialogOptionEntry->messageId);
+    }
+    if (dialogOptionEntry->messageListId == -4 || dialogOptionEntry->messageListId >= 0) {
+        questJournalAddAnswer(gameDialogOptionWords(dialogOptionEntry->text));
     }
 
     _can_start_new_fidget = false;

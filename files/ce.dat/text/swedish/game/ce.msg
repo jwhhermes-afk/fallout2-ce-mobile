@@ -477,3 +477,23 @@
 {1011}{}{Liggande}
 {1012}{}{Stående}
 {1013}{}{Auto: spelet vrids med telefonen}
+
+# The Pip-Boy's journal: conversations, who gave a quest, where and when, what
+# happened to it, its place on the world map.
+{1015}{}{Samtal}
+{1016}{}{Inga samtal än. Från och med nu antecknas alla här.}
+{1017}{}{Från}
+{1018}{}{Var}
+{1019}{}{När}
+{1020}{}{utan samtal}
+{1021}{}{Vem som gav uppdraget är inte antecknat: det är äldre än dagboken. Det som händer sedan visas här.}
+{1022}{}{Mottaget}
+{1023}{}{Framsteg}
+{1024}{}{Ni talade om det}
+{1025}{}{Slutfört}
+{1026}{}{Pågår}
+{1027}{}{Slutförda}
+{1028}{}{nytt}
+{1029}{}{Uppdrag}
+{1030}{}{Visa på världskartan}
+{1031}{}{Platsen finns inte på din världskarta än.}

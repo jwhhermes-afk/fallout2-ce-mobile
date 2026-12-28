@@ -36,6 +36,7 @@
 #include "perk.h"
 #include "proto.h"
 #include "proto_instance.h"
+#include "quest_journal.h"
 #include "queue.h"
 #include "random.h"
 #include "reaction.h"
@@ -3235,6 +3236,8 @@ static void opFloatMessage(Program* program)
     if (obj->elevation != gElevation) {
         return;
     }
+
+    questJournalAddFloat(obj, string);
 
     if (floatingMessageType == FLOATING_MESSAGE_TYPE_COLOR_SEQUENCE) {
         floatingMessageType = _last_color + 1;

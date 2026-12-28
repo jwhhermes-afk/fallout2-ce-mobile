@@ -477,3 +477,23 @@
 {1011}{}{Na šíøku}
 {1012}{}{Na výšku}
 {1013}{}{Auto: hra se otáèí s telefonem}
+
+# The Pip-Boy's journal: conversations, who gave a quest, where and when, what
+# happened to it, its place on the world map.
+{1015}{}{Rozhovory}
+{1016}{}{Zatím žádné rozhovory. Od teï se sem zapisují všechny.}
+{1017}{}{Zadal(a)}
+{1018}{}{Kde}
+{1019}{}{Kdy}
+{1020}{}{bez rozhovoru}
+{1021}{}{Kdo úkol zadal, není zapsáno: pochází z doby pøed vedením deníku. Co se stane dál, bude zde.}
+{1022}{}{Pøijato}
+{1023}{}{Pokrok}
+{1024}{}{Mluvilo se o tom}
+{1025}{}{Splnìno}
+{1026}{}{Probíhá}
+{1027}{}{Splnìné}
+{1028}{}{nové}
+{1029}{}{Úkol}
+{1030}{}{Ukázat na mapì svìta}
+{1031}{}{Toto místo ještì není na tvé mapì svìta.}
