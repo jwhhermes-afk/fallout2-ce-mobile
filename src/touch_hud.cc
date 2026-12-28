@@ -559,7 +559,7 @@ namespace {
     }
 
     // Icon button: a picture on a glass key. Wide buttons (end turn, end
-    // combat, tactical view) are cream keys with the name next to the icon.
+    // combat, tactical view) have the name next to it.
     void buildButton(MuiContext& ui, HudElementId id, const MuiRect& rect)
     {
         const MuiTheme& theme = muiTheme();
@@ -587,10 +587,15 @@ namespace {
         float iconSize = std::min(rect.h * 0.5f, ui.dp(22.0f));
         float offset;
         if (rect.w > rect.h * 1.5f) {
-            MuiColor color = muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
-            float iconX = rect.x + ui.dp(8.0f) + iconSize / 2.0f;
-            muiDrawIcon(info.icon, iconX, rect.centerY() + offset, iconSize * 0.8f, color);
-            MuiRect labelRect = { iconX + iconSize / 2.0f - ui.dp(1.0f), rect.y + offset, rect.right() - iconX - iconSize / 2.0f - ui.dp(5.0f), rect.h };
+            muiDrawTextKey(rect, ui.dp(1.0f), state, &offset);
+            MuiColor color = state.disabled ? theme.textDim : theme.text;
+            float pictureSize = std::min(rect.h * 0.72f, ui.dp(25.0f));
+            float iconX = rect.x + ui.dp(4.5f) + pictureSize / 2.0f;
+            if (!muiDrawIconPicture(info.icon, iconX, rect.centerY() + offset, pictureSize, state.disabled ? kMuiIconDisabledAlpha : 255)) {
+                muiDrawIcon(info.icon, iconX, rect.centerY() + offset, iconSize * 0.8f, color);
+            }
+            float labelX = iconX + pictureSize / 2.0f - ui.dp(1.0f);
+            MuiRect labelRect = { labelX, rect.y + offset, rect.right() - labelX - ui.dp(5.0f), rect.h };
             drawLabel(ui, labelRect, muiDecodeGameText(text(info.name)), color, 13.0f);
         } else {
             muiDrawGlassKey(rect, ui.dp(1.0f), state, &offset);

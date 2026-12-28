@@ -457,6 +457,12 @@ static const char* iconPicturePath(MuiIcon icon)
         return "art\\intrface\\pip_icon_unload.png";
     case MuiIcon::Push:
         return "art\\intrface\\pip_icon_push.png";
+    case MuiIcon::TacticalView:
+        return "art\\intrface\\pip_icon_tactical_view.png";
+    case MuiIcon::EndTurn:
+        return "art\\intrface\\pip_icon_end_turn.png";
+    case MuiIcon::EndCombat:
+        return "art\\intrface\\pip_icon_end_combat.png";
     default:
         return nullptr;
     }
