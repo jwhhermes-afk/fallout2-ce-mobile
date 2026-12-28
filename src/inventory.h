@@ -343,6 +343,29 @@ struct InventorySummary {
 
 bool inventoryGetSummary(InventorySummary* summary);
 
+// A number of an item against the same one of what is worn or held.
+struct InventoryComparisonRow {
+    std::string label;
+    // The difference: "+5", "+2/+10%", "=".
+    std::string value;
+    // 1 - better, -1 - worse, 0 - the same.
+    int better;
+};
+
+struct InventoryComparison {
+    // "Better than Leather Jacket".
+    std::string title;
+    // Empty - nothing to compare with.
+    std::vector<InventoryComparisonRow> rows;
+};
+
+// CE: [item] (a weapon or an armor) against the weapon in [critter]'s hand
+// (the active one, the other if it has none) or the worn armor.
+void inventoryCompareWithWorn(Object* critter, Object* item, InventoryComparison* comparison);
+// The same in one line, only what differs. For an armor when none is worn, its
+// own numbers. Empty if there is nothing to tell.
+std::string inventoryGetComparisonLine(Object* critter, Object* item);
+
 // Item description as looking at it shows (name, text, weight), weapon damage,
 // range and AP, armor class and damage thresholds/resistances.
 struct InventoryItemInfo {
@@ -351,6 +374,7 @@ struct InventoryItemInfo {
     std::vector<InventoryInfoRow> rows;
     // Weapon's primary attack, -1 for others.
     int actionPoints;
+    InventoryComparison comparison;
 };
 
 void inventoryGetItemInfo(Object* item, InventoryItemInfo* info);

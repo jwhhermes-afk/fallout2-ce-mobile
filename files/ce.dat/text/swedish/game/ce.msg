@@ -497,3 +497,32 @@
 {1029}{}{Uppdrag}
 {1030}{}{Visa på världskartan}
 {1031}{}{Platsen finns inte på din världskarta än.}
+
+# Settings: the phone's vibration.
+{1032}{}{Vibration}
+{1033}{}{I strid}
+{1034}{}{Dina skott och träffar, starkare när du skadas}
+{1035}{}{Vid knapptryck}
+
+# Order of an item list (inventory, looting, barter).
+{1036}{}{Vanlig ordning}
+{1037}{}{Efter vikt}
+{1038}{}{Efter pris}
+{1039}{}{Efter pris för vikten}
+
+# An item against what is worn or held: "Better than Leather Jacket: AC +5, ...".
+{1040}{}{Bättre än %s}
+{1041}{}{Sämre än %s}
+{1042}{}{Jämfört med %s}
+{1043}{}{Samma värden som %s}
+
+# The message after a combat: "After the fight: enemies killed 3, experience +120,
+# to the next level 380. Wounded: you 38/50."; 1051: dead party members.
+{1044}{}{Efter striden}
+{1045}{}{dödade fiender}
+{1046}{}{erfarenhet}
+{1047}{}{till nästa nivå}
+{1048}{}{Sårade}
+{1049}{}{du}
+{1050}{}{Ingen är sårad.}
+{1051}{}{Döda}

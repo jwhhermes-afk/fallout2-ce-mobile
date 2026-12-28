@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 
 #include "art.h"
 #include "critter.h"
@@ -152,11 +153,65 @@ int muiItemsWeight(const std::vector<MuiListItem>& items)
     return weight;
 }
 
-void muiSortByWeight(std::vector<MuiListItem>& items)
+static int listItemCost(const MuiListItem& entry, const MuiItemCost& cost)
 {
-    std::stable_sort(items.begin(), items.end(), [](const MuiListItem& a, const MuiListItem& b) {
-        return itemStackWeight(a.item, a.quantity) > itemStackWeight(b.item, b.quantity);
+    return cost != nullptr ? cost(entry) : itemStackCost(entry.item, entry.quantity);
+}
+
+void muiSortItems(std::vector<MuiListItem>& items, MuiItemSort sort, const MuiItemCost& cost)
+{
+    if (sort == MuiItemSort::None) {
+        return;
+    }
+
+    std::vector<std::pair<double, MuiListItem>> keys;
+    keys.reserve(items.size());
+    for (const MuiListItem& entry : items) {
+        // Money and what weighs nothing but costs something cost nothing to
+        // carry: before the rest.
+        constexpr double kWeightless = 1e9;
+        double key;
+        if (sort == MuiItemSort::Weight) {
+            key = itemStackWeight(entry.item, entry.quantity);
+        } else if (ProtoId(entry.item) == ItemProtoTypeId::Money) {
+            key = kWeightless * 10.0;
+        } else {
+            key = listItemCost(entry, cost);
+            if (sort == MuiItemSort::Value) {
+                int weight = itemStackWeight(entry.item, entry.quantity);
+                key = weight > 0 ? key / weight : (key > 0.0 ? kWeightless + key : 0.0);
+            }
+        }
+        keys.push_back({ key, entry });
+    }
+
+    std::stable_sort(keys.begin(), keys.end(), [](const auto& a, const auto& b) {
+        return a.first > b.first;
     });
+    for (size_t index = 0; index < items.size(); index++) {
+        items[index] = keys[index].second;
+    }
+}
+
+void muiSortMenu(const std::string& id, const MuiRect& anchor, MuiItemSort current, std::function<void(MuiItemSort)> onChoose, std::function<bool()> keepOpen)
+{
+    if (muiIsActionListOpen(id)) {
+        muiCloseActionList();
+        return;
+    }
+
+    // Texts in `game\ce.msg` from this one, indexed by `MuiItemSort`.
+    constexpr int kTextSort = 1036;
+    const char* const kFallbacks[] = { "Usual order", "By weight", "By price", "By price for the weight" };
+    const MuiIcon kIcons[] = { MuiIcon::FilterAll, MuiIcon::Weight, MuiIcon::Barter, MuiIcon::Inventory };
+
+    std::vector<MuiActionItem> items(static_cast<int>(MuiItemSort::Count));
+    for (int index = 0; index < static_cast<int>(items.size()); index++) {
+        items[index].icon = kIcons[index];
+        items[index].label = muiDecodeGameText(muiText(kTextSort + index, kFallbacks[index]));
+        items[index].chosen = index == static_cast<int>(current);
+    }
+    muiShowActionList(id, items, anchor, anchor, [onChoose](int index) { onChoose(static_cast<MuiItemSort>(index)); }, keepOpen);
 }
 
 float muiItemCellSize(MuiContext& ui, bool roomy)
@@ -314,21 +369,49 @@ void muiDrawSortMark(float x, float y, float size, float thickness, MuiColor col
     }
 }
 
-void muiDrawItemWeight(MuiContext& ui, const MuiRect& rect, Object* item, int quantity, bool atBottom)
+void muiDrawItemSortValue(MuiContext& ui, const MuiRect& rect, const MuiListItem& entry, MuiItemSort sort, const MuiItemCost& cost, bool atBottom)
 {
+    if (sort == MuiItemSort::None || (sort != MuiItemSort::Weight && ProtoId(entry.item) == ItemProtoTypeId::Money)) {
+        return;
+    }
+
+    // Weight: the icon and the number; price for the weight: "$12.5/" and the
+    // icon, of what weighs nothing its price alone.
     const MuiTheme& theme = muiTheme();
-    std::u32string label = muiDecodeUtf8(std::to_string(itemStackWeight(item, quantity)).c_str());
+    int weight = itemStackWeight(entry.item, entry.quantity);
+    bool iconFirst = sort == MuiItemSort::Weight;
+    bool iconLast = sort == MuiItemSort::Value && weight > 0;
+    char text[32];
+    if (iconFirst) {
+        snprintf(text, sizeof(text), "%d", weight);
+    } else {
+        int total = listItemCost(entry, cost);
+        if (!iconLast) {
+            snprintf(text, sizeof(text), "$%d", total);
+        } else if (total < weight * 10 && total % weight != 0) {
+            snprintf(text, sizeof(text), "$%.1f/", static_cast<double>(total) / weight);
+        } else {
+            snprintf(text, sizeof(text), "$%d/", total / weight);
+        }
+    }
+
+    std::u32string label = muiDecodeUtf8(text);
     float size = ui.dp(11.0f);
-    float iconSize = ui.dp(9.0f);
-    float width = muiTextWidth(label, size) + iconSize + ui.dp(7.0f);
+    float iconSize = iconFirst || iconLast ? ui.dp(9.0f) : 0.0f;
+    float textWidth = muiTextWidth(label, size);
+    float width = textWidth + iconSize + ui.dp(iconSize > 0.0f ? 7.0f : 5.0f);
     MuiRect inner = ui.metal ? rect.inset(ui.dp(2.5f)) : rect;
     float height = muiLineHeight(size) + ui.dp(1.0f);
     MuiRect plate = { inner.x, atBottom ? inner.bottom() - height : inner.y, width, height };
 
     // Dark under it: the item's art reaches there.
     muiFillRoundRect(plate, ui.dp(3.0f), muiRgb(0x07100A, 200));
-    muiDrawIcon(MuiIcon::Weight, plate.x + ui.dp(2.0f) + iconSize / 2.0f, plate.centerY(), iconSize, theme.accent);
-    MuiRect labelRect = { plate.x + iconSize + ui.dp(4.0f), plate.y, width, plate.h };
+    float textX = plate.x + (iconFirst ? iconSize + ui.dp(4.0f) : ui.dp(2.5f));
+    if (iconSize > 0.0f) {
+        float iconX = iconFirst ? plate.x + ui.dp(2.0f) : textX + textWidth + ui.dp(1.5f);
+        muiDrawIcon(MuiIcon::Weight, iconX + iconSize / 2.0f, plate.centerY(), iconSize, theme.accent);
+    }
+    MuiRect labelRect = { textX, plate.y, width, plate.h };
     muiDrawTextAligned(label, labelRect, size, theme.text, MuiAlign::Start, MuiAlign::Center);
 }
 

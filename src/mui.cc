@@ -23,6 +23,7 @@
 #include "svga.h"
 #include "touch.h"
 #include "touch_log.h"
+#include "vibration.h"
 
 namespace fallout {
 
@@ -490,13 +491,18 @@ bool MuiContext::touchable(const std::string& id, const MuiRect& rect, bool* pre
         && SDL_GetTicks() - gPointer.downTime >= touchLongPressMs()) {
         gActiveLongPressed = true;
         *longPressed = true;
+        vibrationPlay(VibrationKind::Button);
     }
 
     if (gActiveLongPressed) {
         return false;
     }
 
-    return gPointer.released && inside;
+    bool tapped = gPointer.released && inside;
+    if (tapped) {
+        vibrationPlay(VibrationKind::Button);
+    }
+    return tapped;
 }
 
 void MuiContext::mark(const std::string& id, const MuiRect& rect)

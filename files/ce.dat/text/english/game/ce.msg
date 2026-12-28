@@ -508,3 +508,32 @@
 {1029}{}{Quest}
 {1030}{}{Show on the world map}
 {1031}{}{This place isn't on your world map yet.}
+
+# Settings: the phone's vibration.
+{1032}{}{Vibration}
+{1033}{}{In combat}
+{1034}{}{Your shots and hits, stronger when you are hurt}
+{1035}{}{On button presses}
+
+# Order of an item list (inventory, looting, barter).
+{1036}{}{Usual order}
+{1037}{}{By weight}
+{1038}{}{By price}
+{1039}{}{By price for the weight}
+
+# An item against what is worn or held: "Better than Leather Jacket: AC +5, ...".
+{1040}{}{Better than %s}
+{1041}{}{Worse than %s}
+{1042}{}{Compared with %s}
+{1043}{}{The same numbers as %s}
+
+# The message after a combat: "After the fight: enemies killed 3, experience +120,
+# to the next level 380. Wounded: you 38/50."; 1051: dead party members.
+{1044}{}{After the fight}
+{1045}{}{enemies killed}
+{1046}{}{experience}
+{1047}{}{to the next level}
+{1048}{}{Wounded}
+{1049}{}{you}
+{1050}{}{Nobody is wounded.}
+{1051}{}{Dead}

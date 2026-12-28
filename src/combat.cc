@@ -4,6 +4,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <string>
+#include <vector>
+
 #include "actions.h"
 #include "animation.h"
 #include "animation_defs.h"
@@ -52,6 +55,7 @@
 #include "tile.h"
 #include "touch_controls.h"
 #include "trait.h"
+#include "vibration.h"
 #include "window_manager.h"
 
 namespace fallout {
@@ -106,6 +110,7 @@ static void _combat_begin(Object* attacker);
 static void _combat_begin_extra(Object* attacker);
 static void _combat_update_critters_in_los(bool enableOutline);
 static void _combat_over();
+static void combatShowSummary(int experience);
 static bool _combat_add_noncoms();
 static int _compare_faster(const void* critter1Ptr, const void* critter2Ptr);
 static void _combat_sequence_init(Object* attacker, Object* defender);
@@ -1969,6 +1974,18 @@ static int _list_com;
 // 0x56D398 combat_exps
 static int _combat_exps;
 
+// CE: What the message at the end of combat tells (`combatShowSummary`).
+struct CombatSummary {
+    // Killed by the player's side, -1 - unknown (loaded in the middle).
+    int kills = 0;
+    // Someone of the player's side was damaged.
+    bool hurt = false;
+    // Dead party members.
+    std::vector<std::string> dead;
+};
+
+static CombatSummary gCombatSummary;
+
 // bonus action points from BONUS_MOVE perk.
 //
 // 0x56D39C combat_free_move
@@ -2155,6 +2172,8 @@ int combatLoad(File* stream)
         combatFreeMoveLoaded = _combat_free_move;
     }
     if (fileReadInt32(stream, &_combat_exps) == -1) return -1;
+    gCombatSummary = CombatSummary();
+    gCombatSummary.kills = -1;
     if (fileReadInt32(stream, &_list_com) == -1) return -1;
     if (fileReadInt32(stream, &_list_noncom) == -1) return -1;
     if (fileReadInt32(stream, &_list_total) == -1) return -1;
@@ -2707,6 +2726,7 @@ static void _combat_begin(Object* attacker)
     if (!isInCombat()) {
         _combatNumTurns = 0;
         _combat_exps = 0;
+        gCombatSummary = CombatSummary();
         _combat_list = nullptr;
         _list_total = objectListCreate(-1, _combat_elev, OBJ_TYPE_CRITTER, &_combat_list);
         _list_noncom = _list_total;
@@ -2934,8 +2954,11 @@ static void _combat_over()
 
     if (_game_user_wants_to_quit == GAME_QUIT_REQUEST_NONE
         || _game_user_wants_to_quit == GAME_QUIT_REQUEST_END_COMBAT) {
+        int experience = pcGetStat(PC_STAT_EXPERIENCE);
         _combat_give_exps(_combat_exps);
+        combatShowSummary(pcGetStat(PC_STAT_EXPERIENCE) - experience);
     }
+    gCombatSummary = CombatSummary();
 
     _combat_exps = 0;
 
@@ -2964,6 +2987,65 @@ static void _combat_over()
     }
 
     sfallOnCombatEnd();
+}
+
+static std::string combatSummaryText(int messageId, const char* fallback)
+{
+    MessageListItem messageListItem;
+    messageListItem.num = messageId;
+    return messageListGetItem(&gCeMessageList, &messageListItem) ? messageListItem.text : fallback;
+}
+
+// CE: One message about the finished combat: how many were killed, experience
+// and what is left to the next level, who of the player's side is wounded or
+// dead. Nothing about the enemies' state (that's the Awareness perk).
+// Nothing at all if nobody was hurt.
+static void combatShowSummary(int experience)
+{
+    if (critterIsDead(gDude) || (gCombatSummary.kills <= 0 && experience <= 0 && !gCombatSummary.hurt && gCombatSummary.dead.empty())) {
+        return;
+    }
+
+    std::string facts;
+    auto addFact = [&facts](const std::string& name, const std::string& value) {
+        facts += (facts.empty() ? "" : ", ") + name + " " + value;
+    };
+    if (gCombatSummary.kills > 0) {
+        addFact(combatSummaryText(1045, "enemies killed"), std::to_string(gCombatSummary.kills));
+    }
+    if (experience > 0) {
+        addFact(combatSummaryText(1046, "experience"), "+" + std::to_string(experience));
+        int left = pcGetExperienceForNextLevel() - pcGetStat(PC_STAT_EXPERIENCE);
+        if (left > 0) {
+            addFact(combatSummaryText(1047, "to the next level"), std::to_string(left));
+        }
+    }
+
+    std::string wounded;
+    auto addWounded = [&wounded](const std::string& name, Object* critter) {
+        int hitPoints = critterGetHitPoints(critter);
+        int maximum = critterGetStat(critter, STAT_MAXIMUM_HIT_POINTS);
+        if (hitPoints < maximum) {
+            wounded += (wounded.empty() ? "" : ", ") + name + " " + std::to_string(hitPoints) + "/" + std::to_string(maximum);
+        }
+    };
+    addWounded(combatSummaryText(1049, "you"), gDude);
+    for (Object* member : get_all_party_members_objects(false)) {
+        if (member != gDude) {
+            addWounded(critterGetName(member), member);
+        }
+    }
+
+    std::string text = combatSummaryText(1044, "After the fight") + (facts.empty() ? "." : ": " + facts + ".");
+    if (!gCombatSummary.dead.empty()) {
+        text += " " + combatSummaryText(1051, "Dead") + ": ";
+        for (size_t index = 0; index < gCombatSummary.dead.size(); index++) {
+            text += (index == 0 ? "" : ", ") + gCombatSummary.dead[index];
+        }
+        text += ".";
+    }
+    text += " " + (wounded.empty() ? combatSummaryText(1050, "Nobody is wounded.") : combatSummaryText(1048, "Wounded") + ": " + wounded + ".");
+    displayMonitorAddMessage(text.c_str());
 }
 
 // 0x422194
@@ -5212,6 +5294,14 @@ static void _damage_object(Object* target, int damage, bool animated, int hitUni
 
     if (target == gDude) {
         interfaceRenderHitPoints(animated);
+        vibrationPlay(VibrationKind::Hurt);
+    } else if (damageSource == gDude) {
+        vibrationPlay(VibrationKind::Hit);
+    }
+
+    bool partyMember = objectIsPartyMember(target);
+    if (target == gDude || partyMember) {
+        gCombatSummary.hurt = true;
     }
 
     target->data.critter.combat.damageLastTurn += damage;
@@ -5229,9 +5319,17 @@ static void _damage_object(Object* target, int damage, bool animated, int hitUni
         scriptExecProc(target->sid, SCRIPT_PROC_DESTROY);
         itemDestroyAllHidden(target);
 
+        if (partyMember && target != gDude) {
+            gCombatSummary.dead.push_back(critterGetName(target));
+        }
+
         if (target != gDude) {
             Object* whoHitMe = target->data.critter.combat.whoHitMe;
             if (whoHitMe == gDude || (whoHitMe != nullptr && whoHitMe->data.critter.combat.team == gDude->data.critter.combat.team)) {
+                if (!partyMember && gCombatSummary.kills != -1) {
+                    gCombatSummary.kills++;
+                }
+
                 bool scriptOverrides = false;
                 Script* scr;
                 if (scriptGetScript(target->sid, &scr) != -1) {

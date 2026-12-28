@@ -34,6 +34,7 @@
 #include "settings.h"
 #include "svga.h"
 #include "tile.h"
+#include "vibration.h"
 #include "world_view.h"
 #include "xfile.h"
 
@@ -190,6 +191,10 @@ namespace {
     constexpr int kTextAutosaveNote = 531;
     constexpr int kTextDialogTextSize = 541;
     constexpr int kTextDialogTextSizeNote = 542;
+    constexpr int kTextVibration = 1032;
+    constexpr int kTextVibrationCombat = 1033;
+    constexpr int kTextVibrationCombatNote = 1034;
+    constexpr int kTextVibrationButtons = 1035;
     constexpr int kTextOrientation = 1010;
     constexpr int kTextOrientationSideways = 1011;
     constexpr int kTextOrientationUpright = 1012;
@@ -249,6 +254,8 @@ namespace {
         bool windowsTapOutside;
         int font;
         int dialogTextSize;
+        bool vibrationCombat;
+        bool vibrationButtons;
         int mapFilter;
         bool autoOpenDoors;
         bool walkWhenSneaking;
@@ -288,6 +295,8 @@ namespace {
         values.windowsTapOutside = settings.touch.windows_tap_outside;
         values.font = settings.touch.font;
         values.dialogTextSize = settings.touch.dialog_text_size;
+        values.vibrationCombat = settings.touch.vibration_combat;
+        values.vibrationButtons = settings.touch.vibration_buttons;
         values.mapFilter = settings.world_view.filter;
         values.autoOpenDoors = settings.qol.auto_open_doors;
         values.walkWhenSneaking = settings.qol.walk_when_sneaking;
@@ -328,6 +337,8 @@ namespace {
         values.windowsTapOutside = TouchSettings().windows_tap_outside;
         values.font = TouchSettings().font;
         values.dialogTextSize = TouchSettings().dialog_text_size;
+        values.vibrationCombat = TouchSettings().vibration_combat;
+        values.vibrationButtons = TouchSettings().vibration_buttons;
         values.mapFilter = WorldViewSettings().filter;
         QolSettings qol;
         values.autoOpenDoors = qol.auto_open_doors;
@@ -431,6 +442,8 @@ namespace {
             // The text is made again in it (`muiTextWidth`, `muiDrawText`).
             settings.touch.font = values.font;
             settings.touch.dialog_text_size = values.dialogTextSize;
+            settings.touch.vibration_combat = values.vibrationCombat;
+            settings.touch.vibration_buttons = values.vibrationButtons;
             settings.world_view.filter = values.mapFilter;
             worldViewSetFilter(values.mapFilter);
             settings.qol.auto_open_doors = values.autoOpenDoors;
@@ -706,6 +719,22 @@ namespace {
             row.get = [](const Values& values) { return values.barterUnitPrice ? 1.0f : 0.0f; };
             row.set = [](Values& values, float value) { values.barterUnitPrice = value != 0.0f; };
             rows.push_back(row);
+        }
+        // Not on tablets without a motor.
+        if (vibrationSupported()) {
+            header(Section::Game, kTextVibration, "Vibration");
+            {
+                Row row { Section::Game, RowKind::Toggle, kTextVibrationCombat, "In combat", Origin::Port, kTextVibrationCombatNote, "Your shots and hits, stronger when you are hurt" };
+                row.get = [](const Values& values) { return values.vibrationCombat ? 1.0f : 0.0f; };
+                row.set = [](Values& values, float value) { values.vibrationCombat = value != 0.0f; };
+                rows.push_back(row);
+            }
+            {
+                Row row { Section::Game, RowKind::Toggle, kTextVibrationButtons, "On button presses", Origin::Port };
+                row.get = [](const Values& values) { return values.vibrationButtons ? 1.0f : 0.0f; };
+                row.set = [](Values& values, float value) { values.vibrationButtons = value != 0.0f; };
+                rows.push_back(row);
+            }
         }
         header(Section::Game, kTextPartyMembers, "Party members");
         toggle(Section::Game, kTextPartyTradeFromMenu, "Trade from the action menu", Origin::Ce, &Values::partyTradeFromMenu);

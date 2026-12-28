@@ -612,6 +612,11 @@ public class MainActivity extends SDLActivity {
         return CloudSaves.commit(game);
     }
 
+    // Called from native code (vibration.cc) on the game's thread.
+    public boolean vibrate(int milliseconds, int strength) {
+        return GameVibration.play(this, milliseconds, strength);
+    }
+
     // Called from native code (card_art.cc): the choice of a picture for the
     // character screen, kept at [path].
     public void chooseCardArt(String path) {

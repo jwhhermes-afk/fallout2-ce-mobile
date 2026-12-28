@@ -419,6 +419,10 @@ struct TouchSettings {
     // top of the interface size. Bigger only as far as the reply's panel
     // holds it (mui_game_dialog.cc, `fitTextScale`).
     int dialog_text_size = 100;
+    // The phone's motor (vibration.h): the player's shots, hits and wounds;
+    // taps on the interface.
+    bool vibration_combat = true;
+    bool vibration_buttons = true;
     // How the screen is turned (screen_orientation.h): 0 - sideways, 1 -
     // upright, 2 - as the device is held, -1 - not chosen yet (`portrait`).
     int orientation = -1;

@@ -379,7 +379,7 @@ static void _switch_hand(Object* sourceItem, Object** targetSlot, Object** sourc
 static void _adjust_fid();
 static void inventoryRenderSummary();
 static void inventoryBuildSummary(InventorySummary* summary);
-static int inventoryFormatWeaponDamage(MessageList* messages, Object* critter, Object* item, HitMode hitMode, char* buffer, size_t size, std::string* damageOnly);
+static int inventoryFormatWeaponDamage(MessageList* messages, Object* critter, Object* item, HitMode hitMode, char* buffer, size_t size, std::string* damageOnly, int* damageSum = nullptr);
 static void inventoryWeaponParts(MessageList* messages, Object* critter, Object* item, HitMode hitMode, std::string* damageLine, std::vector<InventoryTextPart>* damage, std::string* ammoLine, std::vector<InventoryTextPart>* ammo);
 static int _inven_from_button(int keyCode, Object** outItem, Object*** outItemSlot, Object** outOwner);
 static void inventoryRenderItemDescription(const char* string);
@@ -4067,7 +4067,7 @@ static void inventoryBuildSummary(InventorySummary* summary)
 // Weapon damage (and range for ranged attacks) with [hitMode] as the summary
 // shows it: "Dmg: 5-12   Rng: 25" (inventry.msg). Returns range, or -1 when
 // the text has no range.
-static int inventoryFormatWeaponDamage(MessageList* messages, Object* critter, Object* item, HitMode hitMode, char* buffer, size_t size, std::string* damageOnly)
+static int inventoryFormatWeaponDamage(MessageList* messages, Object* critter, Object* item, HitMode hitMode, char* buffer, size_t size, std::string* damageOnly, int* damageSum)
 {
     buffer[0] = '\0';
 
@@ -4135,6 +4135,11 @@ static int inventoryFormatWeaponDamage(MessageList* messages, Object* critter, O
         char text[32];
         snprintf(text, sizeof(text), "%d-%d", damageMin, damageMax + meleeDamage);
         *damageOnly = text;
+    }
+
+    // Least and most together: twice the average.
+    if (damageSum != nullptr) {
+        *damageSum = damageMin + damageMax + meleeDamage;
     }
 
     return shownRange;
@@ -4266,6 +4271,208 @@ std::string inventoryGetWeaponStatsLine(Object* critter, Object* item)
     int weight = itemGetWeight(item);
     if (weight > 0) {
         add(1007, "weight", std::to_string(weight));
+    }
+    return line;
+}
+
+namespace {
+
+    struct WeaponNumbers {
+        int damageSum = 0;
+        int range = 0;
+        int actionPoints = 0;
+    };
+
+    // The primary attack's as if [critter] held the weapon, see
+    // `inventoryGetWeaponParts`.
+    WeaponNumbers inventoryWeaponNumbers(MessageList* messages, Object* critter, Object* item)
+    {
+        Object* savedDude = _inven_dude;
+        Object* savedRightHand = gInventoryRightHandItem;
+        _inven_dude = critter;
+        gInventoryRightHandItem = item;
+
+        WeaponNumbers numbers;
+        char text[80];
+        inventoryFormatWeaponDamage(messages, critter, item, HIT_MODE_RIGHT_WEAPON_PRIMARY, text, sizeof(text), nullptr, &numbers.damageSum);
+        numbers.range = weaponGetRange(critter, HIT_MODE_RIGHT_WEAPON_PRIMARY);
+        numbers.actionPoints = weaponGetActionPointCost(critter, HIT_MODE_RIGHT_WEAPON_PRIMARY, false);
+
+        gInventoryRightHandItem = savedRightHand;
+        _inven_dude = savedDude;
+        return numbers;
+    }
+
+    // What [item] would replace: the worn armor, the weapon in the active
+    // hand or else in the other one.
+    Object* inventoryWornCounterpart(Object* critter, Object* item)
+    {
+        // The windows keep what is worn and held out of the inventory, the
+        // functions know it for `_inven_dude` only (a bag while it's open).
+        Object* savedDude = _inven_dude;
+        _inven_dude = critter;
+        Object* right = critterGetItem2(critter);
+        Object* left = critterGetItem1(critter);
+        Object* armor = critterGetArmor(critter);
+        _inven_dude = savedDude;
+
+        if (itemGetType(item) == ITEM_TYPE_ARMOR) {
+            return armor;
+        }
+
+        if (critter == gDude && interfaceGetCurrentHand() == HAND_LEFT) {
+            std::swap(left, right);
+        }
+        for (Object* held : { right, left }) {
+            if (held != nullptr && itemGetType(held) == ITEM_TYPE_WEAPON) {
+                return held;
+            }
+        }
+        return nullptr;
+    }
+
+    std::string signedNumber(int value)
+    {
+        return (value > 0 ? "+" : "") + std::to_string(value);
+    }
+
+    // The game's label ("AC:", " Normal:") without its colon and spaces.
+    std::string inventoryPlainLabel(MessageList* messages, int messageId, const char* fallback)
+    {
+        MessageListItem messageListItem;
+        messageListItem.num = messageId;
+        std::string label = messageListGetItem(messages, &messageListItem) ? messageListItem.text : fallback;
+        size_t start = label.find_first_not_of(' ');
+        size_t end = label.find_last_not_of(" :");
+        return start == std::string::npos || end == std::string::npos ? "" : label.substr(start, end - start + 1);
+    }
+
+    int signOf(int value)
+    {
+        return value > 0 ? 1 : (value < 0 ? -1 : 0);
+    }
+
+    // Normal, laser, fire, plasma, explosion as in the summary, with their
+    // labels in inventry.msg from this one.
+    constexpr DamageType kArmorDamageTypes[5] = {
+        DAMAGE_TYPE_NORMAL,
+        DAMAGE_TYPE_LASER,
+        DAMAGE_TYPE_FIRE,
+        DAMAGE_TYPE_PLASMA,
+        DAMAGE_TYPE_EXPLOSION,
+    };
+    constexpr int kArmorDamageLabels = 9;
+
+} // namespace
+
+void inventoryCompareWithWorn(Object* critter, Object* item, InventoryComparison* comparison)
+{
+    comparison->title.clear();
+    comparison->rows.clear();
+
+    MessageList* messages = inventoryLabelMessageList();
+    if (messages == nullptr || critter == nullptr || item == nullptr) {
+        return;
+    }
+    ItemType itemType = itemGetType(item);
+    if (itemType != ITEM_TYPE_WEAPON && itemType != ITEM_TYPE_ARMOR) {
+        return;
+    }
+    Object* worn = inventoryWornCounterpart(critter, item);
+    if (worn == nullptr || worn == item) {
+        return;
+    }
+
+    std::vector<InventoryComparisonRow>& rows = comparison->rows;
+    auto add = [&rows](const std::string& label, const std::string& value, int better) {
+        rows.push_back({ label, value, better });
+    };
+
+    if (itemType == ITEM_TYPE_WEAPON) {
+        WeaponNumbers mine = inventoryWeaponNumbers(messages, critter, worn);
+        WeaponNumbers other = inventoryWeaponNumbers(messages, critter, item);
+
+        // The average damage, to a half.
+        int damage = other.damageSum - mine.damageSum;
+        std::string damageText = damage == 0 ? "=" : (damage > 0 ? "+" : "-") + std::to_string(std::abs(damage) / 2) + (damage % 2 != 0 ? ".5" : "");
+        add(inventoryPlainLabel(messages, 15, "Dmg:"), damageText, signOf(damage));
+        int range = other.range - mine.range;
+        add(inventoryPlainLabel(messages, 16, "Rng:"), range == 0 ? "=" : signedNumber(range), signOf(range));
+        // Fewer are better.
+        int actionPoints = other.actionPoints - mine.actionPoints;
+        add(inventoryPlainLabel(&gCeMessageList, 1005, "action points"), actionPoints == 0 ? "=" : signedNumber(actionPoints), -signOf(actionPoints));
+    } else {
+        int armorClass = armorGetArmorClass(item) - armorGetArmorClass(worn);
+        add(inventoryPlainLabel(messages, 8, "AC:"), armorClass == 0 ? "=" : signedNumber(armorClass), signOf(armorClass));
+        for (int index = 0; index < 5; index++) {
+            DamageType type = kArmorDamageTypes[index];
+            int threshold = armorGetDamageThreshold(item, type) - armorGetDamageThreshold(worn, type);
+            int resistance = armorGetDamageResistance(item, type) - armorGetDamageResistance(worn, type);
+            // One up and the other down: neither better nor worse.
+            int better = signOf(signOf(threshold) + signOf(resistance));
+            add(inventoryPlainLabel(messages, kArmorDamageLabels + index, "DT/DR"),
+                threshold == 0 && resistance == 0 ? "=" : signedNumber(threshold) + "/" + signedNumber(resistance) + "%",
+                better);
+        }
+    }
+
+    bool better = false;
+    bool worse = false;
+    bool differs = false;
+    for (const InventoryComparisonRow& row : rows) {
+        better = better || row.better > 0;
+        worse = worse || row.better < 0;
+        differs = differs || row.value != "=";
+        // One up and the other down.
+        if (row.better == 0 && row.value != "=") {
+            better = worse = true;
+        }
+    }
+
+    int messageId;
+    const char* fallback;
+    if (!differs) {
+        messageId = 1043;
+        fallback = "The same as %s";
+    } else if (better && worse) {
+        messageId = 1042;
+        fallback = "Compared with %s";
+    } else {
+        messageId = better ? 1040 : 1041;
+        fallback = better ? "Better than %s" : "Worse than %s";
+    }
+    MessageListItem messageListItem;
+    messageListItem.num = messageId;
+    char title[256];
+    snprintf(title, sizeof(title), messageListGetItem(&gCeMessageList, &messageListItem) ? messageListItem.text : fallback, objectGetName(worn));
+    comparison->title = title;
+}
+
+std::string inventoryGetComparisonLine(Object* critter, Object* item)
+{
+    InventoryComparison comparison;
+    inventoryCompareWithWorn(critter, item, &comparison);
+    if (comparison.rows.empty()) {
+        MessageList* messages = inventoryLabelMessageList();
+        if (messages == nullptr || critter == nullptr || item == nullptr || itemGetType(item) != ITEM_TYPE_ARMOR || inventoryWornCounterpart(critter, item) == item) {
+            return "";
+        }
+
+        std::string line = inventoryPlainLabel(messages, 8, "AC:") + " " + std::to_string(armorGetArmorClass(item));
+        for (int index = 0; index < 5; index++) {
+            DamageType type = kArmorDamageTypes[index];
+            line += ", " + inventoryPlainLabel(messages, kArmorDamageLabels + index, "DT/DR") + " " + std::to_string(armorGetDamageThreshold(item, type)) + "/" + std::to_string(armorGetDamageResistance(item, type)) + "%";
+        }
+        return line;
+    }
+
+    std::string line = comparison.title;
+    bool first = true;
+    for (const InventoryComparisonRow& row : comparison.rows) {
+        if (row.value != "=") {
+            line += (first ? ": " : ", ") + row.label + " " + row.value;
+            first = false;
+        }
     }
     return line;
 }
@@ -5326,6 +5533,10 @@ static void inventoryRunItemActionMenu(int keyCode, int inventoryWindowType, int
                 if (!stats.empty()) {
                     gInventoryPrintItemDescriptionHandler(stats.c_str());
                 }
+                std::string comparison = inventoryGetComparisonLine(_stack[0], item);
+                if (!comparison.empty()) {
+                    gInventoryPrintItemDescriptionHandler(comparison.c_str());
+                }
             }
         } else {
             inventoryExamineItem(_stack[0], item);
@@ -5618,20 +5829,11 @@ void inventoryGetItemInfo(Object* item, InventoryItemInfo* info)
             info->rows.push_back({ messageListItem.text, std::to_string(armorGetArmorClass(item)) });
         }
 
-        // Normal, laser, fire, plasma, explosion as in the summary.
-        const DamageType damageTypes[5] = {
-            DAMAGE_TYPE_NORMAL,
-            DAMAGE_TYPE_LASER,
-            DAMAGE_TYPE_FIRE,
-            DAMAGE_TYPE_PLASMA,
-            DAMAGE_TYPE_EXPLOSION,
-        };
-
         for (int index = 0; index < 5; index++) {
-            messageListItem.num = 9 + index;
+            messageListItem.num = kArmorDamageLabels + index;
             if (messageListGetItem(&gInventoryMessageList, &messageListItem)) {
                 char value[32];
-                snprintf(value, sizeof(value), "%d/%d%%", armorGetDamageThreshold(item, damageTypes[index]), armorGetDamageResistance(item, damageTypes[index]));
+                snprintf(value, sizeof(value), "%d/%d%%", armorGetDamageThreshold(item, kArmorDamageTypes[index]), armorGetDamageResistance(item, kArmorDamageTypes[index]));
                 info->rows.push_back({ messageListItem.text, value });
             }
         }
@@ -5642,6 +5844,8 @@ void inventoryGetItemInfo(Object* item, InventoryItemInfo* info)
             info->rows.push_back({ label, caliber });
         }
     }
+
+    inventoryCompareWithWorn(critter, item, &(info->comparison));
 }
 
 // Key code of the window button for [item] in [slot] (functions shared with

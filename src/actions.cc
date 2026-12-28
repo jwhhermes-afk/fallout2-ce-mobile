@@ -40,6 +40,7 @@
 #include "text_object.h"
 #include "tile.h"
 #include "trait.h"
+#include "vibration.h"
 
 namespace fallout {
 
@@ -106,6 +107,7 @@ static int _report_dmg(Attack* attack, Object* _);
 static int _compute_dmg_damage(int min, int max, Object* obj, int* knockbackDistancePtr, DamageType damageType);
 
 static int hideProjectile(void* _, void* projectile);
+static int vibrateShot(void* kind, void* _);
 
 static bool actionRegisterUseAnimObj(Object* user, Object* targetObj, AnimationType* animPtr, int delay)
 {
@@ -634,6 +636,12 @@ int _action_attack(Attack* attack)
     }
 }
 
+static int vibrateShot(void* kind, void* _)
+{
+    vibrationPlay(static_cast<VibrationKind>((uintptr_t)kind));
+    return 0;
+}
+
 // 0x4112B4
 int _action_melee(Attack* attack, AnimationType anim)
 {
@@ -780,6 +788,12 @@ int _action_ranged(Attack* attack, AnimationType anim)
         sfx = sfxBuildCharName(attack->attacker, anim, CharacterSoundEffect::Unused);
     }
     animationRegisterPlaySoundEffect(attack->attacker, sfx, -1);
+
+    // CE: The phone feels the player's shot together with its sound.
+    if (attack->attacker == gDude) {
+        VibrationKind vibration = anim == ANIM_FIRE_BURST || anim == ANIM_FIRE_CONTINUOUS ? VibrationKind::Burst : VibrationKind::Shot;
+        animationRegisterCallbackForced((void*)(uintptr_t)vibration, nullptr, vibrateShot, 0);
+    }
 
     animationRegisterAnimate(attack->attacker, anim, 0);
 

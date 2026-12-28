@@ -497,3 +497,32 @@
 {1029}{}{Feladat}
 {1030}{}{Mutasd a világtérképen}
 {1031}{}{Ez a hely még nincs a világtérképeden.}
+
+# Settings: the phone's vibration.
+{1032}{}{Rezgés}
+{1033}{}{Harcban}
+{1034}{}{A lövéseid és találataid, erõsebben, ha megsebesülsz}
+{1035}{}{Gombnyomáskor}
+
+# Order of an item list (inventory, looting, barter).
+{1036}{}{Szokásos sorrend}
+{1037}{}{Súly szerint}
+{1038}{}{Ár szerint}
+{1039}{}{Súlyarányos ár szerint}
+
+# An item against what is worn or held: "Better than Leather Jacket: AC +5, ...".
+{1040}{}{Jobb, mint %s}
+{1041}{}{Rosszabb, mint %s}
+{1042}{}{Összehasonlítva: %s}
+{1043}{}{Ugyanolyan értékek, mint %s}
+
+# The message after a combat: "After the fight: enemies killed 3, experience +120,
+# to the next level 380. Wounded: you 38/50."; 1051: dead party members.
+{1044}{}{A harc után}
+{1045}{}{megölt ellenség}
+{1046}{}{tapasztalat}
+{1047}{}{a következõ szintig}
+{1048}{}{Sebesült}
+{1049}{}{te}
+{1050}{}{Senki sem sebesült meg.}
+{1051}{}{Halott}

@@ -232,9 +232,29 @@ std::vector<MuiListItem> muiInventoryItems(Object* owner, const MuiItemFilterSta
 // Total weight of the listed items.
 int muiItemsWeight(const std::vector<MuiListItem>& items);
 
-// The heaviest first, a stack by its whole weight; equal ones keep their
-// order.
-void muiSortByWeight(std::vector<MuiListItem>& items);
+// Order of an item list, chosen from the key under it (`muiSortMenu`).
+enum class MuiItemSort {
+    // The game's.
+    None,
+    // The heaviest first.
+    Weight,
+    // The most expensive first.
+    Price,
+    // What costs the most for its weight first.
+    Value,
+    Count,
+};
+
+// Cost of the whole stack where it's not the item's own (a trader's price).
+using MuiItemCost = std::function<int(const MuiListItem&)>;
+
+// Stacks count as a whole (a stack's price for its weight is its item's);
+// equal ones keep their order, money stays first by price.
+void muiSortItems(std::vector<MuiListItem>& items, MuiItemSort sort, const MuiItemCost& cost = nullptr);
+
+// The choice of the order next to the key [anchor]. [keepOpen] as for
+// `muiShowActionList`.
+void muiSortMenu(const std::string& id, const MuiRect& anchor, MuiItemSort current, std::function<void(MuiItemSort)> onChoose, std::function<bool()> keepOpen);
 
 // The one item cell size of every screen's grid, px ([roomy] - the tablet
 // windows' tall layouts): grids take the column count keeping their cells
@@ -278,12 +298,12 @@ void muiDrawItemAmount(MuiContext& ui, const MuiRect& rect, Object* item, int qu
 // top right [price] (barter: of one in the deal; < 0: not shown).
 void muiDrawItemCell(MuiContext& ui, const MuiRect& rect, Object* item, int quantity, bool pressed, int price = -1);
 
-// Weight of the whole stack at the top left of its cell, or at the bottom left
-// (the prices are at the top).
-void muiDrawItemWeight(MuiContext& ui, const MuiRect& rect, Object* item, int quantity, bool atBottom = false);
+// What the list is sorted by at the top left of the cell, or at the bottom left
+// (barter's prices are at the top): weight or cost of the whole stack, cost of
+// a unit of weight. Not on money by price.
+void muiDrawItemSortValue(MuiContext& ui, const MuiRect& rect, const MuiListItem& entry, MuiItemSort sort, const MuiItemCost& cost = nullptr, bool atBottom = false);
 
-// Sort mark centered at ([x], [y]): lines getting shorter downwards, the
-// heaviest first.
+// Sort mark centered at ([x], [y]): lines getting shorter downwards.
 void muiDrawSortMark(float x, float y, float size, float thickness, MuiColor color);
 
 // The dragged item under the finger: its cell ([quantity] of its stack) and,

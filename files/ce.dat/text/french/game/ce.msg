@@ -497,3 +497,32 @@
 {1029}{}{Quête}
 {1030}{}{Voir sur la carte du monde}
 {1031}{}{Ce lieu n'est pas encore sur votre carte du monde.}
+
+# Settings: the phone's vibration.
+{1032}{}{Vibration}
+{1033}{}{En combat}
+{1034}{}{Vos tirs et vos coups, plus fort quand vous êtes blessé}
+{1035}{}{Sur les boutons}
+
+# Order of an item list (inventory, looting, barter).
+{1036}{}{Ordre habituel}
+{1037}{}{Par poids}
+{1038}{}{Par prix}
+{1039}{}{Par prix au poids}
+
+# An item against what is worn or held: "Better than Leather Jacket: AC +5, ...".
+{1040}{}{Mieux que %s}
+{1041}{}{Moins bien que %s}
+{1042}{}{Comparé à %s}
+{1043}{}{Mêmes valeurs que %s}
+
+# The message after a combat: "After the fight: enemies killed 3, experience +120,
+# to the next level 380. Wounded: you 38/50."; 1051: dead party members.
+{1044}{}{Après le combat}
+{1045}{}{ennemis tués}
+{1046}{}{expérience}
+{1047}{}{avant le niveau suivant}
+{1048}{}{Blessés}
+{1049}{}{vous}
+{1050}{}{Personne n'est blessé.}
+{1051}{}{Morts}

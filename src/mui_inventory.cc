@@ -95,6 +95,9 @@ namespace {
     const MuiColor kDropZone = muiRgb(0xFFB000, 34);
     const MuiColor kWarning = muiRgb(0xFFB000);
     const MuiColor kEncumbered = kMuiOverLimit;
+    // Than what is worn or held.
+    const MuiColor kBetter = muiRgb(0xB6FF5C);
+    const MuiColor kWorse = kMuiOverLimit;
     // An empty magazine's count, red as on the HUD.
     const MuiColor kAmmoEmpty = muiRgb(0xFF4A3A);
 
@@ -170,9 +173,10 @@ namespace {
         // Its info's rows, dp (`kInfoRowSteps`).
         float infoRowDp = 0.0f;
         MuiItemFilterState filter;
-        // The heaviest first (whole stacks), their weights on the cells. Kept
-        // until the game is closed.
-        bool sortByWeight = false;
+        // The list's order, what it goes by is on the cells. Kept until the
+        // game is closed.
+        MuiItemSort sort = MuiItemSort::None;
+        bool scrollToTop = false;
         Object* selected = nullptr;
         unsigned int examinedVersion = 0;
         unsigned int dropAllTime = 0;
@@ -305,9 +309,7 @@ namespace {
         }
 
         items = muiInventoryItems(view.listOwner, view.container != nullptr ? MuiItemFilterState() : filter);
-        if (sortByWeight) {
-            muiSortByWeight(items);
-        }
+        muiSortItems(items, sort);
 
         // Selected item is gone (dropped, used up).
         if (selected != nullptr && selected != view.leftHand && selected != view.rightHand && selected != view.armor) {
@@ -488,9 +490,7 @@ namespace {
             }
 
             muiDrawItemCell(ui, cellRect, item, items[index].quantity, pressed || item == selected);
-            if (sortByWeight) {
-                muiDrawItemWeight(ui, cellRect, item, items[index].quantity);
-            }
+            muiDrawItemSortValue(ui, cellRect, items[index], sort);
             drawFlash(ui, cellRect, flash.target == FlashTarget::Item && flash.item == item);
 
             // What dropping the dragged item here does: load ammo, put into
@@ -511,8 +511,8 @@ namespace {
         muiPopClip();
     }
 
-    // Weight of the shown items (tap sorts them by it, the next one brings the
-    // game's order back), "Drop all" of them.
+    // Weight of the shown items (tap - the choice of their order), "Drop all"
+    // of them.
     void InventoryScreen::buildBottom(MuiContext& ui, const MuiRect& rect)
     {
         const MuiTheme& theme = muiTheme();
@@ -522,21 +522,30 @@ namespace {
         MuiRect button = { rect.right() - rect.w * 0.55f, rect.y, rect.w * 0.55f, rect.h };
         MuiRect gauge = { rect.x, rect.y, button.x - ui.dp(8.0f) - rect.x, rect.h };
         bool sortPressed;
-        if (ui.touchable("inventory.sort_weight", gauge, &sortPressed)) {
-            sortByWeight = !sortByWeight;
+        if (ui.touchable("inventory.sort", gauge, &sortPressed)) {
+            muiSortMenu(
+                "inventory.sort.menu", gauge, sort,
+                [this](MuiItemSort chosen) {
+                    sort = chosen;
+                    scrollToTop = true;
+                },
+                [this]() { return isActive(); });
+        }
+        if (scrollToTop) {
+            scrollToTop = false;
             ui.setScroll("inventory.list", 0.0f);
         }
 
         MuiKeyState sortState;
         sortState.pressed = sortPressed;
-        sortState.lit = sortByWeight;
+        sortState.lit = sort != MuiItemSort::None;
         float sortOffset;
         muiDrawTextKey(gauge, ui.dp(1.0f), sortState, &sortOffset);
         float gaugeY = gauge.centerY() + sortOffset;
         float iconSize = ui.dp(tall ? 20.0f : 15.0f);
         drawIcon(MuiIcon::Weight, gauge.x + iconSize / 2.0f + ui.dp(8.0f), gaugeY, iconSize, theme.accent);
         float markSize = ui.dp(tall ? 18.0f : 14.0f);
-        muiDrawSortMark(gauge.right() - ui.dp(9.0f) - markSize / 2.0f, gaugeY, markSize, ui.dp(2.0f), sortByWeight ? theme.text : theme.accent);
+        muiDrawSortMark(gauge.right() - ui.dp(9.0f) - markSize / 2.0f, gaugeY, markSize, ui.dp(2.0f), sortState.lit ? theme.text : theme.accent);
         MuiRect weightRect = { gauge.x + iconSize + ui.dp(14.0f), gauge.y + sortOffset, gauge.w - iconSize - markSize - ui.dp(27.0f), gauge.h };
         std::u32string weightText = number(muiItemsWeight(items));
         muiDrawTextAligned(weightText, weightRect, muiFitTextSize(weightText, weightRect.w, ui.dp(tall ? 17.0f : 14.0f), ui.dp(10.0f)), theme.text, MuiAlign::Start, MuiAlign::Center);
@@ -1172,6 +1181,33 @@ namespace {
                 muiDrawTextAligned(number(info.actionPoints), { content.x, *y, content.w, lineHeight }, size, theme.text, MuiAlign::End, MuiAlign::Center);
             }
             *y += lineHeight;
+        }
+
+        // Against what is worn or held: which is better and by how much.
+        if (!info.comparison.rows.empty()) {
+            writer.separator(ui.dp(1.0f), ui.dp(4.0f), theme.panelBorder);
+            for (const std::u32string& line : muiWrapText(muiDecodeGameText(info.comparison.title.c_str()), content.w, size)) {
+                writer.text(line, size, theme.accent);
+            }
+
+            float lineHeight = std::max(muiLineHeight(size), writer.rowHeight);
+            float markSize = size * 0.55f;
+            for (const InventoryComparisonRow& row : info.comparison.rows) {
+                if (draw) {
+                    MuiColor color = row.better > 0 ? kBetter : (row.better < 0 ? kWorse : theme.textDim);
+                    MuiRect line = { content.x, *y, content.w - markSize - ui.dp(5.0f), lineHeight };
+                    muiDrawTextAligned(trimmed(row.label), line, size, theme.textDim, MuiAlign::Start, MuiAlign::Center);
+                    muiDrawTextAligned(trimmed(row.value), line, size, color, MuiAlign::End, MuiAlign::Center);
+                    if (row.better != 0) {
+                        // Up - better, down - worse.
+                        float markX = content.right() - markSize;
+                        float base = *y + lineHeight / 2.0f + (row.better > 0 ? markSize : -markSize) * 0.45f;
+                        float tip = *y + lineHeight / 2.0f - (row.better > 0 ? markSize : -markSize) * 0.45f;
+                        muiFillConvex({ { markX, base }, { markX + markSize / 2.0f, tip }, { markX + markSize, base } }, color);
+                    }
+                }
+                *y += lineHeight;
+            }
         }
 
         if (!draw) {

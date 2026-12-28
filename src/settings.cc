@@ -425,6 +425,8 @@ void initSettingsRegistry(bool isMapper)
     SETTING(windows_tap_outside);
     SETTING_P(font, clamp(0, 1));
     SETTING_P(dialog_text_size, clamp(80, 160));
+    SETTING(vibration_combat);
+    SETTING(vibration_buttons);
     SETTING_P(orientation, clamp(-1, 2));
     SETTING(portrait);
 #undef SECT

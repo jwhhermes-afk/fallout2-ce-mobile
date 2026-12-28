@@ -270,6 +270,11 @@ int objectExamine(Object* critter, Object* target)
         if (!stats.empty()) {
             displayMonitorAddMessage(stats.c_str());
         }
+
+        std::string comparison = inventoryGetComparisonLine(critter, target);
+        if (!comparison.empty()) {
+            displayMonitorAddMessage(comparison.c_str());
+        }
     }
 
     return rc;

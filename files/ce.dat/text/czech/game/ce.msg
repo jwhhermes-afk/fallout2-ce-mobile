@@ -497,3 +497,32 @@
 {1029}{}{Úkol}
 {1030}{}{Ukázat na mapì svìta}
 {1031}{}{Toto místo ještì není na tvé mapì svìta.}
+
+# Settings: the phone's vibration.
+{1032}{}{Vibrace}
+{1033}{}{V boji}
+{1034}{}{Vaše výstøely a zásahy, silnìji, když jste zranìni}
+{1035}{}{Pøi stisku tlaèítek}
+
+# Order of an item list (inventory, looting, barter).
+{1036}{}{Obvyklé poøadí}
+{1037}{}{Podle váhy}
+{1038}{}{Podle ceny}
+{1039}{}{Podle ceny k váze}
+
+# An item against what is worn or held: "Better than Leather Jacket: AC +5, ...".
+{1040}{}{Lepší než %s}
+{1041}{}{Horší než %s}
+{1042}{}{Ve srovnání s %s}
+{1043}{}{Stejné hodnoty jako %s}
+
+# The message after a combat: "After the fight: enemies killed 3, experience +120,
+# to the next level 380. Wounded: you 38/50."; 1051: dead party members.
+{1044}{}{Po boji}
+{1045}{}{zabito nepøátel}
+{1046}{}{zkušenosti}
+{1047}{}{do další úrovnì}
+{1048}{}{Zranìní}
+{1049}{}{vy}
+{1050}{}{Nikdo není zranìn.}
+{1051}{}{Mrtví}

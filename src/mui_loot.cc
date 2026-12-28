@@ -42,14 +42,6 @@ namespace {
         return muiDecodeUtf8(std::to_string(value).c_str());
     }
 
-    // Glass for a line of text on the metal; what the text gets of it is
-    // returned. A little lower than [rect], as the keys beside it.
-    MuiRect drawGauge(MuiContext& ui, const MuiRect& rect)
-    {
-        muiDrawGlass(rect.inset(0.0f, ui.dp(1.0f)), ui.dp(1.0f), ui.dp(5.0f));
-        return rect.inset(ui.dp(8.0f), 0.0f);
-    }
-
     // Loot screen: player side (party tabs, filters, grid, "Give all") and
     // what is looted (name, dead critters at the tile, filters, grid, "Take
     // all"). Tap moves an item to the other side, long press opens the
@@ -86,6 +78,11 @@ namespace {
         bool wasActive = false;
         MuiItemFilterState filters[SIDE_COUNT];
         std::vector<MuiListItem> lists[SIDE_COUNT];
+        // Their order, what it goes by is on the cells. Kept until the game is
+        // closed.
+        MuiItemSort sorts[SIDE_COUNT] = {};
+        // The side to show from its start again, -1.
+        int scrollToTop = -1;
         // Tablet windows: the roomy sizes (`muiIsTallContent`).
         bool tall = false;
         bool upright = false;
@@ -99,6 +96,7 @@ namespace {
         void buildContainer(MuiContext& ui, Side side, Object* container, const MuiRect& rect);
         void buildList(MuiContext& ui, const LootView& view, Side side, const MuiRect& rect);
         void buildBottom(MuiContext& ui, const LootView& view, Side side, const MuiRect& rect);
+        MuiRect buildSortKey(MuiContext& ui, Side side, const MuiRect& rect);
         void handleDrop(MuiContext& ui, const LootView& view);
         void drawDragged(MuiContext& ui);
 
@@ -141,6 +139,13 @@ namespace {
 
         lists[SIDE_LEFT] = muiInventoryItems(view.leftOwner, filters[SIDE_LEFT]);
         lists[SIDE_RIGHT] = muiInventoryItems(view.rightOwner, filters[SIDE_RIGHT]);
+        for (int side = 0; side < SIDE_COUNT; side++) {
+            muiSortItems(lists[side], sorts[side]);
+        }
+        if (scrollToTop != -1) {
+            ui.setScroll(kListIds[scrollToTop], 0.0f);
+            scrollToTop = -1;
+        }
 
         tall = muiIsTallContent(ui);
         // Upright the sides stay beside each other (items are dragged
@@ -368,6 +373,7 @@ namespace {
             }
 
             muiDrawItemCell(ui, cellRect, item, items[index].quantity, pressed);
+            muiDrawItemSortValue(ui, cellRect, items[index], sorts[side]);
 
             if (longPressed && !scrolling) {
                 LootAction action;
@@ -381,6 +387,44 @@ namespace {
             }
         }
         muiPopClip();
+    }
+
+    // Key under a side's weight: the choice of its items' order, the mark at
+    // the inner end. What the numbers get of it is returned.
+    MuiRect LootScreen::buildSortKey(MuiContext& ui, Side side, const MuiRect& rect)
+    {
+        const MuiTheme& theme = muiTheme();
+        std::string id = side == SIDE_LEFT ? "loot.sort.left" : "loot.sort.right";
+        bool pressed;
+        if (ui.touchable(id, rect, &pressed)) {
+            muiSortMenu(
+                id + ".menu", rect, sorts[side],
+                [this, side](MuiItemSort chosen) {
+                    sorts[side] = chosen;
+                    scrollToTop = side;
+                },
+                [this]() { return isActive(); });
+        }
+
+        MuiKeyState state;
+        state.pressed = pressed;
+        state.lit = sorts[side] != MuiItemSort::None;
+        float offset;
+        muiDrawTextKey(rect, ui.dp(1.0f), state, &offset);
+
+        float markSize = ui.dp(tall ? 18.0f : 14.0f);
+        float padding = ui.dp(8.0f);
+        float markX = side == SIDE_LEFT ? rect.right() - padding - markSize / 2.0f : rect.x + padding + markSize / 2.0f;
+        muiDrawSortMark(markX, rect.centerY() + offset, markSize, ui.dp(2.0f), state.lit ? theme.text : theme.accent);
+
+        float taken = markSize + ui.dp(6.0f);
+        MuiRect rest = rect.inset(padding, 0.0f);
+        rest.y += offset;
+        rest.w -= taken;
+        if (side == SIDE_RIGHT) {
+            rest.x += taken;
+        }
+        return rest;
     }
 
     // Mirrored around the center: "Give all" and "Take all" of the shown
@@ -415,7 +459,7 @@ namespace {
                 gauge.x = rect.right() - gauge.w;
             }
         }
-        gauge = drawGauge(ui, gauge);
+        gauge = buildSortKey(ui, side, gauge);
 
         // A gauge instead of the weight's icon where there's a limit (never
         // beside the volume).
