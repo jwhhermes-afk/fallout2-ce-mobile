@@ -526,3 +526,9 @@
 {1049}{}{te}
 {1050}{}{Senki sem sebesült meg.}
 {1051}{}{Halott}
+
+# Settings: the look of the interface.
+{1052}{}{A felület kinézete}
+{1053}{}{Klasszikus: sötét fém és régi papír, mint 1998-ban. Alkalmazás után látszik}
+{1054}{}{Modern}
+{1055}{}{Klasszikus}

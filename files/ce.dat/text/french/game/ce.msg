@@ -526,3 +526,9 @@
 {1049}{}{vous}
 {1050}{}{Personne n'est blessé.}
 {1051}{}{Morts}
+
+# Settings: the look of the interface.
+{1052}{}{Style de l'interface}
+{1053}{}{Classique : métal sombre et vieux papier, comme en 1998. Visible après validation}
+{1054}{}{Moderne}
+{1055}{}{Classique}

@@ -230,8 +230,9 @@ namespace {
             state.disabled = townTravel == TownTravelState::Blocked;
             float offset;
             MuiColor color = muiDrawKey(travel, ui.dp(1.0f), MuiKeyKind::Amber, state, &offset);
-            float fitted = muiFitTextSize(travelLabel, travel.w - ui.dp(16.0f), travelSize, ui.dp(10.0f));
-            muiDrawTextAligned(travelLabel, { travel.x, travel.y + offset, travel.w, travel.h }, fitted, color, MuiAlign::Center, MuiAlign::Center);
+            MuiRect labelRect = muiDrawKeyButton(travel, ui.dp(1.0f), MuiKeyKind::Amber, state);
+            float fitted = muiFitTextSize(travelLabel, labelRect.w - ui.dp(16.0f), travelSize, ui.dp(10.0f));
+            muiDrawTextAligned(travelLabel, { labelRect.x, labelRect.y + offset, labelRect.w, labelRect.h }, fitted, color, MuiAlign::Center, MuiAlign::Center);
         }
     }
 

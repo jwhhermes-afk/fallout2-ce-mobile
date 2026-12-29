@@ -72,8 +72,9 @@ namespace {
         float offset;
         MuiColor color = muiDrawKey(rect, ui.dp(1.0f), kind, state, &offset);
         // Long labels (other languages, narrow buttons) get smaller.
-        float size = muiFitTextSize(label, rect.w - ui.dp(muiTheme().padding), ui.dp(muiTheme().buttonTextSize), ui.dp(10.0f));
-        muiDrawTextAligned(label, { rect.x, rect.y + offset, rect.w, rect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+        MuiRect labelRect = muiDrawKeyButton(rect, ui.dp(1.0f), kind, state);
+        float size = muiFitTextSize(label, labelRect.w - ui.dp(muiTheme().padding), ui.dp(muiTheme().buttonTextSize), ui.dp(10.0f));
+        muiDrawTextAligned(label, { labelRect.x, labelRect.y + offset, labelRect.w, labelRect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
         return clicked;
     }
 

@@ -393,6 +393,8 @@ set(FALLOUT_PLATFORM_SOURCES
     "src/hud_layout.h"
     "src/mui.cc"
     "src/mui.h"
+    "src/mui_classic.cc"
+    "src/mui_classic.h"
     "src/mui_dialog.cc"
     "src/mui_action_list.cc"
     "src/mui_automap.cc"

@@ -1,4 +1,5 @@
 #include "mui.h"
+#include "mui_classic.h"
 #include "mui_icons.h"
 #include "mui_metal.h"
 #include "mui_notify.h"
@@ -123,6 +124,16 @@ namespace {
     {
         ui.region(rect);
         muiDrawThinScreen(rect, ui.dp(1.0f));
+    }
+
+    // Row of the classic look: names are engraved in the metal itself, the
+    // chosen one is in a worn hollow.
+    void drawMetalRow(MuiContext& ui, const MuiRect& rect, bool chosen, bool pressed)
+    {
+        if (chosen || pressed) {
+            muiFillRoundRect(rect, ui.dp(4.0f), muiRgb(0x000000, pressed ? 120 : 80));
+            muiStrokeRoundRect(rect, ui.dp(4.0f), std::max(ui.dp(1.0f), 1.0f), kMuiEngraved.withAlpha(150));
+        }
     }
 
     // Condition of the character: glass in a red frame.
@@ -252,6 +263,7 @@ namespace {
         void buildMain(MuiContext& ui, const MuiRect& rect);
         void buildStats(MuiContext& ui, const MuiRect& rect);
         void buildStatsTall(MuiContext& ui, const MuiRect& rect);
+        void buildStatsClassic(MuiContext& ui, const MuiRect& rect);
         float headerWidth(MuiContext& ui, float height, bool roomy);
         void buildSkills(MuiContext& ui, const MuiRect& rect);
         void buildFolder(MuiContext& ui, const MuiRect& rect);
@@ -557,6 +569,8 @@ namespace {
         MuiKeyState state;
         state.pressed = pressed;
         state.disabled = !enabled;
+        // Ochre keys, as the rocker of the 1998 interface.
+        state.lit = muiIsClassic() && kind == MuiKeyKind::Cream && enabled;
         float offset;
         MuiColor color = muiDrawKey(rect, ui.dp(1.0f), kind, state, &offset);
         muiDrawIcon(icon, rect.centerX(), rect.centerY() + offset, rect.h * 0.46f, color);
@@ -573,8 +587,9 @@ namespace {
         state.disabled = !enabled;
         float offset;
         MuiColor color = muiDrawKey(rect, ui.dp(1.0f), kind, state, &offset);
-        float size = muiFitTextSize(label, rect.w - ui.dp(12.0f), ui.dp(tall ? 16.0f : 14.0f), ui.dp(10.0f));
-        muiDrawTextAligned(label, { rect.x, rect.y + offset, rect.w, rect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+        MuiRect labelRect = muiDrawKeyButton(rect, ui.dp(1.0f), kind, state);
+        float size = muiFitTextSize(label, labelRect.w - ui.dp(12.0f), ui.dp(tall ? 16.0f : 14.0f), ui.dp(10.0f));
+        muiDrawTextAligned(label, { labelRect.x, labelRect.y + offset, labelRect.w, labelRect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
         return tapped && enabled;
     }
 
@@ -826,7 +841,12 @@ namespace {
             float top = inner.y + tabHeight + ui.dp(4.0f);
             panelRect = { rect.x, top, rect.w, rect.bottom() - top };
         }
-        greenScreen(ui, panelRect);
+        // Classic: the stats are on the metal, with a screen of their own.
+        bool classicStats = muiIsClassic() && tab == Tab::Stats;
+        if (!classicStats) {
+            ui.region(panelRect);
+            muiDrawPipeScreen(panelRect, ui.dp(1.0f));
+        }
 
         struct TabInfo {
             Tab tab;
@@ -888,8 +908,8 @@ namespace {
             state.pressed = pressed;
             state.lit = active;
             float offset;
-            MuiColor color = muiDrawKey(tabRect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
-            float size = muiFitTextSize(info.label, tabRect.w - ui.dp(10.0f), tabRow.textSize, ui.dp(10.0f));
+            MuiColor color = muiDrawTab(tabRect, ui.dp(1.0f), MuiKeyKind::Cream, state, &offset);
+            float size = muiFitTextSize(info.label, tabRect.w - ui.dp(muiIsClassic() ? 22.0f : 10.0f), tabRow.textSize, ui.dp(10.0f));
             muiDrawTextAligned(info.label, { tabRect.x, tabRect.y + offset, tabRect.w, tabRect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
             if (info.tab == Tab::Perks && perkOwed) {
                 float dotInset = ui.dp(tall ? 12.0f : 9.0f);
@@ -924,7 +944,9 @@ namespace {
         MuiRect area = tall ? panelRect.inset(ui.dp(8.0f)) : MuiRect { inner.x, inner.y + tabHeight + ui.dp(6.0f), inner.w, inner.bottom() - inner.y - tabHeight - ui.dp(6.0f) };
         switch (tab) {
         case Tab::Stats:
-            if (tall) {
+            if (classicStats) {
+                buildStatsClassic(ui, panelRect);
+            } else if (tall) {
                 buildStatsTall(ui, area);
             } else {
                 buildStats(ui, area);
@@ -1237,6 +1259,171 @@ namespace {
         }
     }
 
+    // Classic look: SPECIAL engraved in the metal at the left, the numbers on
+    // drums joined to small screens with their meaning, conditions under them;
+    // derived stats on a screen at the right. For every size of the screen.
+    void CharacterScreen::buildStatsClassic(MuiContext& ui, const MuiRect& rect)
+    {
+        const MuiTheme& theme = muiTheme();
+        float dp = ui.dp(1.0f);
+        float gap = 10.0f * dp;
+        float padding = 6.0f * dp;
+        // Small phones upright: at least the name, - , the number and +.
+        float leftWidth = std::max((rect.w - gap) * (upright ? 0.5f : 0.56f), std::min(200.0f * dp, rect.w * 0.6f));
+        MuiRect left = { rect.x, rect.y, std::floor(leftWidth), rect.h };
+        MuiRect right = { left.right() + gap, rect.y, rect.right() - left.right() - gap, rect.h };
+
+        // Conditions laid out first: their height.
+        struct ConditionChip {
+            int condition;
+            std::u32string text;
+            MuiRect rect;
+        };
+        std::vector<ConditionChip> chips;
+        float chipSize = (tall ? 13.0f : 12.0f) * dp;
+        float chipHeight = (tall ? 26.0f : 22.0f) * dp;
+        float conditionsHeight = 0.0f;
+        if (!creating) {
+            float x = 0.0f;
+            float y = 0.0f;
+            for (int condition = 0; condition < kCharacterEditorConditionCount; condition++) {
+                if (!characterEditorConditionIsActive(condition)) {
+                    continue;
+                }
+                std::u32string text = gameText(characterEditorGetConditionName(condition));
+                float width = std::min(muiTextWidth(text, chipSize) + 14.0f * dp, left.w);
+                if (x + width > left.w && x > 0.0f) {
+                    x = 0.0f;
+                    y += chipHeight + 4.0f * dp;
+                }
+                chips.push_back({ condition, text, { x, y, width, chipHeight } });
+                x += width + 4.0f * dp;
+            }
+            conditionsHeight = (chips.empty() ? chipHeight : y + chipHeight) + 4.0f * dp;
+        }
+
+        float rowHeight = std::floor(std::min((left.h - conditionsHeight) / PRIMARY_STAT_COUNT, 62.0f * dp));
+        // Narrow and high: the name over its number.
+        bool twoLines = left.w < 230.0f * dp && rowHeight >= 46.0f * dp;
+        float size = std::min((tall ? 17.0f : 15.0f) * dp, rowHeight * 0.66f);
+        for (int stat = 0; stat < PRIMARY_STAT_COUNT; stat++) {
+            MuiRect rowRect = { left.x, left.y + stat * rowHeight, left.w, rowHeight };
+            std::string id = "character.special." + std::to_string(stat);
+            std::u32string label = gameText(statGetName(static_cast<Stat>(stat)));
+            int value = characterEditorGetPrimaryStat(static_cast<Stat>(stat));
+            std::u32string rank = gameText(characterEditorGetPrimaryStatDescription(static_cast<Stat>(stat)));
+            std::u32string digits = (value < 10 ? U"0" : U"") + number(value);
+
+            MuiRect nameRect = rowRect;
+            MuiRect line = rowRect;
+            if (twoLines) {
+                nameRect.h = std::floor(rowHeight * 0.4f);
+                line.y += nameRect.h;
+                line.h -= nameRect.h;
+            }
+            float button = creating ? std::min((tall ? 40.0f : 36.0f) * dp, line.h - 3.0f * dp) : 0.0f;
+            float buttonWidth = tall && creating ? 44.0f * dp : button;
+            float counterHeight = std::min(line.h - 4.0f * dp, 34.0f * dp);
+            float counterWidth = muiCounterWidth(digits, counterHeight);
+
+            // From the right: the meaning on its screen, + , the number, -.
+            float nameWidth = twoLines ? 0.0f : std::max(std::floor(rowRect.w * (creating ? 0.33f : 0.38f)), 78.0f * dp);
+            float x = rowRect.x + padding + nameWidth;
+            float buttonGap = creating ? 3.0f * dp : 0.0f;
+            MuiRect minus = { x, line.centerY() - button / 2.0f, buttonWidth, button };
+            float counterX = x + buttonWidth + buttonGap;
+            MuiRect plus = { counterX + counterWidth + buttonGap, minus.y, buttonWidth, button };
+            float rankX = creating ? plus.right() + 6.0f * dp : counterX + counterWidth;
+            float connector = creating ? 0.0f : 9.0f * dp;
+            MuiRect rankRect = { rankX + connector, line.centerY() - counterHeight * 0.46f, 0.0f, counterHeight * 0.92f };
+            rankRect.w = rowRect.right() - 3.0f * dp - rankRect.x;
+            bool hasRank = rankRect.w >= 44.0f * dp;
+
+            bool pressed;
+            MuiRect touchRect = rowRect;
+            if (creating && !twoLines) {
+                touchRect.w = minus.x - rowRect.x;
+            } else if (creating) {
+                touchRect.h = nameRect.h;
+            }
+            if (ui.touchable(id, touchRect, &pressed)) {
+                select(Item::PrimaryStat, stat);
+            }
+            drawMetalRow(ui, rowRect.inset(0.0f, dp), item == Item::PrimaryStat && itemIndex == stat, pressed);
+
+            float nameRoom = (twoLines ? rowRect.w : nameWidth) - padding * 1.5f;
+            muiDrawTextAligned(label, { rowRect.x + padding, nameRect.y, nameRoom, nameRect.h }, muiFitTextSize(label, nameRoom, size, 9.0f * dp), kMuiEngraved, MuiAlign::Start, MuiAlign::Center);
+            if (hasRank) {
+                if (!creating) {
+                    float height = counterHeight * 0.36f;
+                    muiClassicConnector({ rankX - 2.0f * dp, line.centerY() - height / 2.0f, connector + 4.0f * dp, height });
+                }
+                muiDrawGlass(rankRect, dp, 3.0f * dp);
+                float rankSize = muiFitTextSize(rank, rankRect.w - 10.0f * dp, (tall ? 14.0f : 12.5f) * dp, 8.5f * dp);
+                muiDrawTextAligned(rank, { rankRect.x + 5.0f * dp, rankRect.y, rankRect.w - 10.0f * dp, rankRect.h }, rankSize, theme.text, MuiAlign::Start, MuiAlign::Center);
+            }
+            muiDrawCounter(counterX, line.centerY() - counterHeight / 2.0f, counterHeight, dp, digits, value > 10 ? kWarning : kMuiCounterInk);
+
+            if (creating) {
+                if (smallButton(ui, id + ".minus", minus, MuiIcon::Minus, value > 1)) {
+                    select(Item::PrimaryStat, stat);
+                    if (characterEditorAdjustPrimaryStat(static_cast<Stat>(stat), -1)) {
+                        _gsound_red_butt_press(-1, 0);
+                    } else {
+                        soundPlayFile("iisxxxx1");
+                    }
+                }
+                if (smallButton(ui, id + ".plus", plus, MuiIcon::Plus, characterEditorGetCharacterPoints() > 0 && value < 10)) {
+                    select(Item::PrimaryStat, stat);
+                    if (characterEditorAdjustPrimaryStat(static_cast<Stat>(stat), 1)) {
+                        _gsound_red_butt_press(-1, 0);
+                    } else {
+                        soundPlayFile("iisxxxx1");
+                    }
+                }
+            }
+        }
+
+        if (!creating) {
+            float top = left.y + PRIMARY_STAT_COUNT * rowHeight + 4.0f * dp;
+            if (chips.empty()) {
+                MuiRect glass = { left.x, top, left.w, chipHeight };
+                muiDrawGlass(glass, dp, 3.0f * dp);
+                muiDrawTextAligned(ceText(kTextNoConditions, "No conditions"), glass.inset(padding, 0.0f), chipSize, theme.textDim, MuiAlign::Start, MuiAlign::Center);
+            }
+            for (const ConditionChip& chip : chips) {
+                MuiRect chipRect = { left.x + chip.rect.x, top + chip.rect.y, chip.rect.w, chip.rect.h };
+                bool selected = item == Item::Condition && itemIndex == chip.condition;
+                bool pressed;
+                if (ui.touchable("character.condition." + std::to_string(chip.condition), chipRect, &pressed)) {
+                    select(Item::Condition, chip.condition);
+                }
+                drawConditionChip(ui, chipRect, chip.text, chipSize, pressed || selected);
+            }
+        }
+
+        greenScreen(ui, right);
+        MuiRect list = right.inset(6.0f * dp, 5.0f * dp);
+        float derivedHeight = std::min(list.h / kCharacterEditorDerivedStatCount, (tall ? 40.0f : 36.0f) * dp);
+        float derivedSize = std::min((tall ? 16.0f : 14.0f) * dp, derivedHeight * 0.78f);
+        for (int index = 0; index < kCharacterEditorDerivedStatCount; index++) {
+            MuiRect rowRect = { list.x, list.y + index * derivedHeight, list.w, derivedHeight };
+            bool pressed;
+            if (row(ui, "character.derived." + std::to_string(index), rowRect, item == Item::DerivedStat && itemIndex == index, &pressed)) {
+                select(Item::DerivedStat, index);
+            }
+            bool warning;
+            std::u32string value = gameText(characterEditorFormatDerivedStat(index, &warning).c_str());
+            // Narrow screens: "275 (lbs.)" leaves its name room too.
+            float valueSize = muiFitTextSize(value, rowRect.w * 0.44f, derivedSize, 9.0f * dp);
+            float valueWidth = muiTextWidth(value, valueSize);
+            std::u32string label = gameText(characterEditorGetDerivedStatName(index));
+            float labelSize = muiFitTextSize(label, rowRect.w - valueWidth - padding * 2.5f, derivedSize, 9.0f * dp);
+            muiDrawTextAligned(label, { rowRect.x + padding, rowRect.y, rowRect.w, rowRect.h }, labelSize, theme.text, MuiAlign::Start, MuiAlign::Center);
+            muiDrawTextAligned(value, { rowRect.x, rowRect.y, rowRect.w - padding, rowRect.h }, valueSize, warning ? kWarning : theme.accent, MuiAlign::End, MuiAlign::Center);
+        }
+    }
+
     // Skills: tagged marked, - and + for skill points (tag in creation).
     void CharacterScreen::buildSkills(MuiContext& ui, const MuiRect& rect)
     {
@@ -1369,9 +1556,9 @@ namespace {
             state.pressed = pressed;
             state.lit = active;
             float offset;
-            MuiColor color = muiDrawKey(tabRect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
+            MuiColor color = muiDrawTab(tabRect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
             const std::u32string& label = labels[index];
-            float size = muiFitTextSize(label, tabRect.w - ui.dp(8.0f), tabRow.textSize, ui.dp(10.0f));
+            float size = muiFitTextSize(label, tabRect.w - ui.dp(muiIsClassic() ? 20.0f : 8.0f), tabRow.textSize, ui.dp(10.0f));
             muiDrawTextAligned(label, { tabRect.x, tabRect.y + offset, tabRect.w, tabRect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
             if (tapped && !active) {
                 _gsound_red_butt_press(-1, 0);
@@ -1675,7 +1862,17 @@ namespace {
     void CharacterScreen::buildCard(MuiContext& ui, const MuiRect& rect, const CharacterEditorCard& card, const std::string& id, std::string* key, bool hero)
     {
         const MuiTheme& theme = muiTheme();
-        greenScreen(ui, rect);
+        // Classic: ink on old paper (the hero turning is on the screen).
+        bool paper = muiIsClassic() && !hero && muiClassicPaper(rect.inset(-ui.dp(2.0f)), ui.dp(1.0f));
+        MuiColor accent = paper ? kMuiPaperInk : theme.accent;
+        MuiColor text = paper ? kMuiPaperInk : theme.text;
+        MuiColor textDim = paper ? kMuiPaperInkDim : theme.textDim;
+        MuiColor line = paper ? kMuiPaperInk : theme.panelBorder;
+        if (paper) {
+            ui.region(rect);
+        } else {
+            greenScreen(ui, rect);
+        }
 
         MuiRect content = tall ? rect.inset(ui.dp(18.0f), ui.dp(16.0f)) : rect.inset(ui.dp(12.0f), ui.dp(10.0f));
 
@@ -1696,7 +1893,7 @@ namespace {
         } else if (picture != nullptr) {
             float pictureHeight = std::min(content.w * height / width, content.h * 0.42f);
             MuiRect pictureRect = muiFitRect({ content.x, y, content.w, pictureHeight }, static_cast<float>(width), static_cast<float>(height));
-            muiDrawTexture(picture, pictureRect, theme.accent);
+            muiDrawTexture(picture, pictureRect, accent);
             if (cardArtCanChoose() && ui.touchable(id + ".picture", pictureRect)) {
                 pictureMenu(card, pictureRect);
             }
@@ -1706,7 +1903,7 @@ namespace {
         float titleSize = ui.dp(tall ? 22.0f : 17.0f);
         std::u32string title = gameText(card.title.c_str());
         titleSize = muiFitTextSize(title, content.w, titleSize, ui.dp(12.0f));
-        muiDrawTextAligned(title, { content.x, y, content.w, muiLineHeight(titleSize) }, titleSize, theme.accent, MuiAlign::Start, MuiAlign::Start);
+        muiDrawTextAligned(title, { content.x, y, content.w, muiLineHeight(titleSize) }, titleSize, accent, MuiAlign::Start, MuiAlign::Start);
         y += muiLineHeight(titleSize) + ui.dp(3.0f);
 
         float textSize = ui.dp(tall ? 16.0f : 13.5f);
@@ -1718,16 +1915,18 @@ namespace {
             subtitleLines = lines.size();
         }
 
-        muiDrawLine(content.x, y, content.right(), y, ui.dp(1.0f), theme.panelBorder);
+        muiDrawLine(content.x, y, content.right(), y, ui.dp(1.0f), line);
         y += ui.dp(6.0f);
 
-        for (const std::u32string& line : muiWrapText(gameText(card.description.c_str()), content.w, textSize)) {
-            lines.push_back(line);
+        for (const std::u32string& wrapped : muiWrapText(gameText(card.description.c_str()), content.w, textSize)) {
+            lines.push_back(wrapped);
         }
 
         MuiRect textRect = { content.x, y, content.w, content.bottom() - y };
         float gapAfterSubtitle = subtitleLines != 0 ? ui.dp(6.0f) : 0.0f;
+        ui.onPaper = paper;
         float offset = ui.scroll(id, textRect, lines.size() * lineHeight + gapAfterSubtitle);
+        ui.onPaper = false;
 
         muiPushClip(textRect);
         float lineY = textRect.y - offset;
@@ -1736,7 +1935,7 @@ namespace {
                 lineY += gapAfterSubtitle;
             }
             if (lineY + lineHeight >= textRect.y && lineY <= textRect.bottom()) {
-                muiDrawText(lines[index], textRect.x, lineY, textSize, index < subtitleLines ? theme.textDim : theme.text);
+                muiDrawText(lines[index], textRect.x, lineY, textSize, index < subtitleLines ? textDim : text);
             }
             lineY += lineHeight;
         }

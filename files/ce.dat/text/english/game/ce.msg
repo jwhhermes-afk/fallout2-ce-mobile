@@ -537,3 +537,9 @@
 {1049}{}{you}
 {1050}{}{Nobody is wounded.}
 {1051}{}{Dead}
+
+# Settings: the look of the interface.
+{1052}{}{Interface look}
+{1053}{}{Classic: dark metal and old paper, as in 1998. Shown after Apply}
+{1054}{}{Modern}
+{1055}{}{Classic}

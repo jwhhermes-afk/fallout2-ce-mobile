@@ -415,6 +415,9 @@ struct TouchSettings {
     // Mobile UI's font: 0 - classic (the game's dialog font redrawn), 1 -
     // modern (PT Mono).
     int font = 0;
+    // Look of the mobile UI: 0 - modern (mui_metal.h), 1 - classic, as the
+    // 1998 interface (mui_classic.h).
+    int interface_style = 0;
     // Talk screen's text (the reply, the answers, the review) in percent, on
     // top of the interface size. Bigger only as far as the reply's panel
     // holds it (mui_game_dialog.cc, `fitTextScale`).

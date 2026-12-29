@@ -526,3 +526,9 @@
 {1049}{}{vy}
 {1050}{}{Nikdo není zranìn.}
 {1051}{}{Mrtví}
+
+# Settings: the look of the interface.
+{1052}{}{Vzhled rozhraní}
+{1053}{}{Klasický: tmavý kov a starý papír jako v roce 1998. Zmìní se po použití}
+{1054}{}{Moderní}
+{1055}{}{Klasický}

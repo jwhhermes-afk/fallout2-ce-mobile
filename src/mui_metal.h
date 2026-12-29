@@ -79,6 +79,15 @@ struct MuiKeyState {
 // it moves down when pressed.
 MuiColor muiDrawKey(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKeyState& state, float* offset = nullptr);
 
+// The classic look (mui_classic.h) has a round red button at the left end of
+// an `Amber` key: draws it over the key where there's room and returns the
+// part of [rect] left for the label. Otherwise [rect] itself.
+MuiRect muiDrawKeyButton(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKeyState& state);
+
+// A tab over a screen: a folder's one with slanted sides in the classic look,
+// a key otherwise.
+MuiColor muiDrawTab(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKeyState& state, float* offset = nullptr);
+
 // Metal body; [screws] in the corners where there is room.
 void muiDrawPlate(const MuiRect& rect, float dp, bool screws, Uint8 alpha = 255);
 
@@ -113,6 +122,9 @@ void muiDrawScreen(const MuiRect& rect, float dp);
 // The same with a thin frame that goes into the gaps around [rect] (3 dp), so
 // what's on it is as large as without one.
 void muiDrawThinScreen(const MuiRect& rect, float dp);
+
+// The same for a large list: in the classic look the frame is a thick pipe.
+void muiDrawPipeScreen(const MuiRect& rect, float dp);
 
 // Name plate with screws for a window's title on its metal; [text] and [dim]
 // are the colors to write on it with, at least `kMuiNameplatePadding` dp from

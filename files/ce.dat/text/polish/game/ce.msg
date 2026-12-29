@@ -526,3 +526,9 @@
 {1049}{}{ty}
 {1050}{}{Nikt nie jest ranny.}
 {1051}{}{Zginêli}
+
+# Settings: the look of the interface.
+{1052}{}{Wygl¹d interfejsu}
+{1053}{}{Klasyczny: ciemny metal i stary papier, jak w 1998 roku. Zmieni siê po zastosowaniu}
+{1054}{}{Nowoczesny}
+{1055}{}{Klasyczny}

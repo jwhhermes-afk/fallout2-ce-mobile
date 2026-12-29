@@ -526,3 +526,9 @@
 {1049}{}{tú}
 {1050}{}{Nadie está herido.}
 {1051}{}{Muertos}
+
+# Settings: the look of the interface.
+{1052}{}{Aspecto de la interfaz}
+{1053}{}{Clásico: metal oscuro y papel viejo, como en 1998. Cambia después de aplicar}
+{1054}{}{Moderno}
+{1055}{}{Clásico}

@@ -526,3 +526,9 @@
 {1049}{}{du}
 {1050}{}{Niemand ist verwundet.}
 {1051}{}{Tot}
+
+# Settings: the look of the interface.
+{1052}{}{Aussehen der Oberfläche}
+{1053}{}{Klassisch: dunkles Metall und altes Papier wie 1998. Gilt nach dem Übernehmen}
+{1054}{}{Modern}
+{1055}{}{Klassisch}

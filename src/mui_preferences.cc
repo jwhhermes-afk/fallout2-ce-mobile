@@ -195,6 +195,10 @@ namespace {
     constexpr int kTextVibrationCombat = 1033;
     constexpr int kTextVibrationCombatNote = 1034;
     constexpr int kTextVibrationButtons = 1035;
+    constexpr int kTextStyle = 1052;
+    constexpr int kTextStyleNote = 1053;
+    constexpr int kTextStyleModern = 1054;
+    constexpr int kTextStyleClassic = 1055;
     constexpr int kTextOrientation = 1010;
     constexpr int kTextOrientationSideways = 1011;
     constexpr int kTextOrientationUpright = 1012;
@@ -253,6 +257,7 @@ namespace {
         int layout;
         bool windowsTapOutside;
         int font;
+        int interfaceStyle;
         int dialogTextSize;
         bool vibrationCombat;
         bool vibrationButtons;
@@ -294,6 +299,7 @@ namespace {
         values.layout = settings.touch.layout;
         values.windowsTapOutside = settings.touch.windows_tap_outside;
         values.font = settings.touch.font;
+        values.interfaceStyle = settings.touch.interface_style;
         values.dialogTextSize = settings.touch.dialog_text_size;
         values.vibrationCombat = settings.touch.vibration_combat;
         values.vibrationButtons = settings.touch.vibration_buttons;
@@ -336,6 +342,7 @@ namespace {
         values.layout = TouchSettings().layout;
         values.windowsTapOutside = TouchSettings().windows_tap_outside;
         values.font = TouchSettings().font;
+        values.interfaceStyle = TouchSettings().interface_style;
         values.dialogTextSize = TouchSettings().dialog_text_size;
         values.vibrationCombat = TouchSettings().vibration_combat;
         values.vibrationButtons = TouchSettings().vibration_buttons;
@@ -441,6 +448,7 @@ namespace {
             settings.touch.windows_tap_outside = values.windowsTapOutside;
             // The text is made again in it (`muiTextWidth`, `muiDrawText`).
             settings.touch.font = values.font;
+            settings.touch.interface_style = values.interfaceStyle;
             settings.touch.dialog_text_size = values.dialogTextSize;
             settings.touch.vibration_combat = values.vibrationCombat;
             settings.touch.vibration_buttons = values.vibrationButtons;
@@ -856,6 +864,14 @@ namespace {
         }
 
         header(Section::Display, kTextGroupInterface, "Interface");
+        {
+            Row row { Section::Display, RowKind::Choice, kTextStyle, "Interface look", Origin::Port, kTextStyleNote, "Classic: dark metal and old paper, as in 1998. Shown after Apply" };
+            row.options = { kTextStyleModern, kTextStyleClassic };
+            row.optionsFromCe = true;
+            row.get = [](const Values& values) { return static_cast<float>(values.interfaceStyle); };
+            row.set = [](Values& values, float value) { values.interfaceStyle = static_cast<int>(value); };
+            rows.push_back(row);
+        }
         {
             Row row { Section::Display, RowKind::Choice, kTextFont, "Font", Origin::Port, kTextFontNote, "Classic: the game's dialog font redrawn" };
             row.options = { kTextFontClassic, kTextFontModern };

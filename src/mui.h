@@ -253,6 +253,8 @@ public:
     bool metal = false;
     // Its tab column on glass keys with the drawn pictures (with [metal]).
     bool glassTabs = false;
+    // What scrolls now is on old paper: its scroll marks are of paper too.
+    bool onPaper = false;
     MuiScreen* current = nullptr;
     unsigned int now = 0;
 };

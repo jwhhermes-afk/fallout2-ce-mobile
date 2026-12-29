@@ -16,6 +16,7 @@
 #include "db.h"
 #include "debug.h"
 #include "game_charset.h"
+#include "mui_classic.h"
 #include "mui_icons.h"
 #include "mui_nine_patch.h"
 #include "settings.h"
@@ -925,6 +926,13 @@ void muiDrawText(const std::u32string& text, float x, float y, float size, MuiCo
     FontAtlas* atlas = atlasForSize(size);
     if (atlas == nullptr || text.empty()) {
         return;
+    }
+
+    if (color.r == kMuiEngraved.r && color.g == kMuiEngraved.g && color.b == kMuiEngraved.b) {
+        // The dark edge of letters engraved in metal.
+        float edge = std::max(std::round(size * 0.06f), 1.0f);
+        muiDrawText(text, x - edge, y - edge, size, muiRgb(0x0C0903, static_cast<Uint8>(color.a * 0.85f)));
+        muiDrawText(text, x + edge, y + edge, size, muiRgb(0x0C0903, static_cast<Uint8>(color.a * 0.5f)));
     }
 
     gVertices.clear();

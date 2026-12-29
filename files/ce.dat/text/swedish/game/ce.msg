@@ -526,3 +526,9 @@
 {1049}{}{du}
 {1050}{}{Ingen är sårad.}
 {1051}{}{Döda}
+
+# Settings: the look of the interface.
+{1052}{}{Gränssnittets utseende}
+{1053}{}{Klassiskt: mörk metall och gammalt papper, som 1998. Syns efter Verkställ}
+{1054}{}{Modernt}
+{1055}{}{Klassiskt}

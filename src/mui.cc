@@ -1,4 +1,5 @@
 #include "mui.h"
+#include "mui_classic.h"
 #include "mui_metal.h"
 #include "mui_notify.h"
 
@@ -53,6 +54,18 @@ namespace {
         18.0f, // buttonTextSize
         10.0f, // touchSlop
     };
+
+    // The classic look (mui_classic.h): the old terminal's pure green on
+    // black. Sizes are the same.
+    const MuiTheme kClassicTheme = [] {
+        MuiTheme theme = kTheme;
+        theme.panel = muiRgb(0x0A0D08, 240);
+        theme.panelBorder = muiRgb(0x2F7A34);
+        theme.text = muiRgb(0x62E858);
+        theme.textDim = muiRgb(0x45A846);
+        theme.accent = muiRgb(0x9CFF7C);
+        return theme;
+    }();
 
     // Typed text not taken yet (see `MuiContext::takeTextInput`).
     std::u32string gTextInput;
@@ -164,6 +177,7 @@ namespace {
         float contentSize;
         float offset;
         bool horizontal;
+        bool paper;
     };
 
     std::vector<ScrollMark> gScrollMarks;
@@ -346,7 +360,7 @@ MuiScreenPlan muiCurrentScreenPlan()
 
 const MuiTheme& muiTheme()
 {
-    return kTheme;
+    return muiIsClassic() ? kClassicTheme : kTheme;
 }
 
 float MuiContext::appear() const
@@ -526,8 +540,9 @@ bool MuiContext::button(const std::string& id, const MuiRect& rect, const std::u
         state.pressed = pressed;
         float offset;
         MuiColor color = muiDrawKey(rect, dp(1.0f), kind, state, &offset);
-        float size = muiFitTextSize(label, rect.w - dp(kTheme.padding), dp(kTheme.buttonTextSize), dp(10.0f));
-        muiDrawTextAligned(label, { rect.x, rect.y + offset, rect.w, rect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+        MuiRect labelRect = muiDrawKeyButton(rect, dp(1.0f), kind, state);
+        float size = muiFitTextSize(label, labelRect.w - dp(kTheme.padding), dp(kTheme.buttonTextSize), dp(10.0f));
+        muiDrawTextAligned(label, { labelRect.x, labelRect.y + offset, labelRect.w, labelRect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
         return clicked;
     }
 
@@ -634,7 +649,7 @@ float MuiContext::scrollAlong(const std::string& id, const MuiRect& rect, float 
     }
 
     if (marks && maxOffset > 0.0f) {
-        gScrollMarks.push_back({ rect, contentSize, state.offset, horizontal });
+        gScrollMarks.push_back({ rect, contentSize, state.offset, horizontal, onPaper });
     }
 
     return state.offset;
@@ -656,6 +671,10 @@ void MuiContext::drawScrollMarks()
         float fade = std::min(dp(28.0f), length * 0.2f);
         MuiColor clear = muiRgb(0x000000, 0);
         MuiColor shade = muiRgb(0x000000, 120);
+        if (mark.paper) {
+            clear = kMuiPaperShade.withAlpha(0);
+            shade = kMuiPaperShade.withAlpha(230);
+        }
         bool before = mark.offset > 0.5f;
         bool after = mark.offset < maxOffset - 0.5f;
         if (mark.horizontal) {
@@ -685,8 +704,8 @@ void MuiContext::drawScrollMarks()
         MuiRect thumb = mark.horizontal
             ? MuiRect { track.x + position, track.y, thumbLength, thickness }
             : MuiRect { track.x, track.y + position, thickness, thumbLength };
-        muiFillRoundRect(track, thickness / 2.0f, kTheme.buttonBorder.withAlpha(60));
-        muiFillRoundRect(thumb, thickness / 2.0f, kTheme.accent.withAlpha(170));
+        muiFillRoundRect(track, thickness / 2.0f, (mark.paper ? kMuiPaperInkDim : kTheme.buttonBorder).withAlpha(60));
+        muiFillRoundRect(thumb, thickness / 2.0f, (mark.paper ? kMuiPaperInkDim : kTheme.accent).withAlpha(170));
     }
     gScrollMarks.clear();
 }

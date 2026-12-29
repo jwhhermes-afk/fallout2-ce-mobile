@@ -531,6 +531,7 @@ namespace {
         state.pressed = pressed;
         float offset;
         MuiColor color = muiDrawKey(button, ui.dp(1.0f), primary ? MuiKeyKind::Amber : MuiKeyKind::Dark, state, &offset);
+        button = muiDrawKeyButton(button, ui.dp(1.0f), primary ? MuiKeyKind::Amber : MuiKeyKind::Dark, state);
         button.y += offset;
 
         // Arrow towards where the items go.

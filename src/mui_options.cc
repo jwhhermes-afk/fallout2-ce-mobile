@@ -174,8 +174,9 @@ namespace {
             float offset;
             MuiColor color = muiDrawKey(rect, ui.dp(1.0f), kind, key, &offset);
             std::u32string label = muiDecodeGameText(muiText(button.textId, button.fallback));
-            float size = muiFitTextSize(label, rect.w - ui.dp(theme.padding), ui.dp(theme.buttonTextSize), ui.dp(10.0f));
-            muiDrawTextAligned(label, { rect.x, rect.y + offset, rect.w, rect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
+            MuiRect labelRect = muiDrawKeyButton(rect, ui.dp(1.0f), kind, key);
+            float size = muiFitTextSize(label, labelRect.w - ui.dp(theme.padding), ui.dp(theme.buttonTextSize), ui.dp(10.0f));
+            muiDrawTextAligned(label, { labelRect.x, labelRect.y + offset, labelRect.w, labelRect.h }, size, color, MuiAlign::Center, MuiAlign::Center);
             if (tapped) {
                 if (button.action == Action::None) {
                     back();
