@@ -159,7 +159,10 @@ namespace {
         float x = content.x;
         if (!timer) {
             if (ui.button("quantity.all", { x, y, buttonWidth, buttonHeight }, muiDecodeGameText(muiText(kTextAll, "ALL")))) {
+                // CE: Takes the whole stack right away, no need to press done.
                 value = maxValue;
+                result = value;
+                finished = true;
             }
             x += buttonWidth + gap;
         }
