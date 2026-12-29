@@ -621,7 +621,7 @@ namespace {
             float x = rect.centerX() - (dial + gap + counterWidth) / 2.0f;
             float y = rect.bottom() - dial / 2.0f;
             muiDrawDial(x + dial / 2.0f, y, dial / 2.0f, static_cast<float>(view.weight) / view.carryWeight, true);
-            muiDrawCounter(x + dial + gap, y - counterHeight / 2.0f, counterHeight, ui.dp(1.0f), weight, view.weight > view.carryWeight ? kEncumbered : kMuiCounterInk);
+            muiDrawCounter("inventory.weight", x + dial + gap, y - counterHeight / 2.0f, counterHeight, ui.dp(1.0f), weight, view.weight > view.carryWeight ? kEncumbered : kMuiCounterInk);
         }
     }
 

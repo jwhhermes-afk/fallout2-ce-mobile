@@ -1362,7 +1362,7 @@ namespace {
                 float rankSize = muiFitTextSize(rank, rankRect.w - 10.0f * dp, (tall ? 14.0f : 12.5f) * dp, 8.5f * dp);
                 muiDrawTextAligned(rank, { rankRect.x + 5.0f * dp, rankRect.y, rankRect.w - 10.0f * dp, rankRect.h }, rankSize, theme.text, MuiAlign::Start, MuiAlign::Center);
             }
-            muiDrawCounter(counterX, line.centerY() - counterHeight / 2.0f, counterHeight, dp, digits, value > 10 ? kWarning : kMuiCounterInk);
+            muiDrawCounter((id + ".drums").c_str(), counterX, line.centerY() - counterHeight / 2.0f, counterHeight, dp, digits, value > 10 ? kWarning : kMuiCounterInk);
 
             if (creating) {
                 if (smallButton(ui, id + ".minus", minus, MuiIcon::Minus, value > 1)) {

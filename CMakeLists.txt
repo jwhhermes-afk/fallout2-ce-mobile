@@ -452,6 +452,8 @@ set(FALLOUT_PLATFORM_SOURCES
     "src/mui_draw.h"
     "src/mui_metal.cc"
     "src/mui_metal.h"
+    "src/mui_drums.cc"
+    "src/mui_drums.h"
     "src/mui_nine_patch.cc"
     "src/mui_nine_patch.h"
     "src/mui_floating_text.cc"
@@ -960,6 +962,7 @@ if(UNIX AND NOT ANDROID AND NOT IOS AND NOT CMAKE_SYSTEM_NAME MATCHES "Emscripte
     ce_add_test(mui_screen_plan_test "src/mui_screen_plan.cc")
     ce_add_test(journal_book_test "src/journal_book.cc")
     ce_add_test(card_art_ink_test "src/card_art_ink.cc")
+    ce_add_test(mui_drums_test "src/mui_drums.cc")
     ce_add_test(mui_nine_patch_test "src/mui_nine_patch.cc")
     ce_add_test(sfall_global_vars_test "src/sfall_global_vars.cc")
     target_compile_options(sfall_global_vars_test PRIVATE -fsanitize=alignment -fno-sanitize-recover=alignment)

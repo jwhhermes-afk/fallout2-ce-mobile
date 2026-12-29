@@ -500,9 +500,11 @@ namespace {
         float gap = ui.dp(tall ? 8.0f : 6.0f);
         float x = rect.x;
 
+        const char* id = "pipboy.date";
         for (const std::u32string& text : { dateText(), clockText(gameTimeGetHour()) }) {
-            muiDrawCounter(x, rect.y, rect.h, ui.dp(1.0f), text);
+            muiDrawCounter(id, x, rect.y, rect.h, ui.dp(1.0f), text);
             x += muiCounterWidth(text, rect.h) + gap;
+            id = "pipboy.time";
         }
 
         const char* holiday = pipboyGetHoliday();
@@ -1524,7 +1526,7 @@ namespace {
         float clockRoom = inner.h - ui.dp(4.0f + 6.0f + (tall ? 34.0f + 24.0f : 30.0f + 22.0f) + 48.0f);
         float clockHeight = std::max(ui.dp(32.0f), std::min({ ui.dp(64.0f), inner.w / 2.6f, clockRoom }));
         float y = inner.y + ui.dp(4.0f);
-        muiDrawCounter(inner.centerX() - muiCounterWidth(clock, clockHeight) / 2.0f, y, clockHeight, ui.dp(1.0f), clock);
+        muiDrawCounter("pipboy.rest", inner.centerX() - muiCounterWidth(clock, clockHeight) / 2.0f, y, clockHeight, ui.dp(1.0f), clock);
         // Radio valves beside it, they glow while the time runs.
         float valveSpace = (inner.w - muiCounterWidth(clock, clockHeight)) / 2.0f;
         float valveHeight = std::min(clockHeight, valveSpace / kMuiValveRatio * 0.9f);

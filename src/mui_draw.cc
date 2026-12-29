@@ -444,6 +444,11 @@ namespace {
 
 } // namespace
 
+unsigned int muiFrameNumber()
+{
+    return gFrame;
+}
+
 void muiDrawBegin(SDL_Renderer* renderer)
 {
     gRenderer = renderer;
@@ -921,6 +926,8 @@ float muiTextWidth(const std::u32string& text, float size)
     return width;
 }
 
+static void drawGlyphs(FontAtlas* atlas, const std::u32string& text, float penX, float penY, MuiColor color, float height, float pivotY);
+
 void muiDrawText(const std::u32string& text, float x, float y, float size, MuiColor color)
 {
     FontAtlas* atlas = atlasForSize(size);
@@ -935,11 +942,24 @@ void muiDrawText(const std::u32string& text, float x, float y, float size, MuiCo
         muiDrawText(text, x + edge, y + edge, size, muiRgb(0x0C0903, static_cast<Uint8>(color.a * 0.5f)));
     }
 
+    // Snap baseline to pixels for crisp text.
+    drawGlyphs(atlas, text, std::round(x), std::round(y + atlas->ascent), color, 1.0f, 0.0f);
+}
+
+void muiDrawTextSqueezed(const std::u32string& text, float x, float y, float size, MuiColor color, float height, float pivotY)
+{
+    FontAtlas* atlas = atlasForSize(size);
+    if (atlas == nullptr || text.empty()) {
+        return;
+    }
+
+    drawGlyphs(atlas, text, std::round(x), y + atlas->ascent, color, height, pivotY);
+}
+
+static void drawGlyphs(FontAtlas* atlas, const std::u32string& text, float penX, float penY, MuiColor color, float height, float pivotY)
+{
     gVertices.clear();
 
-    // Snap baseline to pixels for crisp text.
-    float penX = std::round(x);
-    float penY = std::round(y + atlas->ascent);
     for (char32_t codepoint : text) {
         int rangeIndex;
         int charIndex;
@@ -953,6 +973,10 @@ void muiDrawText(const std::u32string& text, float x, float y, float size, MuiCo
 
         stbtt_aligned_quad quad;
         stbtt_GetPackedQuad(atlas->chars[rangeIndex].data(), atlas->width, atlas->height, charIndex, &penX, &penY, &quad, 0);
+        if (height != 1.0f) {
+            quad.y0 = pivotY + (quad.y0 - pivotY) * height;
+            quad.y1 = pivotY + (quad.y1 - pivotY) * height;
+        }
 
         gVertices.push_back(vertex(quad.x0, quad.y0, color, quad.s0, quad.t0));
         gVertices.push_back(vertex(quad.x1, quad.y0, color, quad.s1, quad.t0));

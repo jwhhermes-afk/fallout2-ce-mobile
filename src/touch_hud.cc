@@ -702,7 +702,7 @@ namespace {
         float hpNumberX = rect.right() + ui.dp(1.0f) - hpNumberWidth;
         float heartX = hpNumberX - gap - iconSize;
         drawGlassIcon(MuiIcon::HitPoints, heartX + iconSize / 2.0f, rect.centerY(), iconSize, 1.25f, theme.accent);
-        muiDrawCounter(hpNumberX, rect.y - ui.dp(1.0f), hpHeight, ui.dp(1.0f), hpText, hpColor);
+        muiDrawCounter("hud.hp", hpNumberX, rect.y - ui.dp(1.0f), hpHeight, ui.dp(1.0f), hpText, hpColor);
 
         // Round bulbs up to 13 dp (smaller when many don't fit) spread over
         // the room, their gaps up to 3 dp.

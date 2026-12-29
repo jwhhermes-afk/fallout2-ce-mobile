@@ -143,7 +143,10 @@ void muiDrawPushButton(float x, float y, float radius, float dp, bool pressed);
 float muiCounterWidth(const std::u32string& text, float height);
 // Color of the digits.
 inline constexpr MuiColor kMuiCounterInk = muiRgb(0xF0E7C8);
-void muiDrawCounter(float x, float y, float height, float dp, const std::u32string& text, MuiColor ink = kMuiCounterInk);
+// A changed digit turns to the new one: the drum rolls, in the classic look
+// its card flips. [id] tells counters on the screen apart; shown at once when
+// it wasn't there the frame before.
+void muiDrawCounter(const char* id, float x, float y, float height, float dp, const std::u32string& text, MuiColor ink = kMuiCounterInk);
 
 // Round bulbs in a thin metal rim.
 enum class MuiBulb {

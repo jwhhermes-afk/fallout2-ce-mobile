@@ -49,6 +49,8 @@ enum class MuiAlign {
 };
 
 void muiDrawBegin(SDL_Renderer* renderer);
+// Counts the frames drawn.
+unsigned int muiFrameNumber();
 void muiDrawEnd();
 // Frees textures (renderer is going away).
 void muiDrawReset();
@@ -121,6 +123,9 @@ std::string muiEncodeGameText(const std::u32string& text);
 float muiTextWidth(const std::u32string& text, float size);
 float muiLineHeight(float size);
 void muiDrawText(const std::u32string& text, float x, float y, float size, MuiColor color);
+// One line's [height] squeezed (or not, 1) towards the line [pivotY], at any
+// place between pixels: text moving over turning things.
+void muiDrawTextSqueezed(const std::u32string& text, float x, float y, float size, MuiColor color, float height, float pivotY);
 void muiDrawTextAligned(const std::u32string& text, const MuiRect& rect, float size, MuiColor color, MuiAlign horizontal, MuiAlign vertical);
 std::vector<std::u32string> muiWrapText(const std::u32string& text, float width, float size);
 // Largest size from [size] down to [minSize] the text fits [width] with.

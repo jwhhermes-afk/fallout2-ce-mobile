@@ -2,10 +2,13 @@
 
 #include "mui.h"
 #include "mui_classic.h"
+#include "mui_drums.h"
 #include "mui_nine_patch.h"
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <string>
 #include <vector>
 
 namespace fallout {
@@ -645,7 +648,7 @@ static const CounterShape& counterShape()
 
 static bool isCounterDot(char32_t character)
 {
-    return character < U'0' || character > U'9';
+    return !muiIsDrumDigit(character);
 }
 
 float muiCounterWidth(const std::u32string& text, float height)
@@ -656,7 +659,83 @@ float muiCounterWidth(const std::u32string& text, float height)
     return std::round(height * ((shape.end * 2.0f + shape.step * (drums - 2)) / shape.height + kCounterDot * dots));
 }
 
-void muiDrawCounter(float x, float y, float height, float dp, const std::u32string& text, MuiColor ink)
+// Drums of the counters on the screen, moved to this frame.
+static const MuiDrums& counterDrums(const char* id, const std::u32string& text)
+{
+    struct Counter {
+        MuiDrums drums;
+        unsigned int frame = 0;
+        unsigned int time = 0;
+    };
+    static std::map<std::string, Counter> counters;
+
+    Counter& counter = counters[id];
+    unsigned int frame = muiFrameNumber();
+    unsigned int now = SDL_GetTicks();
+    if (counter.frame == 0 || frame - counter.frame > 1 || muiReduceMotion()) {
+        counter.drums.set(text);
+    } else if (frame != counter.frame) {
+        counter.drums.update(text, (now - counter.time) / 1000.0f);
+    }
+    counter.frame = frame;
+    counter.time = now;
+    return counter.drums;
+}
+
+// Drum [position] between two digits, in the drum's [face].
+static void drawTurningDigit(const MuiRect& face, float textY, float size, float position, MuiColor ink)
+{
+    int digit = static_cast<int>(position) % 10;
+    float turn = position - std::floor(position);
+    std::u32string from(1, static_cast<char32_t>(U'0' + digit));
+    std::u32string to(1, static_cast<char32_t>(U'0' + (digit + 1) % 10));
+    float fromX = face.centerX() - muiTextWidth(from, size) / 2.0f;
+    float toX = face.centerX() - muiTextWidth(to, size) / 2.0f;
+
+    if (!muiIsClassic()) {
+        // Rolls up; digits are darker and flatter to the drum's edges.
+        muiPushClip(face);
+        float middle = face.centerY();
+        float radius = face.h / 2.0f;
+        auto roll = [&](const std::u32string& text, float x, float away) {
+            float angle = away * 1.45f;
+            float shift = std::sin(angle) * radius;
+            float flat = std::max(std::cos(angle), 0.0f);
+            muiDrawTextSqueezed(text, x, textY + shift, size, ink.withAlpha(static_cast<Uint8>(ink.a * (0.15f + 0.85f * flat))), flat, middle + shift);
+        };
+        roll(from, fromX, -turn);
+        roll(to, toX, 1.0f - turn);
+        muiPopClip();
+        return;
+    }
+
+    // A card with halves of both digits falls over the seam.
+    float seam = std::round(face.centerY());
+    MuiRect top = { face.x, face.y, face.w, seam - face.y };
+    MuiRect bottom = { face.x, seam, face.w, face.bottom() - seam };
+    muiPushClip(top);
+    muiDrawTextSqueezed(to, toX, textY, size, ink, 1.0f, seam);
+    muiPopClip();
+    muiPushClip(bottom);
+    muiDrawTextSqueezed(from, fromX, textY, size, ink, 1.0f, seam);
+    muiPopClip();
+
+    float height = std::fabs(std::cos(turn * 3.14159265f));
+    bool falling = turn < 0.5f;
+    MuiRect card = falling ? MuiRect { face.x, seam - top.h * height, face.w, top.h * height } : MuiRect { face.x, seam, face.w, bottom.h * height };
+    if (card.h < 1.0f) {
+        return;
+    }
+    muiPushClip(card);
+    // Lighter as it turns to the lamp, darker below.
+    MuiColor paint = falling ? muiRgb(0x2E2E2D) : muiRgb(0x1E1E1E);
+    muiFillRect(card, paint);
+    muiDrawTextSqueezed(falling ? from : to, falling ? fromX : toX, textY, size, ink, height, seam);
+    muiFillRect({ card.x, falling ? card.y : card.bottom() - 1.0f, card.w, 1.0f }, muiRgb(0x5A5A56));
+    muiPopClip();
+}
+
+void muiDrawCounter(const char* id, float x, float y, float height, float dp, const std::u32string& text, MuiColor ink)
 {
     // Pieces meet on whole pixels, without seams.
     x = std::round(x);
@@ -689,6 +768,7 @@ void muiDrawCounter(float x, float y, float height, float dp, const std::u32stri
     }
 
     // Digits over all the pieces.
+    const MuiDrums& turning = counterDrums(id, text);
     cut = x;
     drum = 0;
     for (char32_t character : text) {
@@ -711,7 +791,15 @@ void muiDrawCounter(float x, float y, float height, float dp, const std::u32stri
 
         float center = cut + (drum == 0 ? shape.drum : shape.step / 2.0f) * scale;
         float width = shape.step * scale;
-        muiDrawTextAligned(std::u32string(1, character), { center - width / 2.0f, centerY - height / 2.0f, width, height }, size, ink, MuiAlign::Center, MuiAlign::Center);
+        float position = turning.position(drum);
+        if (position != std::floor(position)) {
+            // The drum's visible face.
+            MuiRect face = { center - height * 0.22f, centerY - height * 0.275f, height * 0.44f, height * 0.55f };
+            drawTurningDigit(face, centerY - muiLineHeight(size) / 2.0f, size, position, ink);
+        } else {
+            char32_t digit = static_cast<char32_t>(U'0' + static_cast<int>(position));
+            muiDrawTextAligned(std::u32string(1, digit), { center - width / 2.0f, centerY - height / 2.0f, width, height }, size, ink, MuiAlign::Center, MuiAlign::Center);
+        }
         cut += (drum == 0 ? shape.end : shape.step) * scale;
         drum++;
     }
