@@ -122,6 +122,20 @@ std::u32string muiDecodeUtf8(const char* text);
 std::string muiEncodeGameText(const std::u32string& text);
 float muiTextWidth(const std::u32string& text, float size);
 float muiLineHeight(float size);
+// Font of the texts, until set back. The classic look: `Screen` is made of the
+// 1998 font's square dots, letters of the metal's colors (`kMuiEngraved`...)
+// drawn by `muiDrawTextAligned` are `Engraved` by themselves, no wider than
+// they are measured. The modern look has only `Screen`.
+enum class MuiFace {
+    Screen,
+    // Narrow heavy capitals, worn.
+    Engraved,
+    // The same, not worn: digits on drums.
+    Drum,
+    // Tall and narrow: headings on the old paper.
+    Title,
+};
+void muiSetFace(MuiFace face);
 void muiDrawText(const std::u32string& text, float x, float y, float size, MuiColor color);
 // One line's [height] squeezed (or not, 1) towards the line [pivotY], at any
 // place between pixels: text moving over turning things.

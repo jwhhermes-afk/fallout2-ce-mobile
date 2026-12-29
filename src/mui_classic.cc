@@ -10,23 +10,30 @@ namespace fallout {
 
 namespace {
 
-    // The ends (picture pixels) go with tools/pipboy/slice_classic.py.
+    // The ends (picture pixels) go with tools/pipboy/slice_classic.py and
+    // slice_classic_3.py.
     constexpr MuiNinePatch evenPatch(const char* path, float end)
     {
         return { path, end, end, end, end };
     }
 
-    constexpr MuiNinePatch kKey = evenPatch("art\\intrface\\classic_key.png", 56.0f);
-    constexpr MuiNinePatch kKeyDown = evenPatch("art\\intrface\\classic_key_down.png", 56.0f);
-    constexpr MuiNinePatch kKeyLit = evenPatch("art\\intrface\\classic_key_lit.png", 56.0f);
+    constexpr MuiNinePatch kKey = evenPatch("art\\intrface\\classic_key.png", 68.0f);
+    // Long keys, no socket.
+    constexpr MuiNinePatch kBar = evenPatch("art\\intrface\\classic_bar.png", 40.0f);
+    constexpr MuiNinePatch kBarDown = evenPatch("art\\intrface\\classic_bar_down.png", 40.0f);
+    constexpr MuiNinePatch kBarLit = evenPatch("art\\intrface\\classic_bar_lit.png", 40.0f);
+    // Small screen, ochre on its lower edges.
+    constexpr MuiNinePatch kWindow = evenPatch("art\\intrface\\classic_window.png", 56.0f);
+    constexpr MuiNinePatch kKeyDown = evenPatch("art\\intrface\\classic_key_down.png", 68.0f);
+    constexpr MuiNinePatch kKeyLit = evenPatch("art\\intrface\\classic_key_lit.png", 68.0f);
     constexpr MuiNinePatch kGlass = evenPatch("art\\intrface\\classic_glass.png", 62.0f);
     constexpr MuiNinePatch kGlassDown = evenPatch("art\\intrface\\classic_glass_down.png", 62.0f);
     constexpr MuiNinePatch kGlassLit = evenPatch("art\\intrface\\classic_glass_lit.png", 62.0f);
-    constexpr MuiNinePatch kPanel = evenPatch("art\\intrface\\classic_panel.png", 90.0f);
-    constexpr MuiNinePatch kScreen = evenPatch("art\\intrface\\classic_screen.png", 110.0f);
-    constexpr MuiNinePatch kScreenThin = evenPatch("art\\intrface\\classic_screen_thin.png", 74.0f);
-    constexpr MuiNinePatch kScreenPipes = evenPatch("art\\intrface\\classic_screen_pipes.png", 112.0f);
-    constexpr MuiNinePatch kNameplate = evenPatch("art\\intrface\\classic_nameplate.png", 95.0f);
+    constexpr MuiNinePatch kPanel = evenPatch("art\\intrface\\classic_panel.png", 100.0f);
+    constexpr MuiNinePatch kScreen = evenPatch("art\\intrface\\classic_screen.png", 112.0f);
+    constexpr MuiNinePatch kScreenThin = evenPatch("art\\intrface\\classic_screen_thin.png", 56.0f);
+    constexpr MuiNinePatch kScreenPipes = evenPatch("art\\intrface\\classic_screen_pipes.png", 100.0f);
+    constexpr MuiNinePatch kNameplate = evenPatch("art\\intrface\\classic_nameplate.png", 54.0f);
     constexpr MuiNinePatch kLabel = evenPatch("art\\intrface\\classic_label.png", 36.0f);
     constexpr MuiNinePatch kPaper = evenPatch("art\\intrface\\classic_paper.png", 100.0f);
     constexpr MuiNinePatch kTray = evenPatch("art\\intrface\\classic_tray.png", 54.0f);
@@ -40,16 +47,6 @@ namespace {
     bool drawWhole(const char* path, const MuiRect& rect, float height, MuiColor tint = kWhole)
     {
         return muiDrawNinePatch({ path, 0.0f, 0.0f, 0.0f, 0.0f }, rect, rect.h / height, tint);
-    }
-
-    // Scan lines over the glass, [inset] from the edges of [rect].
-    void drawScanLines(const MuiRect& rect, float inset, float dp)
-    {
-        float step = std::max(std::round(3.0f * dp), 3.0f);
-        MuiRect lines = rect.inset(inset);
-        for (float y = lines.y; y < lines.bottom(); y += step) {
-            muiFillRect({ lines.x, y, lines.w, std::max(std::floor(dp * 0.5f), 1.0f) }, muiRgb(0x000000, 60));
-        }
     }
 
 } // namespace
@@ -73,14 +70,18 @@ bool muiClassicKey(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKeyS
     } else if (kind == MuiKeyKind::Amber) {
         tint = muiRgb(0xFFE2A8);
     }
-    if (!muiDrawNinePatch(*patch, rect, kMuiPatchScale * dp, tint)) {
+    // Square keys have a socket, long ones are bars.
+    if (rect.w > rect.h * 1.5f) {
+        patch = state.lit ? &kBarLit : (pressed ? &kBarDown : &kBar);
+    }
+    if (!muiDrawNinePatch(*patch, rect, 0.125f * dp, tint)) {
         return false;
     }
 
     if (state.lit) {
-        *content = muiRgb(0x1E1503);
+        *content = kMuiEngravedDark;
     } else if (kind == MuiKeyKind::Danger) {
-        *content = muiRgb(0xFFE2C4);
+        *content = kMuiEngravedDanger;
     } else {
         *content = pressed ? kMuiEngravedDim : kMuiEngraved;
     }
@@ -99,34 +100,49 @@ bool muiClassicGlassKey(const MuiRect& rect, float rim, const MuiKeyState& state
 
 bool muiClassicPlate(const MuiRect& rect, float dp, Uint8 alpha)
 {
-    return muiDrawNinePatch(kPanel, rect, kMuiPatchScale * dp, muiRgb(0xFFFFFF, alpha));
+    // A whole screen: the device's body, dark to its edges; blocks are plates
+    // on it.
+    if (std::max(rect.w, rect.h) > 560.0f * dp && std::min(rect.w, rect.h) > 300.0f * dp) {
+        float tile = 384.0f * 0.3f * dp;
+        muiPushClip(rect);
+        for (float y = rect.y; y < rect.bottom(); y += tile) {
+            for (float x = rect.x; x < rect.right(); x += tile) {
+                float left = std::round(x);
+                float top = std::round(y);
+                if (!drawWhole("art\\intrface\\classic_metal.png", { left, top, std::round(x + tile) - left, std::round(y + tile) - top }, 384.0f, muiRgb(0xB4B0AC, alpha))) {
+                    muiPopClip();
+                    return false;
+                }
+            }
+        }
+        muiPopClip();
+        float edge = 5.0f * dp;
+        for (int step = 0; step < 3; step++) {
+            muiStrokeRoundRect(rect.inset(step * edge * 0.3f), 2.0f * dp, edge * 0.3f, step == 1 ? muiRgb(0x5A5048, alpha) : muiRgb(0x0C0A08, alpha));
+        }
+        return true;
+    }
+    return muiDrawNinePatch(kPanel, rect, 0.115f * dp, muiRgb(0xFFFFFF, alpha));
 }
 
 bool muiClassicScreen(const MuiRect& rect, float frame, float dp)
 {
-    if (!muiDrawNinePatch(kScreen, rect, kMuiPatchScale * frame)) {
-        return false;
-    }
-    drawScanLines(rect, 78.0f * kMuiPatchScale * frame, dp);
-    return true;
+    return muiDrawNinePatch(kScreen, rect, 0.13f * frame);
 }
 
 bool muiClassicThinScreen(const MuiRect& rect, float dp)
 {
-    if (!muiDrawNinePatch(kScreenThin, rect, 0.125f * dp)) {
-        return false;
-    }
-    drawScanLines(rect, 5.5f * dp, dp);
-    return true;
+    return muiDrawNinePatch(kScreenThin, rect, 0.16f * dp);
 }
 
 bool muiClassicPipeScreen(const MuiRect& rect, float dp)
 {
-    if (!muiDrawNinePatch(kScreenPipes, rect, 0.145f * dp)) {
-        return false;
-    }
-    drawScanLines(rect, 6.0f * dp, dp);
-    return true;
+    return muiDrawNinePatch(kScreenPipes, rect, 0.17f * dp);
+}
+
+bool muiClassicWindow(const MuiRect& rect, float dp, Uint8 alpha)
+{
+    return muiDrawNinePatch(kWindow, rect, 0.105f * dp, muiRgb(0xFFFFFF, alpha));
 }
 
 bool muiClassicNameplate(const MuiRect& rect, float dp)
@@ -142,17 +158,21 @@ bool muiClassicLabel(const MuiRect& rect, float dp)
 bool muiClassicTab(const MuiRect& rect, const MuiKeyState& state, MuiColor* content)
 {
     // The sides slant along the whole height, so it stretches as one piece.
-    constexpr float kHeight = 72.0f;
-    MuiNinePatch patch = { state.lit ? "art\\intrface\\classic_tab_lit.png" : "art\\intrface\\classic_tab.png", 60.0f, 0.0f, 60.0f, 0.0f };
+    constexpr float kHeight = 66.0f;
+    MuiNinePatch patch = { state.lit ? "art\\intrface\\classic_tab_lit.png" : "art\\intrface\\classic_tab.png", 44.0f, 0.0f, 44.0f, 0.0f };
     if (!muiDrawNinePatch(patch, rect, rect.h / kHeight, state.pressed ? muiRgb(0xB8B8B8) : kWhole)) {
         return false;
     }
-    *content = state.lit ? muiRgb(0x1E1503) : kMuiEngraved;
+    *content = state.lit ? kMuiEngraved : kMuiEngravedDim;
     return true;
 }
 
 bool muiClassicPaper(const MuiRect& rect, float dp)
 {
+    // Its folds and stains would repeat: whole, unless it's very long.
+    if (std::max(rect.w, rect.h) < std::min(rect.w, rect.h) * 2.4f) {
+        return drawWhole("art\\intrface\\classic_paper.png", rect, 541.0f);
+    }
     return muiDrawNinePatch(kPaper, rect, 0.16f * dp);
 }
 

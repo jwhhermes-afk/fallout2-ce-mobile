@@ -17,12 +17,15 @@ bool muiIsClassic();
 
 // Letters engraved in the metal; `muiDrawText` puts a dark edge under this
 // very color (whatever its alpha).
-inline constexpr MuiColor kMuiEngraved = muiRgb(0xDDB24A);
-inline constexpr MuiColor kMuiEngravedDim = muiRgb(0xB0904A);
+inline constexpr MuiColor kMuiEngraved = muiRgb(0xD6A83A);
+inline constexpr MuiColor kMuiEngravedDim = muiRgb(0xA8863A);
+// On ochre and on red metal.
+inline constexpr MuiColor kMuiEngravedDark = muiRgb(0x1E1503);
+inline constexpr MuiColor kMuiEngravedDanger = muiRgb(0xFFE2C4);
 // On the old paper, and its own color.
 inline constexpr MuiColor kMuiPaperInk = muiRgb(0x1C1206);
-inline constexpr MuiColor kMuiPaperInkDim = muiRgb(0x5A3F1E);
-inline constexpr MuiColor kMuiPaperShade = muiRgb(0xCDB182);
+inline constexpr MuiColor kMuiPaperInkDim = muiRgb(0x3E2810);
+inline constexpr MuiColor kMuiPaperShade = muiRgb(0xA88A5E);
 
 bool muiClassicKey(const MuiRect& rect, float dp, MuiKeyKind kind, const MuiKeyState& state, MuiColor* content);
 bool muiClassicGlassKey(const MuiRect& rect, float rim, const MuiKeyState& state);
@@ -30,6 +33,8 @@ bool muiClassicPlate(const MuiRect& rect, float dp, Uint8 alpha);
 bool muiClassicScreen(const MuiRect& rect, float frame, float dp);
 bool muiClassicThinScreen(const MuiRect& rect, float dp);
 bool muiClassicPipeScreen(const MuiRect& rect, float dp);
+// Small black window, its lower edges ochre.
+bool muiClassicWindow(const MuiRect& rect, float dp, Uint8 alpha);
 bool muiClassicNameplate(const MuiRect& rect, float dp);
 // Small plate under a name.
 bool muiClassicLabel(const MuiRect& rect, float dp);

@@ -106,6 +106,9 @@ void muiDrawTextKey(const MuiRect& rect, float dp, const MuiKeyState& state, flo
 // on it.
 void muiDrawRoundGlassKey(float x, float y, float radius, float dp, bool lit, Uint8 alpha = 255);
 
+// Classic look: the picture in the metal letters' paint.
+bool muiDrawIconPainted(MuiIcon icon, float x, float y, float size, MuiColor tint = muiRgb(0xFFFFFF));
+
 // The icon's drawn picture (green, for dark glass only; cut by
 // tools/pipboy/slice_icons.py), centered at [x], [y]. false - this icon has
 // none, nothing is drawn: `muiDrawIcon`. [alpha] dims it on a key that can't
@@ -143,8 +146,7 @@ void muiDrawPushButton(float x, float y, float radius, float dp, bool pressed);
 float muiCounterWidth(const std::u32string& text, float height);
 // Color of the digits.
 inline constexpr MuiColor kMuiCounterInk = muiRgb(0xF0E7C8);
-// A changed digit turns to the new one: the drum rolls, in the classic look
-// its card flips. [id] tells counters on the screen apart; shown at once when
+// A changed digit turns to the new one: the drum rolls. [id] tells counters on the screen apart; shown at once when
 // it wasn't there the frame before.
 void muiDrawCounter(const char* id, float x, float y, float height, float dp, const std::u32string& text, MuiColor ink = kMuiCounterInk);
 

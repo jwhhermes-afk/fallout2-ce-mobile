@@ -28,6 +28,7 @@ namespace {
         { "fpattern", "licenses\\fpattern.txt" },
         { "Fallout Classic Dialog - MIT License", "fonts\\FalloutClassicDialog-LICENSE.txt" },
         { "PT Mono - SIL Open Font License 1.1", "fonts\\OFL.txt" },
+        { "Oswald (Classic Engraved, Classic Title) - SIL Open Font License 1.1", "fonts\\Oswald-OFL.txt" },
     };
 
     class LicensesScreen : public MuiScreen {
