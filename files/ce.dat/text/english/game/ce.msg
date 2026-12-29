@@ -497,7 +497,7 @@
 {1018}{}{Where}
 {1019}{}{When}
 {1020}{}{not in a conversation}
-{1021}{}{Who gave this quest wasn't written down: it was taken before the journal was kept. What happens next will be here.}
+{1021}{}{Who gave this quest wasn't written down: it was taken before the journal kept quests. The conversation may be among the talks. What happens next will be here.}
 {1022}{}{Received}
 {1023}{}{Progress}
 {1024}{}{Talked about it}

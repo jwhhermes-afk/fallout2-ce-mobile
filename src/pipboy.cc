@@ -3152,14 +3152,31 @@ const char* pipboyGetHoliday()
     return nullptr;
 }
 
+// The quests' list (`gQuestDescriptions`) is there only while the Pip-Boy is
+// open; quests change when it's closed, so their variables are kept apart.
 bool pipboyIsQuestVar(int gvar)
 {
-    for (int index = 0; index < gQuestsCount; index++) {
-        if (gQuestDescriptions[index].gvar == gvar) {
-            return true;
+    static std::vector<int> questVars;
+    if (questVars.empty()) {
+        File* stream = fileOpen("data\\quests.txt", "rt");
+        if (stream == nullptr) {
+            return false;
         }
+
+        // As `questInit` reads them.
+        char string[256];
+        while (fileReadString(string, sizeof(string), stream)) {
+            int location;
+            int description;
+            int questVar;
+            if (sscanf(string, " %d%*[ \t,]%d%*[ \t,]%d", &location, &description, &questVar) == 3) {
+                questVars.push_back(questVar);
+            }
+        }
+        fileClose(stream);
     }
-    return false;
+
+    return std::find(questVars.begin(), questVars.end(), gvar) != questVars.end();
 }
 
 std::vector<PipboyQuestLocation> pipboyGetQuests()

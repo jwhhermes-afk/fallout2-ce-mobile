@@ -1030,7 +1030,7 @@ namespace {
                     y += ui.dp(3.0f);
                 }
             } else {
-                text(ceText(kTextNoHistory, "Who gave this quest wasn't written down: it was taken before the journal was kept. What happens next will be here."), size, theme.textDim);
+                text(ceText(kTextNoHistory, "Who gave this quest wasn't written down: it was taken before the journal kept quests. The conversation may be among the talks. What happens next will be here."), size, theme.textDim);
             }
             y += ui.dp(8.0f);
 
