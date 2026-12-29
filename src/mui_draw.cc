@@ -15,7 +15,6 @@
 #include "color.h"
 #include "db.h"
 #include "debug.h"
-#include "font_manager.h"
 #include "game_charset.h"
 #include "mui_classic.h"
 #include "mui_icons.h"
@@ -29,26 +28,18 @@
 
 namespace fallout {
 
-static bool readPng(const char* path, MuiImage& image);
-
 namespace {
 
     // Fonts shipped in ce.dat: the classic one (Fallout Classic Dialog, the
     // game's dialog font redrawn, MIT, fonts/FalloutClassicDialog-LICENSE.txt)
     // and the modern one (PT Mono, OFL, fonts/OFL.txt). Characters the
-    // classic one lacks come from the modern one. The classic look's letters
-    // on metal and paper: Oswald made narrower (OFL, fonts/Oswald-OFL.txt,
-    // tools/pipboy/make_classic_fonts.py).
+    // classic one lacks come from the modern one.
     constexpr const char* kFontPaths[] = {
         "fonts\\FalloutClassicDialog.ttf",
         "fonts\\PTM55FT.ttf",
-        "fonts\\ClassicEngraved.ttf",
-        "fonts\\ClassicTitle.ttf",
     };
     constexpr int kFontCount = sizeof(kFontPaths) / sizeof(kFontPaths[0]);
     constexpr int kModernFont = 1;
-    constexpr int kEngravedFont = 2;
-    constexpr int kTitleFont = 3;
 
     // The classic font's glyphs at this much of a size in a Cyrillic game:
     // its Russian texts run 8% wider than PT Mono's (the UI's 11%), Latin
@@ -103,15 +94,8 @@ namespace {
     int gFontChoice = 0;
     float gClassicScale = 1.0f;
 
-    // Letters on metal are this much larger than the text's size: they are
-    // narrow, and their line has room.
-    constexpr float kEngravedScale = 1.5f;
-
-    MuiFace gFace = MuiFace::Screen;
-
-    // By face (or `kDots`) and pixel size.
-    constexpr int kDots = 100;
-    std::map<std::pair<int, int>, std::unique_ptr<FontAtlas>> gAtlases;
+    // By pixel size.
+    std::map<int, std::unique_ptr<FontAtlas>> gAtlases;
 
     std::vector<SDL_Rect> gClipStack;
 
@@ -220,308 +204,7 @@ namespace {
         return font != nullptr ? font : loadFont(kModernFont);
     }
 
-    // The classic dialog font is drawn on the 1998 font's grid: 10 dots an em
-    // high, 20 half dots an em wide. Its smooth glyphs in the atlas become
-    // those dots, at whatever size.
-    void makeDots(const Font& font, const stbtt_packedchar& glyph, int codepoint, float glyphSize, std::vector<unsigned char>& pixels, int dimension)
-    {
-        int unitsPerEm = font.data[font.info.head + 18] * 256 + font.data[font.info.head + 19];
-        float scaleX = 20.0f / unitsPerEm;
-        float scaleY = 10.0f / unitsPerEm;
-        int width;
-        int height;
-        int left;
-        int top;
-        unsigned char* dots = stbtt_GetCodepointBitmap(&font.info, scaleX, scaleY, codepoint, &width, &height, &left, &top);
-        if (dots == nullptr) {
-            return;
-        }
-
-        float em = stbtt_ScaleForPixelHeight(&font.info, glyphSize) * unitsPerEm;
-        // Half dots a texel (they are half a pixel wide), dots a pixel.
-        float stepX = 20.0f / em * 0.5f;
-        float stepY = 10.0f / em;
-        auto on = [&](int x, int y) {
-            return x >= 0 && x < width && y >= 0 && y < height && dots[y * width + x] >= 110;
-        };
-        for (int y = glyph.y0; y < glyph.y1; y++) {
-            float from = (glyph.yoff + (y - glyph.y0)) * stepY - top;
-            int row = static_cast<int>(std::floor(from));
-            float lower = std::clamp((from + stepY - (row + 1)) / stepY, 0.0f, 1.0f);
-            for (int x = glyph.x0; x < glyph.x1; x++) {
-                float fromX = (glyph.xoff * 2.0f + (x - glyph.x0)) * stepX - left;
-                int column = static_cast<int>(std::floor(fromX));
-                float further = std::clamp((fromX + stepX - (column + 1)) / stepX, 0.0f, 1.0f);
-                float cover = (on(column, row) * (1.0f - further) + on(column + 1, row) * further) * (1.0f - lower)
-                    + (on(column, row + 1) * (1.0f - further) + on(column + 1, row + 1) * further) * lower;
-                pixels[static_cast<size_t>(y) * dimension + x] = static_cast<unsigned char>(cover * 255.0f);
-            }
-        }
-        stbtt_FreeBitmap(dots, nullptr);
-    }
-
-    // Old paint for the letters on metal (`classic_paint.png`).
-    MuiImage gPaint;
-    bool gPaintLoaded = false;
-
-    // The game's own font of the yellow labels (`font3.aaf`, 103 for the
-    // game), read on the device: capitals of 1998 made as large as [size]'s
-    // letters of the font that stands in for the ones it lacks.
-    struct LabelFont {
-        // Row under the letters, from the line's top; letters' rows.
-        int baseline = 0;
-        int rows = 0;
-        int maxHeight = 0;
-        int letterSpacing = 0;
-        int wordSpacing = 0;
-        // Letter it is measured by.
-        unsigned char sample = 0;
-        bool found = false;
-    };
-    constexpr int kLabelFont = 3;
-
-    LabelFont labelFont()
-    {
-        LabelFont font;
-        int width;
-        int height;
-        const unsigned char* dots;
-        if (!interfaceFontGetSpacing(kLabelFont, &font.maxHeight, &font.letterSpacing, &font.wordSpacing)) {
-            return font;
-        }
-        // A translation may have no Latin letters.
-        font.sample = 'H';
-        if (!interfaceFontGetGlyph(kLabelFont, font.sample, &width, &height, &dots)) {
-            font.sample = gameCharsetEncode(0x41D);
-            if (font.sample == 0 || !interfaceFontGetGlyph(kLabelFont, font.sample, &width, &height, &dots)) {
-                return font;
-            }
-        }
-        int first = -1;
-        int last = -1;
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                if (dots[y * width + x] > 1) {
-                    first = first == -1 ? y : first;
-                    last = y;
-                }
-            }
-        }
-        if (first == -1 || last - first < 6) {
-            return font;
-        }
-        font.baseline = font.maxHeight - height + last + 1;
-        font.rows = last - first + 1;
-        font.found = true;
-        return font;
-    }
-
-    int capitalOf(int codepoint)
-    {
-        if ((codepoint >= 'a' && codepoint <= 'z') || (codepoint >= 0xE0 && codepoint <= 0xFE && codepoint != 0xF7) || (codepoint >= 0x430 && codepoint <= 0x44F)) {
-            return codepoint - 0x20;
-        }
-        if (codepoint >= 0x450 && codepoint <= 0x45F) {
-            return codepoint - 0x50;
-        }
-        if ((codepoint >= 0x100 && codepoint <= 0x137) || (codepoint >= 0x14A && codepoint <= 0x177) || codepoint == 0x491) {
-            return codepoint & ~1;
-        }
-        if ((codepoint >= 0x139 && codepoint <= 0x148) || (codepoint >= 0x179 && codepoint <= 0x17E)) {
-            return (codepoint & 1) == 0 ? codepoint - 1 : codepoint;
-        }
-        return codepoint;
-    }
-
-    // Smooth contours of a small picture, its worn dots a little paler.
-    float labelCover(const unsigned char* dots, int width, int height, float strongest, float x, float y)
-    {
-        auto at = [&](int column, int row) {
-            return column >= 0 && column < width && row >= 0 && row < height ? std::min(dots[row * width + column] / strongest, 1.0f) : 0.0f;
-        };
-        // Cubic B-spline: soft, without steps.
-        x -= 0.5f;
-        y -= 0.5f;
-        int column = static_cast<int>(std::floor(x));
-        int row = static_cast<int>(std::floor(y));
-        auto weights = [](float t, float* w) {
-            w[0] = (1.0f - t) * (1.0f - t) * (1.0f - t) / 6.0f;
-            w[1] = (3.0f * t * t * t - 6.0f * t * t + 4.0f) / 6.0f;
-            w[2] = (-3.0f * t * t * t + 3.0f * t * t + 3.0f * t + 1.0f) / 6.0f;
-            w[3] = t * t * t / 6.0f;
-        };
-        float across[4];
-        float down[4];
-        weights(x - column, across);
-        weights(y - row, down);
-        float shape = 0.0f;
-        float paint = 0.0f;
-        for (int j = 0; j < 4; j++) {
-            for (int i = 0; i < 4; i++) {
-                float dot = at(column + i - 1, row + j - 1);
-                float weight = across[i] * down[j];
-                shape += std::min(dot * 1.8f, 1.0f) * weight;
-                paint += dot * weight;
-            }
-        }
-        float edge = std::clamp((shape - 0.36f) / 0.22f, 0.0f, 1.0f);
-        return edge * edge * (3.0f - 2.0f * edge) * std::clamp(0.5f + paint * 0.7f, 0.0f, 1.0f);
-    }
-
-    // The game's labels' letters in a texture of their own instead of the
-    // stand-in's; false - the game has none.
-    bool packLabelFont(FontAtlas& atlas, float capitalHeight, std::vector<unsigned char>& pixels)
-    {
-        LabelFont font = labelFont();
-        if (!font.found) {
-            return false;
-        }
-
-        float strongest = 1.0f;
-        int width;
-        int height;
-        const unsigned char* dots;
-        if (interfaceFontGetGlyph(kLabelFont, font.sample, &width, &height, &dots)) {
-            strongest = std::max<float>(*std::max_element(dots, dots + width * height), 1.0f);
-        }
-
-        float scale = capitalHeight / font.rows;
-        int dimension = atlas.width;
-        // Under the letters already there: the room is asked for by the caller.
-        int penX = 1;
-        int penY = 1;
-        int rowHeight = 0;
-        std::vector<unsigned char> own(pixels.size(), 0);
-        std::vector<stbtt_packedchar> made[kRangeCount];
-        for (int index = 0; index < kRangeCount; index++) {
-            made[index] = atlas.chars[index];
-        }
-
-        auto place = [&](int w, int h, int* x, int* y) {
-            if (penX + w + 1 > dimension) {
-                penX = 1;
-                penY += rowHeight + 1;
-                rowHeight = 0;
-            }
-            if (penY + h + 1 > dimension) {
-                return false;
-            }
-            *x = penX;
-            *y = penY;
-            penX += w + 1;
-            rowHeight = std::max(rowHeight, h);
-            return true;
-        };
-
-        // Small letters are the capitals', drawn once.
-        std::map<unsigned char, stbtt_packedchar> drawn;
-        for (int index = 0; index < kRangeCount; index++) {
-            for (int at = 0; at < kGlyphRanges[index].count; at++) {
-                stbtt_packedchar& glyph = made[index][at];
-                int codepoint = capitalOf(kGlyphRanges[index].first + at);
-                if (codepoint == ' ') {
-                    glyph.xadvance = (font.wordSpacing + font.letterSpacing) * scale;
-                    continue;
-                }
-
-                unsigned char ch = codepoint < 0x80 ? static_cast<unsigned char>(codepoint) : gameCharsetEncode(codepoint);
-                int x;
-                int y;
-                auto same = drawn.find(ch);
-                if (ch != 0 && same != drawn.end()) {
-                    glyph = same->second;
-                    continue;
-                }
-                if (ch != 0 && interfaceFontGetGlyph(kLabelFont, ch, &width, &height, &dots)) {
-                    int w = static_cast<int>(std::ceil((width + 2) * scale)) * 2;
-                    int h = static_cast<int>(std::ceil((height + 2) * scale));
-                    if (!place(w, h, &x, &y)) {
-                        return false;
-                    }
-                    for (int j = 0; j < h; j++) {
-                        for (int i = 0; i < w; i++) {
-                            float cover = labelCover(dots, width, height, strongest, (i + 0.5f) * 0.5f / scale - 1.0f, (j + 0.5f) / scale - 1.0f);
-                            own[static_cast<size_t>(y + j) * dimension + x + i] = static_cast<unsigned char>(cover * 255.0f);
-                        }
-                    }
-                    glyph.xoff = -scale;
-                    glyph.yoff = (font.maxHeight - height - 1 - font.baseline) * scale;
-                    glyph.xadvance = (width + font.letterSpacing) * scale;
-                } else {
-                    // The stand-in's.
-                    int w = glyph.x1 - glyph.x0;
-                    int h = glyph.y1 - glyph.y0;
-                    if (w <= 0 || h <= 0) {
-                        continue;
-                    }
-                    if (!place(w, h, &x, &y)) {
-                        return false;
-                    }
-                    for (int j = 0; j < h; j++) {
-                        const unsigned char* from = &pixels[static_cast<size_t>(glyph.y0 + j) * dimension + glyph.x0];
-                        std::copy(from, from + w, &own[static_cast<size_t>(y + j) * dimension + x]);
-                    }
-                    glyph.x0 = static_cast<unsigned short>(x);
-                    glyph.y0 = static_cast<unsigned short>(y);
-                    glyph.x1 = static_cast<unsigned short>(x + w);
-                    glyph.y1 = static_cast<unsigned short>(y + h);
-                    continue;
-                }
-                int w = static_cast<int>(std::ceil((width + 2) * scale)) * 2;
-                int h = static_cast<int>(std::ceil((height + 2) * scale));
-                glyph.x0 = static_cast<unsigned short>(x);
-                glyph.y0 = static_cast<unsigned short>(y);
-                glyph.x1 = static_cast<unsigned short>(x + w);
-                glyph.y1 = static_cast<unsigned short>(y + h);
-                glyph.xoff2 = glyph.xoff + w * 0.5f;
-                glyph.yoff2 = glyph.yoff + h;
-                drawn[ch] = glyph;
-            }
-        }
-
-        for (int index = 0; index < kRangeCount; index++) {
-            atlas.chars[index] = made[index];
-        }
-        pixels.swap(own);
-        return true;
-    }
-
-    // The letters' alpha filled with old paint: its color (the vertex color
-    // makes it ochre) and bare spots.
-    void paintLetters(std::vector<Uint32>& argb, int dimension, float capitals)
-    {
-        if (!gPaintLoaded) {
-            gPaintLoaded = true;
-            readPng("art\\intrface\\classic_paint.png", gPaint);
-        }
-        if (gPaint.width == 0) {
-            return;
-        }
-
-        // About three letters high.
-        float scale = gPaint.height / (capitals * 3.2f);
-        for (int y = 0; y < dimension; y++) {
-            int row = static_cast<int>(y * scale) % gPaint.height;
-            for (int x = 0; x < dimension; x++) {
-                Uint32& pixel = argb[static_cast<size_t>(y) * dimension + x];
-                Uint32 alpha = pixel >> 24;
-                if (alpha == 0) {
-                    continue;
-                }
-                // Texels are half a pixel wide.
-                int column = static_cast<int>(x * 0.5f * scale) % gPaint.width;
-                const unsigned char* paint = &gPaint.pixels[(static_cast<size_t>(row) * gPaint.width + column) * 4];
-                float light = paint[0] / 160.0f;
-                float bare = std::clamp(1.0f - (paint[0] - paint[2] - 30) / 70.0f, 0.0f, 1.0f);
-                Uint32 shade = static_cast<Uint32>(std::clamp(light * light * 245.0f, 130.0f, 255.0f));
-                alpha = static_cast<Uint32>(alpha * (1.0f - bare * 0.45f));
-                pixel = (alpha << 24) | (shade << 16) | (shade << 8) | shade;
-            }
-        }
-    }
-
-    // [face]'s own, without a font in the classic look the screens'.
-    FontAtlas* atlasForSize(float size, MuiFace face = gFace)
+    FontAtlas* atlasForSize(float size)
     {
         // The font setting or the game's alphabet (known once its fonts
         // are) changed: the text is made again.
@@ -538,26 +221,17 @@ namespace {
         }
 
         int pixelSize = std::max(static_cast<int>(std::lround(size)), 6);
-        bool classic = muiIsClassic();
-        if (!classic) {
-            face = MuiFace::Screen;
-        }
-        bool dots = classic && face == MuiFace::Screen && gFontChoice != 1;
-        std::pair<int, int> key = { dots ? kDots : static_cast<int>(face), pixelSize };
-        auto it = gAtlases.find(key);
+        auto it = gAtlases.find(pixelSize);
         if (it != gAtlases.end()) {
             return it->second.get();
         }
 
-        Font* main = face == MuiFace::Screen ? mainFont() : loadFont(face == MuiFace::Title ? kTitleFont : kEngravedFont);
-        if (main == nullptr) {
-            main = mainFont();
-        }
+        Font* main = mainFont();
         if (gRenderer == nullptr || main == nullptr) {
             return nullptr;
         }
         Font* fallback = main != &gFonts[kModernFont] ? loadFont(kModernFont) : nullptr;
-        float glyphSize = main == &gFonts[0] ? pixelSize * gClassicScale : static_cast<float>(pixelSize);
+        float glyphSize = fallback != nullptr ? pixelSize * gClassicScale : static_cast<float>(pixelSize);
 
         auto atlas = std::make_unique<FontAtlas>();
 
@@ -613,9 +287,6 @@ namespace {
                     packed = stbtt_PackFontRanges(&context, font->data.data(), 0, &pack, 1) != 0;
                     for (size_t at = 0; at < codepoints.size(); at++) {
                         atlas->chars[index][codepoints[at] - range.first] = chars[at];
-                        if (packed && dots && font == &gFonts[0]) {
-                            makeDots(*font, chars[at], codepoints[at], glyphSize, pixels, dimension);
-                        }
                     }
                 }
             }
@@ -632,27 +303,10 @@ namespace {
             return nullptr;
         }
 
-        float capitals = 0.0f;
-        if (face == MuiFace::Engraved || face == MuiFace::Drum) {
-            // Heights of the letters: to stand the game's ones on the line.
-            int left;
-            int top;
-            int right;
-            int bottom;
-            stbtt_GetCodepointBox(&main->info, 'H', &left, &bottom, &right, &top);
-            capitals = top * stbtt_ScaleForPixelHeight(&main->info, glyphSize);
-        }
-        if (face == MuiFace::Engraved) {
-            packLabelFont(*atlas, capitals, pixels);
-        }
-
         // White glyphs with coverage in alpha, colored by vertex color.
         std::vector<Uint32> argb(pixels.size());
         for (size_t index = 0; index < pixels.size(); index++) {
             argb[index] = (static_cast<Uint32>(pixels[index]) << 24) | 0x00FFFFFF;
-        }
-        if (face == MuiFace::Engraved) {
-            paintLetters(argb, atlas->width, std::max(capitals, 1.0f));
         }
 
         atlas->texture = SDL_CreateTexture(gRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, atlas->width, atlas->height);
@@ -678,7 +332,7 @@ namespace {
         atlas->ascent = ascent * glyphScale + (atlas->lineHeight - (ascent - descent) * glyphScale) / 2.0f;
 
         FontAtlas* result = atlas.get();
-        gAtlases[key] = std::move(atlas);
+        gAtlases[pixelSize] = std::move(atlas);
         return result;
     }
 
@@ -1192,18 +846,8 @@ std::u32string muiDecodeGameText(const char* text)
 
 float muiFitTextSize(const std::u32string& text, float width, float size, float minSize)
 {
-    while (size > minSize) {
-        float taken = muiTextWidth(text, size);
-        if (taken <= width) {
-            break;
-        }
-        // Every size tried makes its own set of letters, and the classic ones
-        // are slow to paint: go straight to the size that should fit.
-        float next = size - 0.5f;
-        if (muiIsClassic() && width > 0.0f) {
-            next = std::min(next, std::floor(size * width / taken));
-        }
-        size = muiIsClassic() ? std::max(next, minSize) : next;
+    while (size > minSize && muiTextWidth(text, size) > width) {
+        size -= 0.5f;
     }
     return size;
 }
@@ -1254,11 +898,6 @@ std::u32string muiDecodeUtf8(const char* text)
     return result;
 }
 
-void muiSetFace(MuiFace face)
-{
-    gFace = face;
-}
-
 float muiLineHeight(float size)
 {
     FontAtlas* atlas = atlasForSize(size);
@@ -1298,9 +937,9 @@ void muiDrawText(const std::u32string& text, float x, float y, float size, MuiCo
 
     if (color.r == kMuiEngraved.r && color.g == kMuiEngraved.g && color.b == kMuiEngraved.b) {
         // The dark edge of letters engraved in metal.
-        float edge = std::max(std::round(size * 0.035f), 1.0f);
+        float edge = std::max(std::round(size * 0.06f), 1.0f);
         muiDrawText(text, x - edge, y - edge, size, muiRgb(0x0C0903, static_cast<Uint8>(color.a * 0.85f)));
-        muiDrawText(text, x + edge, y + edge, size, muiRgb(0x0C0903, static_cast<Uint8>(color.a * 0.4f)));
+        muiDrawText(text, x + edge, y + edge, size, muiRgb(0x0C0903, static_cast<Uint8>(color.a * 0.5f)));
     }
 
     // Snap baseline to pixels for crisp text.
@@ -1350,33 +989,9 @@ static void drawGlyphs(FontAtlas* atlas, const std::u32string& text, float penX,
     SDL_RenderGeometry(gRenderer, atlas->texture, gVertices.data(), static_cast<int>(gVertices.size()), nullptr, 0);
 }
 
-static bool isMetalInk(MuiColor color)
-{
-    for (MuiColor ink : { kMuiEngraved, kMuiEngravedDim, kMuiEngravedDark, kMuiEngravedDanger }) {
-        if (color.r == ink.r && color.g == ink.g && color.b == ink.b) {
-            return true;
-        }
-    }
-    return false;
-}
-
 void muiDrawTextAligned(const std::u32string& text, const MuiRect& rect, float size, MuiColor color, MuiAlign horizontal, MuiAlign vertical)
 {
     float width = muiTextWidth(text, size);
-
-    // Letters of the metal's colors: as large as the measured width lets.
-    MuiFace before = gFace;
-    if (gFace == MuiFace::Screen && muiIsClassic() && isMetalInk(color)) {
-        gFace = MuiFace::Engraved;
-        float larger = size * kEngravedScale;
-        float engravedWidth = muiTextWidth(text, larger);
-        if (engravedWidth > width && width > 0.0f) {
-            larger = std::floor(larger * width / engravedWidth);
-            engravedWidth = muiTextWidth(text, larger);
-        }
-        size = larger;
-        width = engravedWidth;
-    }
     float height = muiLineHeight(size);
 
     float x = rect.x;
@@ -1394,7 +1009,6 @@ void muiDrawTextAligned(const std::u32string& text, const MuiRect& rect, float s
     }
 
     muiDrawText(text, x, y, size, color);
-    gFace = before;
 }
 
 // Palette changes (fades, other palettes), textures follow it.
@@ -1814,19 +1428,8 @@ static const PngTexture& pngTexture(const char* path)
 
     PngTexture& entry = gPngTextures[path];
     MuiImage image;
-    // "*": the picture in the metal letters' paint.
-    bool painted = path[0] == '*';
-    if (!readPng(painted ? path + 1 : path, image)) {
+    if (!readPng(path, image)) {
         return entry;
-    }
-    if (painted) {
-        for (size_t at = 0; at + 3 < image.pixels.size(); at += 4) {
-            unsigned char* pixel = &image.pixels[at];
-            float light = std::min(std::max({ pixel[0], pixel[1], pixel[2] }) / 235.0f, 1.0f);
-            pixel[0] = static_cast<unsigned char>(18.0f + light * 176.0f);
-            pixel[1] = static_cast<unsigned char>(14.0f + light * 137.0f);
-            pixel[2] = static_cast<unsigned char>(8.0f + light * 58.0f);
-        }
     }
     entry.width = image.width;
     entry.height = image.height;

@@ -1,5 +1,4 @@
 #include "mui.h"
-#include "mui_classic.h"
 #include "mui_icons.h"
 #include "mui_screens.h"
 
@@ -1325,13 +1324,7 @@ bool muiTabButton(MuiContext& ui, const std::string& id, const MuiRect& rect, Mu
         state.pressed = pressed;
         state.lit = active;
         float offset;
-        if (muiIsClassic()) {
-            // Painted on the metal keys, the current screen's is ochre.
-            muiDrawKey(rect, ui.dp(1.0f), MuiKeyKind::Dark, state, &offset);
-            if (!muiDrawIconPainted(icon, rect.centerX(), rect.centerY() + offset, rect.w * 0.62f, active ? muiRgb(0x3A3226) : muiRgb(0xFFFFFF))) {
-                muiDrawIcon(icon, rect.centerX(), rect.centerY() + offset, rect.w * 0.44f, active ? kMuiEngravedDark : kMuiEngraved);
-            }
-        } else if (ui.glassTabs) {
+        if (ui.glassTabs) {
             // The same pictures as on the HUD.
             muiDrawGlassKey(rect, ui.dp(1.0f), state, &offset);
             if (!muiDrawIconPicture(icon, rect.centerX(), rect.centerY() + offset, rect.w * 0.72f)) {

@@ -61,9 +61,9 @@ namespace {
         MuiTheme theme = kTheme;
         theme.panel = muiRgb(0x0A0D08, 240);
         theme.panelBorder = muiRgb(0x2F7A34);
-        theme.text = muiRgb(0x3CF800);
-        theme.textDim = muiRgb(0x2BA308);
-        theme.accent = muiRgb(0x7CFF4A);
+        theme.text = muiRgb(0x62E858);
+        theme.textDim = muiRgb(0x45A846);
+        theme.accent = muiRgb(0x9CFF7C);
         return theme;
     }();
 

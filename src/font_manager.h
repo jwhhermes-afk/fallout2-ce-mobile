@@ -19,9 +19,6 @@ int interfaceFontGetStringWidthScaled(const char* string, ColorWithFlags color, 
 int interfaceFontCount();
 // CE: The picture of [ch] in interface font [font]: its size and pixels (a
 // byte each, row by row); false - no such font or an empty picture.
-// CE: Heights of font [font]'s line (pictures stand on its bottom) and the
-// gaps between letters and words; false - no such font.
-bool interfaceFontGetSpacing(int font, int* maxHeight, int* letterSpacing, int* wordSpacing);
 bool interfaceFontGetGlyph(int font, unsigned char ch, int* width, int* height, const unsigned char** pixels);
 
 } // namespace fallout

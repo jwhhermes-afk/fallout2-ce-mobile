@@ -70,14 +70,6 @@ namespace {
     constexpr int kEditorMale = 107;
     // The genders' full words ("Male", "Female").
     constexpr int kEditorMaleWord = 645;
-    // The game's own screen: "AGE", "PERKS", "KARMA", "KILLS", "SKILLS", "SKILL
-    // POINTS", level, experience and next level, hit points.
-    constexpr int kEditorAgeLabel = 104;
-    constexpr int kEditorFolderLabels = 109;
-    constexpr int kEditorSkillPointsLabel = 112;
-    constexpr int kEditorSkillsLabel = 117;
-    constexpr int kEditorNextLevel = 115;
-    constexpr int kEditorHitPoints = 300;
     constexpr int kEditorLevel = 113;
     constexpr int kEditorExperience = 114;
     constexpr int kEditorCharacterPoints = 120;
@@ -142,14 +134,6 @@ namespace {
             muiFillRoundRect(rect, ui.dp(4.0f), muiRgb(0x000000, pressed ? 120 : 80));
             muiStrokeRoundRect(rect, ui.dp(4.0f), std::max(ui.dp(1.0f), 1.0f), kMuiEngraved.withAlpha(150));
         }
-    }
-
-    // Label engraved in the metal of the classic look, as large as fits.
-    void engraved(const std::u32string& text, const MuiRect& rect, float size, float minSize, MuiAlign align)
-    {
-        muiSetFace(MuiFace::Engraved);
-        muiDrawTextAligned(text, rect, muiFitTextSize(text, rect.w, size, minSize), kMuiEngraved, align, MuiAlign::Center);
-        muiSetFace(MuiFace::Screen);
     }
 
     // Condition of the character: glass in a red frame.
@@ -248,8 +232,6 @@ namespace {
         bool tall = false;
         // Upright: the header in two rows, the card under the lists.
         bool upright = false;
-        // The classic look's whole sheet at once, as in 1998 (`buildSheet`).
-        bool sheet = false;
         // Its header's sizes (they fit the width).
         bool roomyHeader = false;
         Tab tab = Tab::Stats;
@@ -282,11 +264,6 @@ namespace {
         void buildStats(MuiContext& ui, const MuiRect& rect);
         void buildStatsTall(MuiContext& ui, const MuiRect& rect);
         void buildStatsClassic(MuiContext& ui, const MuiRect& rect);
-        void buildSheet(MuiContext& ui, const MuiRect& rect);
-        void buildSheetState(MuiContext& ui, const MuiRect& rect);
-        void buildSheetSkills(MuiContext& ui, const MuiRect& rect);
-        void buildDerivedClassic(MuiContext& ui, const MuiRect& rect);
-        void buildCardClassic(MuiContext& ui, const MuiRect& rect, const CharacterEditorCard& card, const std::string& id, std::string* key);
         float headerWidth(MuiContext& ui, float height, bool roomy);
         void buildSkills(MuiContext& ui, const MuiRect& rect);
         void buildFolder(MuiContext& ui, const MuiRect& rect);
@@ -471,13 +448,7 @@ namespace {
         if (upright) {
             headerHeight = ui.dp(36.0f) * 2.0f + ui.dp(6.0f);
         }
-        // Everything at once where there's room for the game's own layout.
-        sheet = muiIsClassic() && !creating && !upright && content.w >= ui.dp(640.0f) && content.h >= ui.dp(340.0f);
-        if (sheet) {
-            buildSheet(ui, content);
-        } else {
-            buildHeader(ui, { content.x, content.y, content.w, headerHeight });
-        }
+        buildHeader(ui, { content.x, content.y, content.w, headerHeight });
 
         MuiRect body = { content.x, content.y + headerHeight + gap, content.w, content.h - headerHeight - gap };
         float cardWidth = tall ? std::clamp(body.w * 0.364f, ui.dp(260.0f), ui.dp(340.0f)) : std::clamp(body.w * 0.35f, ui.dp(220.0f), ui.dp(300.0f));
@@ -488,12 +459,10 @@ namespace {
             cardRect = { body.x, main.bottom() + gap, body.w, body.bottom() - main.bottom() - gap };
         }
 
-        if (!sheet) {
-            buildMain(ui, main);
+        buildMain(ui, main);
 
-            CharacterEditorCard card = currentCard();
-            buildCard(ui, cardRect, card, "character.card", &cardKey, item == Item::Appearance);
-        }
+        CharacterEditorCard card = currentCard();
+        buildCard(ui, cardRect, card, "character.card", &cardKey, item == Item::Appearance);
 
         buildTabs(ui, tabs);
 
@@ -1301,10 +1270,8 @@ namespace {
         float padding = 6.0f * dp;
         // Small phones upright: at least the name, - , the number and +.
         float leftWidth = std::max((rect.w - gap) * (upright ? 0.5f : 0.56f), std::min(200.0f * dp, rect.w * 0.6f));
-        MuiRect block = { rect.x, rect.y, sheet ? rect.w : std::floor(leftWidth), rect.h };
-        MuiRect right = { block.right() + gap, rect.y, rect.right() - block.right() - gap, rect.h };
-        muiDrawPlate(block, dp, true);
-        MuiRect left = block.inset(10.0f * dp, 7.0f * dp);
+        MuiRect left = { rect.x, rect.y, std::floor(leftWidth), rect.h };
+        MuiRect right = { left.right() + gap, rect.y, rect.right() - left.right() - gap, rect.h };
 
         // Conditions laid out first: their height.
         struct ConditionChip {
@@ -1316,7 +1283,7 @@ namespace {
         float chipSize = (tall ? 13.0f : 12.0f) * dp;
         float chipHeight = (tall ? 26.0f : 22.0f) * dp;
         float conditionsHeight = 0.0f;
-        if (!creating && !sheet) {
+        if (!creating) {
             float x = 0.0f;
             float y = 0.0f;
             for (int condition = 0; condition < kCharacterEditorConditionCount; condition++) {
@@ -1360,7 +1327,7 @@ namespace {
             float counterWidth = muiCounterWidth(digits, counterHeight);
 
             // From the right: the meaning on its screen, + , the number, -.
-            float nameWidth = twoLines ? 0.0f : std::max(std::floor(rowRect.w * (creating ? 0.33f : 0.39f)), 78.0f * dp);
+            float nameWidth = twoLines ? 0.0f : std::max(std::floor(rowRect.w * (creating ? 0.33f : 0.38f)), 78.0f * dp);
             float x = rowRect.x + padding + nameWidth;
             float buttonGap = creating ? 3.0f * dp : 0.0f;
             MuiRect minus = { x, line.centerY() - button / 2.0f, buttonWidth, button };
@@ -1385,14 +1352,14 @@ namespace {
             drawMetalRow(ui, rowRect.inset(0.0f, dp), item == Item::PrimaryStat && itemIndex == stat, pressed);
 
             float nameRoom = (twoLines ? rowRect.w : nameWidth) - padding * 1.5f;
-            engraved(label, { rowRect.x + padding, nameRect.y, nameRoom, nameRect.h }, std::min(size * 1.75f, nameRect.h * 1.05f), 9.0f * dp, MuiAlign::Start);
+            muiDrawTextAligned(label, { rowRect.x + padding, nameRect.y, nameRoom, nameRect.h }, muiFitTextSize(label, nameRoom, size, 9.0f * dp), kMuiEngraved, MuiAlign::Start, MuiAlign::Center);
             if (hasRank) {
                 if (!creating) {
-                    float height = std::max(std::round(1.6f * dp), 1.0f);
-                    muiFillRect({ rankX, line.centerY() - height / 2.0f, connector, height }, muiRgb(0x7E6228));
+                    float height = counterHeight * 0.36f;
+                    muiClassicConnector({ rankX - 2.0f * dp, line.centerY() - height / 2.0f, connector + 4.0f * dp, height });
                 }
                 muiDrawGlass(rankRect, dp, 3.0f * dp);
-                float rankSize = muiFitTextSize(rank, rankRect.w - 10.0f * dp, (tall ? 14.0f : 12.5f) * dp, 6.5f * dp);
+                float rankSize = muiFitTextSize(rank, rankRect.w - 10.0f * dp, (tall ? 14.0f : 12.5f) * dp, 8.5f * dp);
                 muiDrawTextAligned(rank, { rankRect.x + 5.0f * dp, rankRect.y, rankRect.w - 10.0f * dp, rankRect.h }, rankSize, theme.text, MuiAlign::Start, MuiAlign::Center);
             }
             muiDrawCounter((id + ".drums").c_str(), counterX, line.centerY() - counterHeight / 2.0f, counterHeight, dp, digits, value > 10 ? kWarning : kMuiCounterInk);
@@ -1417,10 +1384,6 @@ namespace {
             }
         }
 
-        if (sheet) {
-            return;
-        }
-
         if (!creating) {
             float top = left.y + PRIMARY_STAT_COUNT * rowHeight + 4.0f * dp;
             if (chips.empty()) {
@@ -1439,21 +1402,8 @@ namespace {
             }
         }
 
-        buildDerivedClassic(ui, right);
-    }
-
-    // Derived stats on a screen in a riveted frame.
-    void CharacterScreen::buildDerivedClassic(MuiContext& ui, const MuiRect& rect)
-    {
-        const MuiTheme& theme = muiTheme();
-        float dp = ui.dp(1.0f);
-        float padding = 5.0f * dp;
-        ui.region(rect);
-        // A thinner frame where there's little room.
-        bool narrow = rect.w < 170.0f * dp;
-        muiDrawScreen(rect, narrow ? dp * 0.6f : dp);
-        MuiRect list = narrow ? rect.inset(6.5f * dp, 6.5f * dp) : rect.inset(11.0f * dp, 10.0f * dp);
-        padding = narrow ? 3.0f * dp : padding;
+        greenScreen(ui, right);
+        MuiRect list = right.inset(6.0f * dp, 5.0f * dp);
         float derivedHeight = std::min(list.h / kCharacterEditorDerivedStatCount, (tall ? 40.0f : 36.0f) * dp);
         float derivedSize = std::min((tall ? 16.0f : 14.0f) * dp, derivedHeight * 0.78f);
         for (int index = 0; index < kCharacterEditorDerivedStatCount; index++) {
@@ -1465,268 +1415,13 @@ namespace {
             bool warning;
             std::u32string value = gameText(characterEditorFormatDerivedStat(index, &warning).c_str());
             // Narrow screens: "275 (lbs.)" leaves its name room too.
-            float valueSize = muiFitTextSize(value, rowRect.w * 0.44f, derivedSize, 7.0f * dp);
+            float valueSize = muiFitTextSize(value, rowRect.w * 0.44f, derivedSize, 9.0f * dp);
             float valueWidth = muiTextWidth(value, valueSize);
             std::u32string label = gameText(characterEditorGetDerivedStatName(index));
-            float labelSize = muiFitTextSize(label, rowRect.w - valueWidth - padding * 2.5f, derivedSize, 7.0f * dp);
+            float labelSize = muiFitTextSize(label, rowRect.w - valueWidth - padding * 2.5f, derivedSize, 9.0f * dp);
             muiDrawTextAligned(label, { rowRect.x + padding, rowRect.y, rowRect.w, rowRect.h }, labelSize, theme.text, MuiAlign::Start, MuiAlign::Center);
-            muiDrawTextAligned(value, { rowRect.x, rowRect.y, rowRect.w - padding, rowRect.h }, valueSize, warning ? kWarning : theme.text, MuiAlign::End, MuiAlign::Center);
+            muiDrawTextAligned(value, { rowRect.x, rowRect.y, rowRect.w - padding, rowRect.h }, valueSize, warning ? kWarning : theme.accent, MuiAlign::End, MuiAlign::Center);
         }
-    }
-
-    // The classic look in game: the 1998 screen's blocks close together. Name,
-    // age and gender over SPECIAL and the folders of perks, karma and kills;
-    // hit points, level, conditions and derived stats beside them; skills in
-    // pipes over the card at the right.
-    void CharacterScreen::buildSheet(MuiContext& ui, const MuiRect& rect)
-    {
-        float dp = ui.dp(1.0f);
-        float gap = 4.0f * dp;
-        float leftWidth = std::floor(rect.w * 0.545f);
-        float plateHeight = ui.dp(tall ? 42.0f : 32.0f);
-        float specialWidth = std::floor(leftWidth * 0.55f);
-
-        float titleSize = ui.dp(tall ? 34.0f : 27.0f);
-
-        // Name, age, gender.
-        const std::u32string plates[] = {
-            gameText(critterGetName(gDude)),
-            editorText(kEditorAgeLabel) + U" " + number(critterGetStat(gDude, STAT_AGE)),
-            editorText(kEditorMale + critterGetStat(gDude, STAT_GENDER)),
-        };
-        const float widths[] = { 0.46f, 0.29f, 0.25f };
-        float x = rect.x;
-        for (int index = 0; index < 3; index++) {
-            MuiRect plate = { x, rect.y, std::floor(leftWidth * widths[index]) - (index < 2 ? gap : 0.0f), plateHeight };
-            muiClassicLabel(plate, dp);
-            engraved(plates[index], plate.inset(7.0f * dp, 0.0f), titleSize, 10.0f * dp, MuiAlign::Center);
-            x = plate.right() + gap;
-        }
-
-        float y = rect.y + plateHeight + gap;
-        float height = rect.bottom() - y;
-
-        float folderHeight = std::floor(std::max(height * 0.31f, 104.0f * dp));
-        MuiRect special = { rect.x, y, specialWidth, height - folderHeight - gap };
-        buildStatsClassic(ui, special);
-
-        MuiRect folderRect = { rect.x, special.bottom() + gap, specialWidth, folderHeight };
-        float folderTabs = ui.dp(tall ? 40.0f : 32.0f);
-        MuiRect folderScreen = { folderRect.x, folderRect.y + folderTabs, folderRect.w, folderRect.h - folderTabs };
-        ui.region(folderScreen);
-        muiDrawScreen(folderScreen, dp);
-        buildFolder(ui, { folderRect.x + 9.0f * dp, folderRect.y, folderRect.w - 18.0f * dp, folderRect.h - 9.0f * dp });
-
-        // State over the derived stats.
-        MuiRect middle = { special.right() + gap, y, rect.x + leftWidth - special.right() - gap, height };
-        float stateHeight = std::floor(middle.h * 0.34f);
-        buildSheetState(ui, { middle.x, middle.y, middle.w, stateHeight });
-        buildDerivedClassic(ui, { middle.x, middle.y + stateHeight + gap, middle.w, middle.h - stateHeight - gap });
-
-        // Skills, the card under them.
-        MuiRect side = { rect.x + leftWidth + gap * 2.0f, rect.y, rect.w - leftWidth - gap * 2.0f, rect.h };
-        float cardHeight = std::floor(side.h * 0.41f);
-        buildSheetSkills(ui, { side.x, side.y, side.w, side.h - cardHeight - gap * 2.0f });
-        buildCardClassic(ui, { side.x, side.bottom() - cardHeight, side.w, cardHeight }, currentCard(), "character.card", &cardKey);
-    }
-
-    // Hit points, level and experience, conditions the character has.
-    void CharacterScreen::buildSheetState(MuiContext& ui, const MuiRect& rect)
-    {
-        const MuiTheme& theme = muiTheme();
-        float dp = ui.dp(1.0f);
-        ui.region(rect);
-        muiDrawScreen(rect, dp);
-        MuiRect list = rect.inset(11.0f * dp, 10.0f * dp);
-
-        struct Line {
-            std::u32string label;
-            std::u32string value;
-            Item item;
-            int index;
-            std::string id;
-            MuiColor color;
-        };
-        std::vector<Line> lines;
-        int hp;
-        int maxHp;
-        characterEditorGetHitPoints(&hp, &maxHp);
-        lines.push_back({ editorText(kEditorHitPoints), number(hp) + U"/" + number(maxHp), Item::HitPoints, 0, "character.hp", theme.text });
-        for (int condition = 0; condition < kCharacterEditorConditionCount; condition++) {
-            if (characterEditorConditionIsActive(condition)) {
-                lines.push_back({ gameText(characterEditorGetConditionName(condition)), U"", Item::Condition, condition, "character.condition." + std::to_string(condition), kWarning });
-            }
-        }
-        lines.push_back({ editorText(kEditorLevel), number(pcGetStat(PC_STAT_LEVEL)), Item::Level, 0, "character.level", theme.text });
-        lines.push_back({ editorText(kEditorExperience), number(pcGetStat(PC_STAT_EXPERIENCE)), Item::Level, 1, "character.experience", theme.text });
-        int next = pcGetExperienceForNextLevel();
-        lines.push_back({ editorText(kEditorNextLevel), next != -1 ? number(next) : U"-", Item::Level, 2, "character.next", theme.text });
-
-        float rowHeight = std::max(list.h / 4.0f, 22.0f * dp);
-        float size = std::min((tall ? 16.0f : 13.0f) * dp, rowHeight * 0.78f);
-        float padding = 5.0f * dp;
-        float offset = ui.scroll("character.state", list, lines.size() * rowHeight);
-        bool scrolling = ui.isScrolling("character.state");
-        muiPushClip(list);
-        for (size_t index = 0; index < lines.size(); index++) {
-            const Line& line = lines[index];
-            MuiRect rowRect = { list.x, list.y - offset + index * rowHeight, list.w, rowHeight };
-            bool pressed;
-            if (row(ui, line.id, rowRect, item == line.item && itemIndex == line.index, &pressed) && !scrolling) {
-                select(line.item, line.index);
-            }
-            float valueWidth = muiTextWidth(line.value, size);
-            float room = rowRect.w - valueWidth - padding * 2.5f;
-            muiDrawTextAligned(line.label, { rowRect.x + padding, rowRect.y, room, rowRect.h }, muiFitTextSize(line.label, room, size, 8.0f * dp), line.color, MuiAlign::Start, MuiAlign::Center);
-            muiDrawTextAligned(line.value, { rowRect.x, rowRect.y, rowRect.w - padding, rowRect.h }, size, line.color, MuiAlign::End, MuiAlign::Center);
-        }
-        muiPopClip();
-    }
-
-    // Skills under their title: two columns to look at, one with - and + while
-    // there are points to spend, their number on drums.
-    void CharacterScreen::buildSheetSkills(MuiContext& ui, const MuiRect& rect)
-    {
-        const MuiTheme& theme = muiTheme();
-        float dp = ui.dp(1.0f);
-        float titleHeight = ui.dp(tall ? 42.0f : 32.0f);
-        float titleSize = ui.dp(tall ? 34.0f : 27.0f);
-        MuiRect title = { rect.x, rect.y, rect.w, titleHeight };
-        muiClassicLabel(title, dp);
-        std::u32string label = editorText(kEditorSkillsLabel);
-        engraved(label, title.inset(12.0f * dp, 0.0f), titleSize, 10.0f * dp, MuiAlign::Start);
-        muiSetFace(MuiFace::Engraved);
-        float left = title.x + 12.0f * dp + muiTextWidth(label, titleSize) + 10.0f * dp;
-        muiSetFace(MuiFace::Screen);
-        float right = title.right() - 4.0f * dp;
-
-        // Puts back what was changed here (the game's Cancel).
-        if (characterEditorHasChanges()) {
-            MuiRect button = { right - ui.dp(tall ? 120.0f : 92.0f), title.y, ui.dp(tall ? 120.0f : 92.0f), title.h };
-            if (textButton(ui, "character.reset", button, ceText(kTextReset, "Reset"), MuiKeyKind::Dark, true)) {
-                _gsound_red_butt_press(-1, 0);
-                characterEditorRevert();
-                perkStep = PerkStep::Closed;
-            }
-            right = button.x - 6.0f * dp;
-        }
-
-        bool points = skillPointsInPlay();
-        if (points) {
-            int count = pcGetStat(PC_STAT_UNSPENT_SKILL_POINTS);
-            std::u32string digits = (count < 10 ? U"0" : U"") + number(count);
-            float counterHeight = title.h - 2.0f * dp;
-            float counterWidth = muiCounterWidth(digits, counterHeight);
-            float counterX = right - counterWidth;
-            muiDrawCounter("character.skillpoints", counterX, title.y + dp, counterHeight, dp, digits);
-            std::u32string name = editorText(kEditorSkillPointsLabel);
-            MuiRect nameRect = { left, title.y, counterX - 6.0f * dp - left, title.h };
-            engraved(name, nameRect, titleSize * 0.85f, 8.0f * dp, MuiAlign::End);
-            if (ui.touchable("character.skillpoints", { left, title.y, right - left, title.h })) {
-                select(Item::SkillPoints, 0);
-            }
-        }
-
-        MuiRect screen = { rect.x + 3.0f * dp, title.bottom() + 5.0f * dp, rect.w - 6.0f * dp, rect.bottom() - title.bottom() - 6.0f * dp };
-        ui.region(screen);
-        muiDrawPipeScreen(screen, dp);
-        MuiRect list = screen.inset(7.0f * dp, 6.0f * dp);
-        if (points) {
-            buildSkills(ui, list);
-            return;
-        }
-
-        int rows = (SKILL_COUNT + 1) / 2;
-        float gap = 8.0f * dp;
-        float width = std::floor((list.w - gap) / 2.0f);
-        float rowHeight = std::max(list.h / rows, ui.dp(tall ? 30.0f : 25.0f));
-        float size = std::min((tall ? 15.0f : 12.5f) * dp, rowHeight * 0.7f);
-        float padding = 4.0f * dp;
-        float offset = ui.scroll("character.skills", list, rows * rowHeight);
-        bool scrolling = ui.isScrolling("character.skills");
-        muiPushClip(list);
-        for (int skill = 0; skill < SKILL_COUNT; skill++) {
-            MuiRect rowRect = { list.x + (skill / rows) * (width + gap), list.y - offset + (skill % rows) * rowHeight, width, rowHeight };
-            if (rowRect.bottom() < list.y || rowRect.y > list.bottom()) {
-                continue;
-            }
-            bool pressed;
-            if (row(ui, "character.skills." + std::to_string(skill), rowRect, item == Item::Skill && itemIndex == skill, &pressed) && !scrolling) {
-                select(Item::Skill, skill);
-            }
-            // Tagged ones are bright, as in the game.
-            MuiColor color = characterEditorIsSkillTagged(static_cast<Skill>(skill)) ? muiRgb(0xE8E8E0) : theme.text;
-            std::u32string value = number(skillGetValue(gDude, static_cast<Skill>(skill))) + U"%";
-            std::u32string name = gameText(skillGetName(static_cast<Skill>(skill)));
-            float room = rowRect.w - muiTextWidth(value, size) - padding * 3.0f;
-            muiDrawTextAligned(name, { rowRect.x + padding, rowRect.y, room, rowRect.h }, muiFitTextSize(name, room, size, 8.0f * dp), color, MuiAlign::Start, MuiAlign::Center);
-            muiDrawTextAligned(value, { rowRect.x, rowRect.y, rowRect.w - padding, rowRect.h }, size, color, MuiAlign::End, MuiAlign::Center);
-        }
-        muiPopClip();
-    }
-
-    // The game's card: the heading over a line, the text at the left, the
-    // drawing at the right of it.
-    void CharacterScreen::buildCardClassic(MuiContext& ui, const MuiRect& rect, const CharacterEditorCard& card, const std::string& id, std::string* key)
-    {
-        float dp = ui.dp(1.0f);
-        ui.region(rect);
-        muiClassicPaper(rect, dp);
-        MuiRect content = { rect.x + 20.0f * dp, rect.y + 12.0f * dp, rect.w - 48.0f * dp, rect.h - 27.0f * dp };
-
-        std::string newKey = std::to_string(card.frmId.fid()) + card.title;
-        if (newKey != *key) {
-            *key = newKey;
-            ui.setScroll(id, 0.0f);
-        }
-
-        int width;
-        int height;
-        SDL_Texture* picture = card.frmId.fid() != -1 ? muiLineArtTexture(card.frmId, &width, &height) : nullptr;
-        float textWidth = content.w;
-        float titleSize = ui.dp(tall ? 34.0f : 26.0f);
-        muiSetFace(MuiFace::Title);
-        std::u32string title = gameText(card.title.c_str());
-        float subtitleRoom = card.subtitle.empty() ? 0.0f : content.w * 0.36f;
-        titleSize = muiFitTextSize(title, content.w - subtitleRoom, titleSize, 12.0f * dp);
-        float titleHeight = ui.dp(tall ? 36.0f : 27.0f);
-        muiDrawTextAligned(title, { content.x, content.y, content.w, titleHeight }, titleSize, kMuiPaperInk, MuiAlign::Start, MuiAlign::Center);
-        muiSetFace(MuiFace::Screen);
-        if (!card.subtitle.empty()) {
-            std::u32string subtitle = gameText(card.subtitle.c_str());
-            float size = muiFitTextSize(subtitle, subtitleRoom, ui.dp(tall ? 15.0f : 12.0f), 8.0f * dp);
-            muiDrawTextAligned(subtitle, { content.x, content.y + 3.0f * dp, content.w, titleHeight - 3.0f * dp }, size, kMuiPaperInkDim, MuiAlign::End, MuiAlign::Center);
-        }
-        float lineY = content.y + titleHeight + dp;
-        muiFillRect({ content.x, std::round(lineY), content.w, std::max(std::round(1.4f * dp), 1.0f) }, kMuiPaperInk);
-
-        float top = lineY + 6.0f * dp;
-        if (picture != nullptr) {
-            MuiRect room = { content.right() - content.w * 0.34f, top, content.w * 0.34f, content.bottom() - top };
-            MuiRect pictureRect = muiFitRect(room, static_cast<float>(width), static_cast<float>(height));
-            muiDrawTexture(picture, pictureRect, kMuiPaperInk);
-            if (cardArtCanChoose() && ui.touchable(id + ".picture", pictureRect)) {
-                pictureMenu(card, pictureRect);
-            }
-            textWidth = room.x - content.x - 6.0f * dp;
-        }
-
-        float textSize = ui.dp(tall ? 15.0f : 12.5f);
-        float lineHeight = muiLineHeight(textSize);
-        std::vector<std::u32string> lines = muiWrapText(gameText(card.description.c_str()), textWidth, textSize);
-        MuiRect textRect = { content.x, top, textWidth, content.bottom() - top };
-        ui.onPaper = true;
-        float offset = ui.scroll(id, textRect, lines.size() * lineHeight);
-        ui.onPaper = false;
-        muiPushClip(textRect);
-        float y = textRect.y - offset;
-        for (const std::u32string& text : lines) {
-            if (y + lineHeight >= textRect.y && y <= textRect.bottom()) {
-                muiDrawText(text, textRect.x, y, textSize, kMuiPaperInk);
-            }
-            y += lineHeight;
-        }
-        muiPopClip();
     }
 
     // Skills: tagged marked, - and + for skill points (tag in creation).
@@ -1848,7 +1543,7 @@ namespace {
 
         std::vector<std::u32string> labels;
         for (const auto& info : tabs) {
-            labels.push_back(editorText(sheet ? kEditorFolderLabels + static_cast<int>(info.folder) : info.label));
+            labels.push_back(editorText(info.label));
         }
         MuiTabRow tabRow = muiLayoutTabRow({ rect.x, rect.y, rect.w, tabHeight }, labels, gap, ui.dp(8.0f), ui.dp(tall ? 15.0f : 13.0f), ui.dp(10.0f));
 
@@ -1873,7 +1568,7 @@ namespace {
             }
         }
 
-        float listGap = ui.dp(sheet ? 9.0f : (tall ? 8.0f : 6.0f));
+        float listGap = ui.dp(tall ? 8.0f : 6.0f);
         MuiRect list = { rect.x, rect.y + tabHeight + listGap, rect.w, rect.bottom() - rect.y - tabHeight - listGap };
 
         // Owed perk: notice opening the perk panel.
@@ -1896,15 +1591,12 @@ namespace {
             muiDrawTextAligned(text, textRect, size, color, MuiAlign::Start, MuiAlign::Center);
             list.y += notice.h + listGap;
             list.h -= notice.h + listGap;
-            if (sheet && list.h < ui.dp(24.0f)) {
-                return;
-            }
         }
 
         std::vector<CharacterEditorFolderEntry> entries = characterEditorGetFolder(static_cast<CharacterEditorFolder>(folder));
 
-        float rowHeight = ui.dp(sheet ? (tall ? 34.0f : 28.0f) : (tall ? 48.0f : 34.0f));
-        float headingHeight = ui.dp(sheet ? 24.0f : (tall ? 34.0f : 28.0f));
+        float rowHeight = ui.dp(tall ? 48.0f : 34.0f);
+        float headingHeight = ui.dp(tall ? 34.0f : 28.0f);
         float height = 0.0f;
         for (const CharacterEditorFolderEntry& entry : entries) {
             height += entry.heading ? headingHeight : rowHeight;
@@ -2182,7 +1874,7 @@ namespace {
             greenScreen(ui, rect);
         }
 
-        MuiRect content = tall ? rect.inset(ui.dp(paper ? 24.0f : 18.0f), ui.dp(paper ? 20.0f : 16.0f)) : rect.inset(ui.dp(paper ? 21.0f : 12.0f), ui.dp(paper ? 17.0f : 10.0f));
+        MuiRect content = tall ? rect.inset(ui.dp(18.0f), ui.dp(16.0f)) : rect.inset(ui.dp(12.0f), ui.dp(10.0f));
 
         std::string newKey = std::to_string(card.frmId.fid()) + card.title;
         if (newKey != *key) {
@@ -2210,14 +1902,9 @@ namespace {
 
         float titleSize = ui.dp(tall ? 22.0f : 17.0f);
         std::u32string title = gameText(card.title.c_str());
-        if (paper) {
-            muiSetFace(MuiFace::Title);
-            titleSize *= 1.5f;
-        }
         titleSize = muiFitTextSize(title, content.w, titleSize, ui.dp(12.0f));
         muiDrawTextAligned(title, { content.x, y, content.w, muiLineHeight(titleSize) }, titleSize, accent, MuiAlign::Start, MuiAlign::Start);
         y += muiLineHeight(titleSize) + ui.dp(3.0f);
-        muiSetFace(MuiFace::Screen);
 
         float textSize = ui.dp(tall ? 16.0f : 13.5f);
         float lineHeight = muiLineHeight(textSize);

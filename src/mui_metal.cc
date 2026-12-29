@@ -320,24 +320,6 @@ void muiDrawPlate(const MuiRect& rect, float dp, bool screws, Uint8 alpha)
 
 void muiDrawGlass(const MuiRect& rect, float dp, float radius, bool lit, Uint8 alpha)
 {
-    if (muiIsClassic()) {
-        if (!lit && muiClassicWindow(rect, dp, alpha)) {
-            return;
-        }
-        // A square hollow, its brass edge lighter below, nearly black inside.
-        float edge = std::max(std::round(2.0f * dp), 1.0f);
-        MuiRect glass = rect.inset(edge);
-        muiFillRect(rect, muiRgb(0x120E07, alpha));
-        muiFillRect({ rect.x, glass.bottom(), rect.w, edge }, muiRgb(0x9A7440, alpha));
-        muiFillRect({ glass.right(), rect.y + edge, edge, rect.h - edge }, muiRgb(0x5E4626, alpha));
-        muiFillRect({ rect.x, rect.y, edge * 0.5f, rect.h }, muiRgb(0x6B5230, alpha));
-        muiFillRect(glass, lit ? muiRgb(0x0C3406, alpha) : muiRgb(0x040C00, alpha));
-        if (lit) {
-            muiStrokeRoundRect(glass, 0.0f, std::max(dp, 1.0f), muiRgb(0x3CC810, alpha));
-        }
-        return;
-    }
-
     // Rim: dark above, light below, as a hollow.
     float rim = std::max(1.5f * dp, 1.0f);
     muiFillRoundRectVertical(rect, radius, muiRgb(0x14130D, alpha), muiIsClassic() ? muiRgb(0x6B6248, alpha) : muiRgb(0x8C876F, alpha));
@@ -538,16 +520,6 @@ bool muiHasIconPicture(MuiIcon icon)
     return iconPicturePath(icon) != nullptr;
 }
 
-bool muiDrawIconPainted(MuiIcon icon, float x, float y, float size, MuiColor tint)
-{
-    const char* path = iconPicturePath(icon);
-    if (path == nullptr) {
-        return false;
-    }
-    std::string painted = std::string("*") + path;
-    return muiDrawNinePatch({ painted.c_str(), 0.0f, 0.0f, 0.0f, 0.0f }, { x - size / 2.0f, y - size / 2.0f, size, size }, size / 256.0f, tint);
-}
-
 bool muiDrawIconPicture(MuiIcon icon, float x, float y, float size, Uint8 alpha)
 {
     // Side of the pictures.
@@ -666,7 +638,7 @@ struct CounterShape {
     float drum;
 };
 constexpr CounterShape kModernCounter = { 306.0f, 213.25f, 132.5f, 147.0f };
-constexpr CounterShape kClassicCounter = { 322.0f, 203.0f, 190.0f, 112.0f };
+constexpr CounterShape kClassicCounter = { 191.0f, 133.0f, 114.0f, 81.0f };
 constexpr float kCounterDot = 0.1f;
 
 static const CounterShape& counterShape()
@@ -720,18 +692,46 @@ static void drawTurningDigit(const MuiRect& face, float textY, float size, float
     float fromX = face.centerX() - muiTextWidth(from, size) / 2.0f;
     float toX = face.centerX() - muiTextWidth(to, size) / 2.0f;
 
-    // Rolls up; digits are darker and flatter to the drum's edges.
-    muiPushClip(face);
-    float middle = face.centerY();
-    float radius = face.h / 2.0f;
-    auto roll = [&](const std::u32string& text, float x, float away) {
-        float angle = away * 1.45f;
-        float shift = std::sin(angle) * radius;
-        float flat = std::max(std::cos(angle), 0.0f);
-        muiDrawTextSqueezed(text, x, textY + shift, size, ink.withAlpha(static_cast<Uint8>(ink.a * (0.15f + 0.85f * flat))), flat, middle + shift);
-    };
-    roll(from, fromX, -turn);
-    roll(to, toX, 1.0f - turn);
+    if (!muiIsClassic()) {
+        // Rolls up; digits are darker and flatter to the drum's edges.
+        muiPushClip(face);
+        float middle = face.centerY();
+        float radius = face.h / 2.0f;
+        auto roll = [&](const std::u32string& text, float x, float away) {
+            float angle = away * 1.45f;
+            float shift = std::sin(angle) * radius;
+            float flat = std::max(std::cos(angle), 0.0f);
+            muiDrawTextSqueezed(text, x, textY + shift, size, ink.withAlpha(static_cast<Uint8>(ink.a * (0.15f + 0.85f * flat))), flat, middle + shift);
+        };
+        roll(from, fromX, -turn);
+        roll(to, toX, 1.0f - turn);
+        muiPopClip();
+        return;
+    }
+
+    // A card with halves of both digits falls over the seam.
+    float seam = std::round(face.centerY());
+    MuiRect top = { face.x, face.y, face.w, seam - face.y };
+    MuiRect bottom = { face.x, seam, face.w, face.bottom() - seam };
+    muiPushClip(top);
+    muiDrawTextSqueezed(to, toX, textY, size, ink, 1.0f, seam);
+    muiPopClip();
+    muiPushClip(bottom);
+    muiDrawTextSqueezed(from, fromX, textY, size, ink, 1.0f, seam);
+    muiPopClip();
+
+    float height = std::fabs(std::cos(turn * 3.14159265f));
+    bool falling = turn < 0.5f;
+    MuiRect card = falling ? MuiRect { face.x, seam - top.h * height, face.w, top.h * height } : MuiRect { face.x, seam, face.w, bottom.h * height };
+    if (card.h < 1.0f) {
+        return;
+    }
+    muiPushClip(card);
+    // Lighter as it turns to the lamp, darker below.
+    MuiColor paint = falling ? muiRgb(0x2E2E2D) : muiRgb(0x1E1E1E);
+    muiFillRect(card, paint);
+    muiDrawTextSqueezed(falling ? from : to, falling ? fromX : toX, textY, size, ink, height, seam);
+    muiFillRect({ card.x, falling ? card.y : card.bottom() - 1.0f, card.w, 1.0f }, muiRgb(0x5A5A56));
     muiPopClip();
 }
 
@@ -767,14 +767,7 @@ void muiDrawCounter(const char* id, float x, float y, float height, float dp, co
         drum++;
     }
 
-    // Digits over all the pieces. Classic: tall and narrow, light grey.
-    if (muiIsClassic()) {
-        muiSetFace(MuiFace::Drum);
-        size = height * 0.96f;
-        if (ink.r == kMuiCounterInk.r && ink.g == kMuiCounterInk.g) {
-            ink = muiRgb(0xD4D4CC, ink.a);
-        }
-    }
+    // Digits over all the pieces.
     const MuiDrums& turning = counterDrums(id, text);
     cut = x;
     drum = 0;
@@ -801,8 +794,7 @@ void muiDrawCounter(const char* id, float x, float y, float height, float dp, co
         float position = turning.position(drum);
         if (position != std::floor(position)) {
             // The drum's visible face.
-            float half = height * (muiIsClassic() ? 0.4f : 0.275f);
-            MuiRect face = { center - height * 0.22f, centerY - half, height * 0.44f, half * 2.0f };
+            MuiRect face = { center - height * 0.22f, centerY - height * 0.275f, height * 0.44f, height * 0.55f };
             drawTurningDigit(face, centerY - muiLineHeight(size) / 2.0f, size, position, ink);
         } else {
             char32_t digit = static_cast<char32_t>(U'0' + static_cast<int>(position));
@@ -811,7 +803,6 @@ void muiDrawCounter(const char* id, float x, float y, float height, float dp, co
         cut += (drum == 0 ? shape.end : shape.step) * scale;
         drum++;
     }
-    muiSetFace(MuiFace::Screen);
 }
 
 void muiDrawBulb(float x, float y, float radius, MuiBulb bulb)
