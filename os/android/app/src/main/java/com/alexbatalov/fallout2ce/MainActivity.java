@@ -12,6 +12,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -130,6 +131,7 @@ public class MainActivity extends SDLActivity {
         UpdateManager.initialize(this);
         registerUpdateReceiver();
         super.onCreate(savedInstanceState);
+        systemBars = new SystemBars(getWindow());
         CardArt.restoreState(savedInstanceState);
 
         // Not this game: the list of games (the game failed at its last
@@ -275,6 +277,9 @@ public class MainActivity extends SDLActivity {
         if (!noExit && isChangingConfigurations()) {
             markRecreated();
         }
+        if (systemBars != null) {
+            systemBars.stop();
+        }
         super.onDestroy();
 
         if (!noExit) {
@@ -325,6 +330,27 @@ public class MainActivity extends SDLActivity {
         }
         UpdateManager.resumed(false);
         super.onPause();
+    }
+
+    private SystemBars systemBars;
+    // Configuration.ORIENTATION_ the bars were hidden for.
+    private int barsOrientation = Configuration.ORIENTATION_UNDEFINED;
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && systemBars != null) {
+            systemBars.focused();
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (systemBars != null && newConfig.orientation != barsOrientation) {
+            barsOrientation = newConfig.orientation;
+            systemBars.turned();
+        }
     }
 
     @Override
