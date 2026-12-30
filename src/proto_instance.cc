@@ -280,6 +280,18 @@ int objectExamine(Object* critter, Object* target)
     return rc;
 }
 
+// CE: The text of proto.msg for examining; a missing one (a mod's data) is
+// left out, the original closed the game.
+static void objectExamineGetMessage(MessageListItem* messageListItem)
+{
+    static char empty[] = "";
+
+    if (!messageListGetItem(&gProtoMessageList, messageListItem)) {
+        debugPrint("\nError: Can't find msg num %d!", messageListItem->num);
+        messageListItem->text = empty;
+    }
+}
+
 // Performs examine (reading description) action and passes resulting text
 // to given callback.
 //
@@ -320,10 +332,10 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
             if (description == nullptr || *description == '\0') {
                 MessageListItem messageListItem;
                 messageListItem.num = 493;
-                if (!messageListGetItem(&gProtoMessageList, &messageListItem)) {
-                    debugPrint("\nError: Can't find msg num!");
+                objectExamineGetMessage(&messageListItem);
+                if (messageListItem.text[0] != '\0') {
+                    fn(messageListItem.text);
                 }
-                fn(messageListItem.text);
             } else {
                 if (ProtoId(target).objectType() != OBJ_TYPE_CRITTER || !critterIsDead(target)) {
                     fn(description);
@@ -357,10 +369,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
                 item2 = nullptr;
             }
 
-            if (!messageListGetItem(&gProtoMessageList, &hpMessageListItem)) {
-                debugPrint("\nError: Can't find msg num!");
-                exit(1);
-            }
+            objectExamineGetMessage(&hpMessageListItem);
 
             if (item2 != nullptr) {
                 MessageListItem weaponMessageListItem;
@@ -371,10 +380,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
                     weaponMessageListItem.num = 546; // and is wielding a %s.
                 }
 
-                if (!messageListGetItem(&gProtoMessageList, &weaponMessageListItem)) {
-                    debugPrint("\nError: Can't find msg num!");
-                    exit(1);
-                }
+                objectExamineGetMessage(&weaponMessageListItem);
 
                 char format[80];
                 snprintf(format, sizeof(format), "%s%s", hpMessageListItem.text, weaponMessageListItem.text);
@@ -414,10 +420,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
                     endingMessageListItem.num = 545; // .
                 }
 
-                if (!messageListGetItem(&gProtoMessageList, &endingMessageListItem)) {
-                    debugPrint("\nError: Can't find msg num!");
-                    exit(1);
-                }
+                objectExamineGetMessage(&endingMessageListItem);
 
                 const int maxiumHitPoints = critterGetStat(target, STAT_MAXIMUM_HIT_POINTS);
                 const int currentHitPoints = critterGetStat(target, STAT_CURRENT_HIT_POINTS);
@@ -430,18 +433,12 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
 
             MessageListItem hpMessageListItem;
             hpMessageListItem.num = 500 + healthLevel;
-            if (!messageListGetItem(&gProtoMessageList, &hpMessageListItem)) {
-                debugPrint("\nError: Can't find msg num!");
-                exit(1);
-            }
+            objectExamineGetMessage(&hpMessageListItem);
 
             if (healthLevel > 4) {
                 // Error: lookup_val out of range
                 hpMessageListItem.num = 550;
-                if (!messageListGetItem(&gProtoMessageList, &hpMessageListItem)) {
-                    debugPrint("\nError: Can't find msg num!");
-                    exit(1);
-                }
+                objectExamineGetMessage(&hpMessageListItem);
 
                 debugPrint("%s", hpMessageListItem.text);
                 return 0;
@@ -451,27 +448,18 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
             if (target == gDude) {
                 // You look %s
                 msg.num = 520 + crippledMsgIdOffset;
-                if (!messageListGetItem(&gProtoMessageList, &msg)) {
-                    debugPrint("\nError: Can't find msg num!");
-                    exit(1);
-                }
+                objectExamineGetMessage(&msg);
 
                 snprintf(formattedText, sizeof(formattedText), msg.text, hpMessageListItem.text);
             } else {
                 // %s %s
                 msg.num = 521 + crippledMsgIdOffset;
-                if (!messageListGetItem(&gProtoMessageList, &msg)) {
-                    debugPrint("\nError: Can't find msg num!");
-                    exit(1);
-                }
+                objectExamineGetMessage(&msg);
 
                 // He/she looks: %s
                 MessageListItem prefixMsg;
                 prefixMsg.num = 522 + critterGetStat(target, STAT_GENDER);
-                if (!messageListGetItem(&gProtoMessageList, &prefixMsg)) {
-                    debugPrint("\nError: Can't find msg num!");
-                    exit(1);
-                }
+                objectExamineGetMessage(&prefixMsg);
 
                 snprintf(formattedText, sizeof(formattedText), prefixMsg.text, hpMessageListItem.text);
             }
@@ -488,10 +476,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
                 crippledMsg.num += 2;
             }
 
-            if (!messageListGetItem(&gProtoMessageList, &crippledMsg)) {
-                debugPrint("\nError: Can't find msg num!");
-                exit(1);
-            }
+            objectExamineGetMessage(&crippledMsg);
 
             stringAppend(formattedText, crippledMsg.text);
         }
@@ -507,10 +492,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
                 carMessageListItem.num = 548; // The car doesn't look like it's working right now.
             }
 
-            if (!messageListGetItem(&gProtoMessageList, &carMessageListItem)) {
-                debugPrint("\nError: Can't find msg num!");
-                exit(1);
-            }
+            objectExamineGetMessage(&carMessageListItem);
 
             if (car != 0) {
                 snprintf(formattedText, sizeof(formattedText), carMessageListItem.text, 100 * wmCarGasAmount() / 80000);
@@ -527,10 +509,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
                 MessageListItem weaponMessageListItem;
                 weaponMessageListItem.num = 526;
 
-                if (!messageListGetItem(&gProtoMessageList, &weaponMessageListItem)) {
-                    debugPrint("\nError: Can't find msg num!");
-                    exit(1);
-                }
+                objectExamineGetMessage(&weaponMessageListItem);
 
                 const ProtoId ammoTypeProtoId = weaponGetAmmoTypeProtoId(target);
                 const char* ammoName = protoGetName(ammoTypeProtoId);
@@ -551,10 +530,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
             MessageListItem ammoMessageListItem;
             ammoMessageListItem.num = 510;
 
-            if (!messageListGetItem(&gProtoMessageList, &ammoMessageListItem)) {
-                debugPrint("\nError: Can't find msg num!");
-                exit(1);
-            }
+            objectExamineGetMessage(&ammoMessageListItem);
 
             snprintf(formattedText, sizeof(formattedText),
                 ammoMessageListItem.text,
@@ -566,10 +542,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
             }
 
             ammoMessageListItem.num++;
-            if (!messageListGetItem(&gProtoMessageList, &ammoMessageListItem)) {
-                debugPrint("\nError: Can't find msg num!");
-                exit(1);
-            }
+            objectExamineGetMessage(&ammoMessageListItem);
 
             snprintf(formattedText, sizeof(formattedText),
                 ammoMessageListItem.text,
@@ -582,10 +555,7 @@ int objectExamineFunc(Object* critter, Object* target, void (*fn)(const char* st
             }
 
             ammoMessageListItem.num++;
-            if (!messageListGetItem(&gProtoMessageList, &ammoMessageListItem)) {
-                debugPrint("\nError: Can't find msg num!");
-                exit(1);
-            }
+            objectExamineGetMessage(&ammoMessageListItem);
 
             snprintf(formattedText, sizeof(formattedText),
                 ammoMessageListItem.text,
@@ -2451,7 +2421,9 @@ int critterGetHealthLevel(Object* critter)
     if (maximumHitPoints <= 0 || currentHitPoints <= 0 || critterIsDead(critter)) {
         return 0;
     }
-    if (currentHitPoints == maximumHitPoints) {
+    // CE: An add-on's critter may have more hit points than its maximum
+    // (Sonora: Dayglow), the level was above the last text's then.
+    if (currentHitPoints >= maximumHitPoints) {
         return 4;
     }
     return (currentHitPoints * 3) / maximumHitPoints + 1;

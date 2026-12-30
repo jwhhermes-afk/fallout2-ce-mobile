@@ -5004,6 +5004,37 @@ static const DevAutotestStep kDevAutotestDayglowSteps[] = {
 };
 
 // Dayglow's new items (its inven.lst is missing, art.cc): their pictures.
+// A fight on the loaded map with the other hand's weapon: the nearest
+// critter is tapped (looked at when it can't be hit), the turns ended.
+static const DevAutotestStep kDevAutotestFightShotsSteps[] = {
+    { DEV_AUTOTEST_ACTION_NONE, 0, 0, 0, 60, "fg00_loaded" },
+    { DEV_AUTOTEST_ACTION_COMMAND, static_cast<int>(GameCommandType::SwapHands), 0, 0, 40, "fg01_hands" },
+    { DEV_AUTOTEST_ACTION_START_COMBAT, 0, 0, 0, 20, "fg10_fight" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 15, "fg11_target" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 90, "fg12_shot" },
+    { DEV_AUTOTEST_ACTION_COMMAND, static_cast<int>(GameCommandType::EndTurn), 0, 0, 150, "fg13_turn" },
+    { DEV_AUTOTEST_ACTION_START_COMBAT, 0, 0, 0, 20, "fg10_fight" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 15, "fg11_target" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 90, "fg12_shot" },
+    { DEV_AUTOTEST_ACTION_COMMAND, static_cast<int>(GameCommandType::EndTurn), 0, 0, 150, "fg13_turn" },
+    { DEV_AUTOTEST_ACTION_START_COMBAT, 0, 0, 0, 20, "fg10_fight" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 15, "fg11_target" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 90, "fg12_shot" },
+    { DEV_AUTOTEST_ACTION_COMMAND, static_cast<int>(GameCommandType::EndTurn), 0, 0, 150, "fg13_turn" },
+    { DEV_AUTOTEST_ACTION_START_COMBAT, 0, 0, 0, 20, "fg10_fight" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 15, "fg11_target" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 90, "fg12_shot" },
+    { DEV_AUTOTEST_ACTION_COMMAND, static_cast<int>(GameCommandType::EndTurn), 0, 0, 150, "fg13_turn" },
+    { DEV_AUTOTEST_ACTION_START_COMBAT, 0, 0, 0, 20, "fg10_fight" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 15, "fg11_target" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 90, "fg12_shot" },
+    { DEV_AUTOTEST_ACTION_COMMAND, static_cast<int>(GameCommandType::EndTurn), 0, 0, 150, "fg13_turn" },
+    { DEV_AUTOTEST_ACTION_START_COMBAT, 0, 0, 0, 20, "fg10_fight" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 15, "fg11_target" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_CRITTER, 0, 0, 0, 90, "fg12_shot" },
+    { DEV_AUTOTEST_ACTION_COMMAND, static_cast<int>(GameCommandType::EndTurn), 0, 0, 150, "fg13_turn" },
+};
+
 static const DevAutotestStep kDevAutotestDayglowItemsSteps[] = {
     { DEV_AUTOTEST_ACTION_NONE, 0, 0, 0, 60, "di00_loaded" },
     { DEV_AUTOTEST_ACTION_CHECK_ITEM_PICTURES, 0, 0, 0, 1, "di00b_pictures" },
@@ -5296,6 +5327,7 @@ static const DevAutotestScenario kDevAutotestScenarios[] = {
     devAutotestScenario("dispositions", kDevAutotestDispositionsSteps),
     devAutotestScenario("sonoraparty", kDevAutotestSonoraPartySteps),
     devAutotestScenario("dayglow", kDevAutotestDayglowSteps),
+    devAutotestScenario("fightshots", kDevAutotestFightShotsSteps),
     devAutotestScenario("dayglowitems", kDevAutotestDayglowItemsSteps),
     devAutotestScenario("dogmeatcontrol", kDevAutotestDogmeatControlSteps),
     devAutotestScenario("missingscript", kDevAutotestMissingScriptSteps),
