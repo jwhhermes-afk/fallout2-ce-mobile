@@ -626,6 +626,13 @@ enum DevAutotestAction {
     // its entrance), as an exit grid does (`mapSetTransition`); logs the
     // party's size. [c] 1 - [b] is the entrance's tile instead.
     DEV_AUTOTEST_ACTION_MAP_TRANSITION,
+    // Drops all the dude carries (Dayglow's guide takes 20 lbs at most).
+    DEV_AUTOTEST_ACTION_DROP_ALL,
+    // Uses the object with the script file `widget`, the dude next to it.
+    DEV_AUTOTEST_ACTION_USE_SCRIPT_OBJECT,
+    // Where the world map shows area [a] (the left top of its circle, not
+    // city.txt's world_pos): FAIL unless at ([b], [c]).
+    DEV_AUTOTEST_ACTION_CHECK_AREA_POS,
     // Fails unless the map loaded is map file `widget` (a map that failed to
     // load leaves an empty one without a name).
     DEV_AUTOTEST_ACTION_CHECK_MAP,
@@ -4943,6 +4950,57 @@ static const DevAutotestStep kDevAutotestSonoraPartySteps[] = {
     { DEV_AUTOTEST_ACTION_CHECK_PARTY_PACKET, 98, 52, 0, 1, "sp05_own_packet" },
 };
 
+// Fallout: Sonora's Dayglow (mods/patchDLC.dat) with a save from before it
+// (--dev-load-game=<slot>, level 10 and more): the messenger robot comes at a
+// map's entry, the caravan's guide takes the dude to Dayglow, the cart back.
+static const DevAutotestStep kDevAutotestDayglowSteps[] = {
+    { DEV_AUTOTEST_ACTION_NONE, 0, 0, 0, 60, "dg00_loaded" },
+    { DEV_AUTOTEST_ACTION_CHECK_GLOBAL_VAR, 543, 0, 0, 1, "dg00c_no_message" },
+    { DEV_AUTOTEST_ACTION_MAP_TRANSITION, 0, -1, 0, 60, "dg01_town", "flaggard.map" },
+    { DEV_AUTOTEST_ACTION_CHECK_MAP, 0, 0, 0, 1, "dg01b_map", "flaggard.map" },
+    { DEV_AUTOTEST_ACTION_WAIT_TALKING, 900, 0, 0, 60, "dg02_robot" },
+    { DEV_AUTOTEST_ACTION_LOG_DIALOG, 0, 0, 0, 1, "dg02b_dialog" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 60, "dg03_talk0" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 60, "dg03_talk1" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 60, "dg03_talk2" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 60, "dg03_talk3" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 1, 0, 0, 240, "dg04_over" },
+    { DEV_AUTOTEST_ACTION_CHECK_TALKING, 0, 0, 0, 1, "dg04b_over" },
+    { DEV_AUTOTEST_ACTION_CHECK_GLOBAL_VAR, 543, 1 << 19, 0, 1, "dg04c_message" },
+    { DEV_AUTOTEST_ACTION_OPEN_WORLDMAP, 0, 0, 0, 1, "dg05_open" },
+    { DEV_AUTOTEST_ACTION_NONE, 0, 0, 0, 60, "dg06_worldmap" },
+    { DEV_AUTOTEST_ACTION_CHECK_AREA_POS, 39, 324, 870, 1, "dg06b_meeting_place" },
+    { DEV_AUTOTEST_ACTION_WORLDMAP_AREA, 39, 0, 0, 60, "dg07_there" },
+    { DEV_AUTOTEST_ACTION_MUI_TAP, 0, 0, 0, 240, "dg08_entered", "worldmap.enter" },
+    { DEV_AUTOTEST_ACTION_CHECK_MAP, 0, 0, 0, 1, "dg08b_map", "rndbaron.map" },
+    { DEV_AUTOTEST_ACTION_LOG_CRITTERS, 0, 0, 0, 1, "dg08c_critters" },
+    { DEV_AUTOTEST_ACTION_SAVE_GAME, 10, 0, 0, 30, "dg08d_saved", "dayglow meeting" },
+    { DEV_AUTOTEST_ACTION_DROP_ALL, 0, 0, 0, 30, "dg09_light" },
+    { DEV_AUTOTEST_ACTION_TALK_TO_SCRIPT, 0, 0, 0, 90, "dg10_guide", "ICStart.int" },
+    { DEV_AUTOTEST_ACTION_LOG_DIALOG, 0, 0, 0, 1, "dg10b_dialog" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 60, "dg11_talk0" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 1, 0, 0, 60, "dg11_talk1" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 60, "dg11_talk2" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 60, "dg11_talk3" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 60, "dg11_talk4" },
+    { DEV_AUTOTEST_ACTION_LOG_DIALOG, 0, 0, 0, 1, "dg11b_dialog" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 30, "dg12_go" },
+    { DEV_AUTOTEST_ACTION_WAIT_MAP_LOADED, 900, 0, 0, 240, "dg12b_loaded" },
+    { DEV_AUTOTEST_ACTION_CHECK_MAP, 0, 0, 0, 1, "dg13_tijuana", "diegoa.map" },
+    { DEV_AUTOTEST_ACTION_LOG_CRITTERS, 0, 0, 0, 1, "dg13b_critters" },
+    { DEV_AUTOTEST_ACTION_CHECK_GLOBAL_VAR, 508, 1, 0, 1, "dg13c_visited" },
+    { DEV_AUTOTEST_ACTION_SAVE_GAME, 11, 0, 0, 60, "dg14_saved", "dayglow" },
+    { DEV_AUTOTEST_ACTION_LOAD_GAME, 11, 0, 0, 120, "dg14b_loaded" },
+    { DEV_AUTOTEST_ACTION_CHECK_MAP, 0, 0, 0, 1, "dg14c_map", "diegoa.map" },
+    { DEV_AUTOTEST_ACTION_USE_SCRIPT_OBJECT, 0, 0, 0, 90, "dg15_back", "YSEnd.int" },
+    { DEV_AUTOTEST_ACTION_LOG_DIALOG, 0, 0, 0, 1, "dg15b_dialog" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 60, "dg16_talk" },
+    { DEV_AUTOTEST_ACTION_CHOOSE_OPTION, 0, 0, 0, 30, "dg17_sure" },
+    { DEV_AUTOTEST_ACTION_WAIT_MAP_LOADED, 900, 0, 0, 240, "dg17b_loaded" },
+    { DEV_AUTOTEST_ACTION_CHECK_MAP, 0, 0, 0, 1, "dg18_sonora", "rndbaron.map" },
+    { DEV_AUTOTEST_ACTION_CHECK_GLOBAL_VAR, 510, 2, 0, 1, "dg18b_over" },
+};
+
 // The mobile talk screen's control tab with Dogmeat (RPU's test game): his
 // packets are sorted by name, so berserk is off; aggressive and the custom
 // settings work.
@@ -5216,6 +5274,7 @@ static const DevAutotestScenario kDevAutotestScenarios[] = {
     devAutotestScenario("firstmap", kDevAutotestFirstMapSteps),
     devAutotestScenario("dispositions", kDevAutotestDispositionsSteps),
     devAutotestScenario("sonoraparty", kDevAutotestSonoraPartySteps),
+    devAutotestScenario("dayglow", kDevAutotestDayglowSteps),
     devAutotestScenario("dogmeatcontrol", kDevAutotestDogmeatControlSteps),
     devAutotestScenario("missingscript", kDevAutotestMissingScriptSteps),
     devAutotestScenario("movietimersoff", kDevAutotestMovieTimersOffSteps),
@@ -6669,6 +6728,44 @@ void devAutotestTick()
                 count, lsgQuickSaveCount(), settings.ui.auto_quick_save, quick.empty() ? " none" : quick.c_str());
             if (count != static_cast<int>(step->a)) {
                 devAutotestLog("FAIL: %d saves, expected %d\n", count, static_cast<int>(step->a));
+            }
+            break;
+        }
+        case DEV_AUTOTEST_ACTION_DROP_ALL:
+            itemDropAll(gDude, gDude->tile);
+            // The panel's weapon may be gone.
+            interfaceUpdateItems(false, INTERFACE_ITEM_ACTION_DEFAULT, INTERFACE_ITEM_ACTION_DEFAULT);
+            devAutotestLog("  carries %d\n", objectGetInventoryWeight(gDude));
+            break;
+        case DEV_AUTOTEST_ACTION_USE_SCRIPT_OBJECT: {
+            Object* object = devAutotestFindObjectOfScript(step->widget);
+            if (object == nullptr) {
+                devAutotestLog("FAIL: no object with script %s\n", step->widget);
+                break;
+            }
+            objectSetLocation(gDude, tileGetTileInDirection(object->tile, ROTATION_SW, 1), object->elevation, nullptr);
+            tileSetCenter(gDude->tile, TILE_SET_CENTER_REFRESH_WINDOW);
+            devAutotestLog("  uses %s (pid %d) at tile %d\n", step->widget, object->pid, object->tile);
+            // A script's talk runs inside: the scenario goes on from it.
+            gDevAutotestPendingCapture = step->name;
+            gDevAutotestStep++;
+            gDevAutotestStepStarted = false;
+            objectUse(gDude, object);
+            return;
+        }
+        case DEV_AUTOTEST_ACTION_CHECK_AREA_POS: {
+            WorldmapMobileState state;
+            wmMobileGetState(&state);
+            bool found = false;
+            for (const WorldmapMobileCity& city : state.cities) {
+                if (city.area == static_cast<int>(step->a)) {
+                    found = true;
+                    bool right = fabsf(city.x - step->b) <= 2.0f && fabsf(city.y - step->c) <= 2.0f;
+                    devAutotestLog("  area %d shown at (%.0f, %.0f), radius %.0f, \"%s\": %s\n", city.area, city.x, city.y, city.radius, city.name.c_str(), right ? "PASS" : "FAIL");
+                }
+            }
+            if (!found) {
+                devAutotestLog("FAIL: area %d isn't shown\n", static_cast<int>(step->a));
             }
             break;
         }

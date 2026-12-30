@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -62,6 +63,7 @@
 #include "tile.h"
 #include "touch_controls.h"
 #include "window_manager.h"
+#include "xfile.h"
 
 namespace fallout {
 
@@ -1860,6 +1862,82 @@ int wmWorldMap_save(File* stream)
     return 0;
 }
 
+// CE: "world_pos" of the areas in one "data\\city.txt" (as it is in one .dat
+// file or folder), by area.
+static std::map<int, std::pair<int, int>> wmReadAreaPositions(XFile* stream)
+{
+    std::map<int, std::pair<int, int>> positions;
+    char line[512];
+    int area = -1;
+    while (xfileReadString(line, sizeof(line), stream) != nullptr) {
+        const char* text = line;
+        while (isspace(static_cast<unsigned char>(*text))) {
+            text++;
+        }
+
+        int x;
+        int y;
+        if (*text == '[') {
+            if (sscanf(text, "[Area %d]", &area) != 1) {
+                area = -1;
+            }
+        } else if (area != -1 && sscanf(text, "world_pos = %d , %d", &x, &y) == 2) {
+            positions[area] = { x, y };
+        }
+    }
+    return positions;
+}
+
+// CE: A save keeps the areas' places, so an area a mod put elsewhere stayed
+// where the game without the mod has it (Fallout: Sonora's Dayglow: the
+// caravan's meeting place, area 39, in the map's corner). An area the player
+// hasn't found yet goes where the mod has it, unless a script moved it: only
+// from exactly the place a file the mod's one is over gives it.
+static void wmMoveUnknownAreasToModPositions()
+{
+    std::map<int, std::pair<int, int>> current;
+    std::vector<std::map<int, std::pair<int, int>>> covered;
+    bool found = false;
+    for (const XBase* base = xbaseGetFirst(); base != nullptr; base = base->next) {
+        XFile* stream = xfileOpenIn(base->isDbase ? base->dbase : nullptr, base->path, "data\\city.txt", "rt");
+        if (stream == nullptr) {
+            continue;
+        }
+
+        if (!found) {
+            current = wmReadAreaPositions(stream);
+            found = true;
+        } else {
+            covered.push_back(wmReadAreaPositions(stream));
+        }
+        xfileClose(stream);
+    }
+
+    for (City areaIdx = CITY_FIRST; areaIdx < wmMaxAreaNum; areaIdx++) {
+        CityInfo* city = &(wmAreaInfoList[areaIdx]);
+        auto position = current.find(areaIdx);
+        if (city->state != CITY_STATE_UNKNOWN || city->visitedState != VisitedState::Unknown || position == current.end()) {
+            continue;
+        }
+
+        std::pair<int, int> saved = { city->x, city->y };
+        if (saved == position->second) {
+            continue;
+        }
+
+        for (const auto& positions : covered) {
+            auto original = positions.find(areaIdx);
+            if (original != positions.end() && original->second == saved) {
+                debugPrint("WorldMap: area %d moved from (%d, %d) to (%d, %d), a mod's place for it\n",
+                    static_cast<int>(areaIdx), saved.first, saved.second, position->second.first, position->second.second);
+                city->x = position->second.first;
+                city->y = position->second.second;
+                break;
+            }
+        }
+    }
+}
+
 // 0x4BD28C wmWorldMap_load
 int wmWorldMap_load(File* stream)
 {
@@ -1958,6 +2036,8 @@ int wmWorldMap_load(File* stream)
 
         if (fileReadInt32(stream, &(encounterTableEntry->counter)) == -1) return -1;
     }
+
+    wmMoveUnknownAreasToModPositions();
 
     wmInterfaceCenterOnParty();
 
