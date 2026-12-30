@@ -165,6 +165,14 @@ goes through mouse emulation in touchscreen (absolute) mode.
   out of sight isn't picked. Without highlight items are picked by pixels as
   in the game, so dude can walk next to them.
   Taps on objects are never changed. Autotest: `--dev-autotest-scenario=magnet`.
+- A tap on an open door walks into the doorway (2026-12-30,
+  `touchControlsIsOpenDoorway`), "use" in the long press menu shuts it. The
+  open door's picture may fill the whole opening, and the door's own tile may
+  hold the exit grid (the headquarters in Sonora's Hermosillo, hermo3.map tile
+  9899, an elevation change): there was no way to tap that tile, while a mouse
+  has the move cursor. Doors over ladders and stairs (manhole covers) and
+  blocked ones are used as before. Autotests `doorwalk`, `doorwalkcover`,
+  `doorwalkcombat` (hermo3.map), `doorwalklocked` (cggrande.map).
 - Combat confirmation sticks to the selection (2026-10-09,
   `touchControlsStickToSelection`): a critter's sprite covers tiles behind
   it, so the confirming tap often landed on it and picked the critter. Now

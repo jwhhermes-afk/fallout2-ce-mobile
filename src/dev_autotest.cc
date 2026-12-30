@@ -191,14 +191,19 @@ enum DevAutotestAction {
     // Checks the code page of the game's texts (`widget`).
     DEV_AUTOTEST_ACTION_CHECK_CHARSET,
     // Puts the dude `b` tiles from the door on tile `a`, with a clear line
-    // of fire, the view on him; `c` 1 - unlocks the door.
+    // of fire, the view on him; `c` 1 - unlocks the door, 2 and more - only on
+    // the side `c` - 2 (`Rotation`).
     DEV_AUTOTEST_ACTION_MOVE_NEAR_DOOR,
-    // Taps the middle of the door on tile `a`, `b` 1 - a long press, 2 - its
+    // Taps the door on tile `a` near the middle of its picture, `b` 1 - a long press, 2 - its
     // tile.
     DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR,
     // FAIL unless a door stands on tile `a` (`b` 1), stands open (`b` 2),
     // stands in any way (`b` 3) or doesn't stand there (`b` 0).
     DEV_AUTOTEST_ACTION_CHECK_DOOR,
+    // Locks (`b` 1) or unlocks the door on tile `a`.
+    DEV_AUTOTEST_ACTION_LOCK_DOOR,
+    // FAIL unless the dude is on elevation `b`, on tile `a` (0 - on any).
+    DEV_AUTOTEST_ACTION_CHECK_DUDE_AT,
     // Attacks the door on tile `a` as the game's crosshair does, with action
     // points for it.
     DEV_AUTOTEST_ACTION_ATTACK_DOOR,
@@ -4058,6 +4063,90 @@ static const DevAutotestStep kDevAutotestDoorsRowSteps[] = {
     { DEV_AUTOTEST_ACTION_DOORS_WHEN_NEEDED, 6, 1, 0, 1, "dw12_both_on" },
 };
 
+// A tap on an open door walks into the doorway (`touchControlsIsOpenDoorway`).
+// Sonora's Hermosillo headquarters (--dev-map=hermo3.map): the exit grid is on
+// the door's own tile (9899), walls around it, so no other tap leads inside.
+// In and back out (the inner door is a ladder object), the door shut from the
+// long press menu; an ordinary door (14280) opened and walked into.
+static const DevAutotestStep kDevAutotestDoorWalkSteps[] = {
+    { DEV_AUTOTEST_ACTION_WAIT_MAP_LOADED, 1500, 0, 0, 60, "dk00_map" },
+    { DEV_AUTOTEST_ACTION_COMBAT_END_BUTTONS, 0, 0, 0, 1, "dk01_alone" },
+    { DEV_AUTOTEST_ACTION_MOVE_NEAR_DOOR, 9899, 3, 2 + ROTATION_SE, 20, "dk02_near" },
+    { DEV_AUTOTEST_ACTION_ADD_PARTY_MEMBER, 100, 0, 0, 20, "dk03_party" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 9899, 0, 0, 400, "dk04_tap" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 9899, 2, 0, 1, "dk05_opened" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 9899, 1, 0, 30, "dk06_menu" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_RADIAL, GAME_MOUSE_ACTION_MENU_ITEM_USE, 0, 0, 400, "dk07_use" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 9899, 1, 0, 1, "dk08_shut" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 9899, 0, 0, 400, "dk09_tap" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 9899, 2, 0, 1, "dk10_opened" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 9899, 0, 0, 400, "dk11_tap" },
+    { DEV_AUTOTEST_ACTION_CHECK_DUDE_AT, 0, 2, 0, 1, "dk12_inside" },
+    { DEV_AUTOTEST_ACTION_LOG_PARTY, 0, 0, 0, 1, "dk12b_party" },
+    { DEV_AUTOTEST_ACTION_USE_STAIRS, 2, 23497, 0, 240, "dk13_out" },
+    { DEV_AUTOTEST_ACTION_CHECK_DUDE_AT, 0, 0, 0, 1, "dk14_outside" },
+    { DEV_AUTOTEST_ACTION_MOVE_NEAR_DOOR, 14280, 2, 0, 20, "dk15_near" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 14280, 0, 0, 400, "dk20_tap" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 14280, 2, 0, 1, "dk21_opened" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 14280, 0, 0, 400, "dk22_tap" },
+    { DEV_AUTOTEST_ACTION_CHECK_DUDE_AT, 14280, 0, 0, 1, "dk23_in_doorway" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_TILE, 2, ROTATION_NW, 14280, 400, "dk24_beyond" },
+};
+
+// There too: an open manhole cover (14715) is shut and opened by taps as
+// before, the ladder under it used.
+static const DevAutotestStep kDevAutotestDoorWalkCoverSteps[] = {
+    { DEV_AUTOTEST_ACTION_WAIT_MAP_LOADED, 1500, 0, 0, 60, "dk27b_map" },
+    { DEV_AUTOTEST_ACTION_COMBAT_END_BUTTONS, 0, 0, 0, 1, "dk27c_alone" },
+    { DEV_AUTOTEST_ACTION_MOVE_NEAR_DOOR, 14715, 2, 0, 20, "dk28_near" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 14715, 2, 0, 1, "dk29_cover_open" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 14715, 0, 0, 400, "dk30_tap" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 14715, 1, 0, 1, "dk31_cover_shut" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 14715, 0, 0, 400, "dk32_tap" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 14715, 2, 0, 1, "dk33_cover_open" },
+    { DEV_AUTOTEST_ACTION_USE_STAIRS, 2, 14715, 0, 240, "dk34_ladder" },
+    { DEV_AUTOTEST_ACTION_CHECK_DUDE_AT, 0, 1, 0, 1, "dk35_below" },
+};
+
+// A locked door with Sonora's door script (--dev-map=cggrande.map) stays
+// locked for a tap; unlocked, it is opened, walked into, shut from the menu.
+static const DevAutotestStep kDevAutotestDoorWalkLockedSteps[] = {
+    { DEV_AUTOTEST_ACTION_WAIT_MAP_LOADED, 1500, 0, 0, 60, "dy00_map" },
+    { DEV_AUTOTEST_ACTION_COMBAT_END_BUTTONS, 0, 0, 0, 1, "dy01_alone" },
+    { DEV_AUTOTEST_ACTION_MOVE_NEAR_DOOR, 12714, 2, 0, 20, "dy02_near" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 12714, 0, 0, 400, "dy03_tap" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 12714, 1, 0, 1, "dy04_stays_shut" },
+    { DEV_AUTOTEST_ACTION_LOCK_DOOR, 12714, 0, 0, 1, "dy05_unlocked" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 12714, 0, 0, 400, "dy06_tap" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 12714, 2, 0, 1, "dy07_opened" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 12714, 0, 0, 400, "dy08_tap" },
+    { DEV_AUTOTEST_ACTION_CHECK_DUDE_AT, 12714, 0, 0, 1, "dy09_in_doorway" },
+    { DEV_AUTOTEST_ACTION_MOVE_NEAR_DOOR, 12714, 2, 0, 20, "dy10_near" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 12714, 1, 0, 30, "dy11_menu" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_RADIAL, GAME_MOUSE_ACTION_MENU_ITEM_USE, 0, 0, 400, "dy12_use" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 12714, 1, 0, 1, "dy13_shut" },
+};
+
+// The same into the headquarters in combat: every tap twice (the first one
+// selects).
+static const DevAutotestStep kDevAutotestDoorWalkCombatSteps[] = {
+    { DEV_AUTOTEST_ACTION_WAIT_MAP_LOADED, 1500, 0, 0, 60, "dq00_map" },
+    { DEV_AUTOTEST_ACTION_COMBAT_END_BUTTONS, 0, 0, 0, 1, "dq01_alone" },
+    { DEV_AUTOTEST_ACTION_MOVE_NEAR_DOOR, 9899, 2, 2 + ROTATION_SE, 20, "dq02_near" },
+    { DEV_AUTOTEST_ACTION_SPAWN_ENEMY, 100, 14, ROTATION_SW, 1, "dq03_enemy" },
+    { DEV_AUTOTEST_ACTION_START_COMBAT, 0, 0, 0, 60, "dq04_combat" },
+    { DEV_AUTOTEST_ACTION_SET_ACTION_POINTS, 30, 0, 0, 1, "dq05_ap" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 9899, 0, 0, 30, "dq06_select" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 9899, 1, 0, 1, "dq07_still_shut" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 9899, 0, 0, 400, "dq08_use" },
+    { DEV_AUTOTEST_ACTION_CHECK_DOOR, 9899, 2, 0, 1, "dq09_opened" },
+    { DEV_AUTOTEST_ACTION_SET_ACTION_POINTS, 30, 0, 0, 1, "dq10_ap" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 9899, 0, 0, 30, "dq11_select" },
+    { DEV_AUTOTEST_ACTION_CHECK_DUDE_AT, 0, 0, 0, 1, "dq12_still_outside" },
+    { DEV_AUTOTEST_ACTION_TOUCH_TAP_DOOR, 9899, 0, 0, 400, "dq13_walk" },
+    { DEV_AUTOTEST_ACTION_CHECK_DUDE_AT, 0, 2, 0, 1, "dq14_inside" },
+};
+
 static const DevAutotestStep kDevAutotestDoorsCombatSteps[] = {
     { DEV_AUTOTEST_ACTION_WAIT_MAP_LOADED, 1500, 0, 0, 60, "dc00_map" },
     { DEV_AUTOTEST_ACTION_DOORS_WHEN_NEEDED, 1, 0, 0, 10, "dc01_door" },
@@ -5181,6 +5270,10 @@ static const DevAutotestScenario kDevAutotestScenarios[] = {
     devAutotestScenario("doorsneededoff", kDevAutotestDoorsNeededOffSteps),
     devAutotestScenario("doorslocked", kDevAutotestDoorsLockedSteps),
     devAutotestScenario("doorscombat", kDevAutotestDoorsCombatSteps),
+    devAutotestScenario("doorwalk", kDevAutotestDoorWalkSteps),
+    devAutotestScenario("doorwalkcover", kDevAutotestDoorWalkCoverSteps),
+    devAutotestScenario("doorwalklocked", kDevAutotestDoorWalkLockedSteps),
+    devAutotestScenario("doorwalkcombat", kDevAutotestDoorWalkCombatSteps),
     devAutotestScenario("doorsrow", kDevAutotestDoorsRowSteps),
     devAutotestScenario("combatendhidden", kDevAutotestCombatEndHiddenSteps),
     devAutotestScenario("combatendturnhidden", kDevAutotestCombatEndTurnHiddenSteps),
@@ -5935,6 +6028,9 @@ void devAutotestTick()
             }
 
             for (int rotation = 0; rotation < ROTATION_COUNT; rotation++) {
+                if (step->c >= 2 && rotation != static_cast<int>(step->c) - 2) {
+                    continue;
+                }
                 int tile = tileGetTileInDirection(door->tile, static_cast<Rotation>(rotation), static_cast<int>(step->b));
                 if (_obj_blocking_at(nullptr, tile, door->elevation) == nullptr && !_combat_is_shot_blocked(gDude, tile, door->tile, door, nullptr)) {
                     Rect rect;
@@ -6029,9 +6125,26 @@ void devAutotestTick()
 
             Rect rect;
             objectGetRect(door, &rect);
+            // The point of its picture nearest to the middle (an open door's
+            // middle may be see-through).
+            int middleX = (rect.left + rect.right) / 2;
+            int middleY = (rect.top + rect.bottom) / 2;
+            int worldX = middleX;
+            int worldY = middleY;
+            int nearest = INT_MAX;
+            for (int pointY = rect.top; pointY <= rect.bottom; pointY++) {
+                for (int pointX = rect.left; pointX <= rect.right; pointX++) {
+                    int distance = (pointX - middleX) * (pointX - middleX) + (pointY - middleY) * (pointY - middleY);
+                    if (distance < nearest && playerObjectAt(pointX, pointY, OBJ_TYPE_INVALID, true, door->elevation) == door) {
+                        nearest = distance;
+                        worldX = pointX;
+                        worldY = pointY;
+                    }
+                }
+            }
             int x;
             int y;
-            worldViewWorldToScreen((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2, &x, &y);
+            worldViewWorldToScreen(worldX, worldY, &x, &y);
             HitMode hitMode = HIT_MODE_PUNCH;
             bool aiming = false;
             interfaceGetCurrentHitMode(&hitMode, &aiming);
@@ -6052,6 +6165,21 @@ void devAutotestTick()
             int state = door == nullptr ? 0 : (objectIsOpen(door) ? 2 : 1);
             bool ok = step->b == 3 ? state != 0 : state == static_cast<int>(step->b);
             devAutotestLog("  door on tile %d: state %d: %s\n", static_cast<int>(step->a), state, ok ? "PASS" : "FAIL");
+            break;
+        }
+        case DEV_AUTOTEST_ACTION_LOCK_DOOR: {
+            Object* door = devAutotestDoorAt(static_cast<int>(step->a));
+            if (door != nullptr) {
+                int rc = step->b != 0 ? objectLock(door) : objectUnlock(door);
+                devAutotestLog("  door on tile %d: locked %d (%d)\n", door->tile, objectIsLocked(door) ? 1 : 0, rc);
+            }
+            break;
+        }
+        case DEV_AUTOTEST_ACTION_CHECK_DUDE_AT: {
+            int tile = static_cast<int>(step->a);
+            bool ok = gDude->elevation == static_cast<int>(step->b) && (tile == 0 || gDude->tile == tile);
+            devAutotestLog("  dude on tile %d, elevation %d, expected %d, %d, combat %d: %s\n", gDude->tile, gDude->elevation,
+                tile, static_cast<int>(step->b), isInCombat() ? 1 : 0, ok ? "PASS" : "FAIL");
             break;
         }
         case DEV_AUTOTEST_ACTION_ATTACK_DOOR: {

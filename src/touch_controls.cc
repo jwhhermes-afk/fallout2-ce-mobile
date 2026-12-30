@@ -26,6 +26,8 @@
 #include "object.h"
 #include "party_member.h"
 #include "player_commands.h"
+#include "proto.h"
+#include "proto_instance.h"
 #include "settings.h"
 #include "svga.h"
 #include "tactical_view.h"
@@ -138,6 +140,7 @@ static RadialMenuScreen gRadialMenuScreen;
 static void touchControlsSetGameMouseMode(GameMouseMode mode);
 static TouchAction touchControlsGetActionAt(int worldX, int worldY, Object** targetPtr);
 static TouchAction touchControlsGetActionFor(Object* target, Object** targetPtr);
+static bool touchControlsIsOpenDoorway(Object* object);
 static void touchControlsHandleTap(int x, int y);
 static void touchControlsSnapTap(int x, int y, int* tile, TouchAction* action, Object** target);
 static bool touchControlsSnapToItem(int x, int y, TouchAction* action, Object** target);
@@ -632,6 +635,40 @@ static TouchAction touchControlsGetActionFor(Object* target, Object** targetPtr)
     }
 }
 
+// An open door the dude can walk into. A tap on it goes into the doorway
+// instead of shutting it (that's "use" in the long press menu): the finger
+// picks the door's picture, not the floor under it, and that tile may be the
+// only way on - in Sonora the exit to the Hermosillo headquarters lies on the
+// door's own tile, with walls around. A mouse player has the move cursor for
+// that. Covers over ladders and stairs (manholes) are doors too, nobody walks
+// into those.
+static bool touchControlsIsOpenDoorway(Object* object)
+{
+    if (!doorTargetIsDoor(object) || !objectIsOpen(object)
+        || _obj_blocking_at(gDude, object->tile, object->elevation) != nullptr) {
+        return false;
+    }
+
+    for (Object* other = objectFindFirstAtLocation(object->elevation, object->tile); other != nullptr; other = objectFindNextAtLocation()) {
+        Proto* proto;
+        if (ProtoId(other).objectType() != OBJ_TYPE_SCENERY || protoGetProto(other, &proto) == -1) {
+            continue;
+        }
+
+        switch (proto->scenery.type) {
+        case SCENERY_TYPE_STAIRS:
+        case SCENERY_TYPE_ELEVATOR:
+        case SCENERY_TYPE_LADDER_UP:
+        case SCENERY_TYPE_LADDER_DOWN:
+            return false;
+        default:
+            break;
+        }
+    }
+
+    return true;
+}
+
 // The tactical view picks a critter by the tile it stands on (the figures,
 // see-through, cover other tiles), a door that is a target by its tile too;
 // else the object the game would act on without it, [object] (items, ladders,
@@ -695,6 +732,15 @@ static void touchControlsHandleTap(int x, int y)
     } else {
         action = touchControlsGetActionAt(worldX, worldY, &target);
         touchControlsSnapTap(x, y, &tile, &action, &target);
+    }
+
+    if (action == TOUCH_ACTION_USE && touchControlsIsOpenDoorway(target)) {
+        action = TOUCH_ACTION_MOVE;
+        tile = target->tile;
+        target = nullptr;
+    }
+
+    if (!tactical) {
         if (isInCombat()) {
             touchControlsStickToSelection(x, y, worldX, worldY, &tile, &action, &target);
         }
