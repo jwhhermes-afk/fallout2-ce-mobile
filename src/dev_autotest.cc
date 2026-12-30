@@ -628,6 +628,8 @@ enum DevAutotestAction {
     DEV_AUTOTEST_ACTION_MAP_TRANSITION,
     // Drops all the dude carries (Dayglow's guide takes 20 lbs at most).
     DEV_AUTOTEST_ACTION_DROP_ALL,
+    // FAIL for each item with an inventory picture the game doesn't find.
+    DEV_AUTOTEST_ACTION_CHECK_ITEM_PICTURES,
     // Uses the object with the script file `widget`, the dude next to it.
     DEV_AUTOTEST_ACTION_USE_SCRIPT_OBJECT,
     // Where the world map shows area [a] (the left top of its circle, not
@@ -5001,6 +5003,25 @@ static const DevAutotestStep kDevAutotestDayglowSteps[] = {
     { DEV_AUTOTEST_ACTION_CHECK_GLOBAL_VAR, 510, 2, 0, 1, "dg18b_over" },
 };
 
+// Dayglow's new items (its inven.lst is missing, art.cc): their pictures.
+static const DevAutotestStep kDevAutotestDayglowItemsSteps[] = {
+    { DEV_AUTOTEST_ACTION_NONE, 0, 0, 0, 60, "di00_loaded" },
+    { DEV_AUTOTEST_ACTION_CHECK_ITEM_PICTURES, 0, 0, 0, 1, "di00b_pictures" },
+    { DEV_AUTOTEST_ACTION_DROP_ALL, 0, 0, 0, 30, "di00c_empty" },
+    { DEV_AUTOTEST_ACTION_GIVE_ITEM, 119, 0, 0, 1, "di01_give" },
+    { DEV_AUTOTEST_ACTION_GIVE_ITEM, 480, 0, 0, 1, "di01_give" },
+    { DEV_AUTOTEST_ACTION_GIVE_ITEM, 481, 0, 0, 1, "di01_give" },
+    { DEV_AUTOTEST_ACTION_GIVE_ITEM, 483, 0, 0, 1, "di01_give" },
+    { DEV_AUTOTEST_ACTION_GIVE_ITEM, 484, 0, 0, 1, "di01_give" },
+    { DEV_AUTOTEST_ACTION_GIVE_ITEM, 487, 0, 0, 1, "di01_give" },
+    { DEV_AUTOTEST_ACTION_GIVE_ITEM, 488, 0, 0, 1, "di01_give" },
+    { DEV_AUTOTEST_ACTION_GIVE_ITEM, 490, 0, 0, 1, "di01_give" },
+    { DEV_AUTOTEST_ACTION_GIVE_ITEM, 491, 0, 0, 1, "di01_give" },
+    { DEV_AUTOTEST_ACTION_GIVE_ITEM, 493, 0, 0, 1, "di01_give" },
+    { DEV_AUTOTEST_ACTION_COMMAND, static_cast<int>(GameCommandType::Inventory), 0, 0, 40, "di02_inventory" },
+    { DEV_AUTOTEST_ACTION_NONE, 0, 0, 0, 10, "di03_inventory" },
+};
+
 // The mobile talk screen's control tab with Dogmeat (RPU's test game): his
 // packets are sorted by name, so berserk is off; aggressive and the custom
 // settings work.
@@ -5275,6 +5296,7 @@ static const DevAutotestScenario kDevAutotestScenarios[] = {
     devAutotestScenario("dispositions", kDevAutotestDispositionsSteps),
     devAutotestScenario("sonoraparty", kDevAutotestSonoraPartySteps),
     devAutotestScenario("dayglow", kDevAutotestDayglowSteps),
+    devAutotestScenario("dayglowitems", kDevAutotestDayglowItemsSteps),
     devAutotestScenario("dogmeatcontrol", kDevAutotestDogmeatControlSteps),
     devAutotestScenario("missingscript", kDevAutotestMissingScriptSteps),
     devAutotestScenario("movietimersoff", kDevAutotestMovieTimersOffSteps),
@@ -6737,6 +6759,25 @@ void devAutotestTick()
             interfaceUpdateItems(false, INTERFACE_ITEM_ACTION_DEFAULT, INTERFACE_ITEM_ACTION_DEFAULT);
             devAutotestLog("  carries %d\n", objectGetInventoryWeight(gDude));
             break;
+        case DEV_AUTOTEST_ACTION_CHECK_ITEM_PICTURES: {
+            int missing = 0;
+            int found = 0;
+            for (int index = 1; index < proto_max_id(OBJ_TYPE_ITEM); index++) {
+                Proto* proto;
+                if (protoGetProto(ProtoId(index), &proto) == -1 || proto->item.inventoryFid == -1) {
+                    continue;
+                }
+                FrmImage picture;
+                if (picture.lock(FrmId(proto->item.inventoryFid))) {
+                    found++;
+                } else {
+                    missing++;
+                    devAutotestLog("FAIL: item %d has no picture (0x%x)\n", index, proto->item.inventoryFid);
+                }
+            }
+            devAutotestLog("  item pictures: %d found, %d missing\n", found, missing);
+            break;
+        }
         case DEV_AUTOTEST_ACTION_USE_SCRIPT_OBJECT: {
             Object* object = devAutotestFindObjectOfScript(step->widget);
             if (object == nullptr) {

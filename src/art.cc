@@ -42,6 +42,7 @@ typedef struct HeadDescription {
 } HeadDescription;
 
 static int artReadList(const char* path, char** out_arr, int* out_count);
+static void artAddDayglowItemNames();
 static int artCacheGetFileSize(const FrmId& frmId, int* out_size);
 static int artCacheReadData(const FrmId& frmId, int* sizePtr, unsigned char* data);
 static void artCacheFreeImpl(void* ptr);
@@ -205,6 +206,8 @@ int artInit()
             return -1;
         }
     }
+
+    artAddDayglowItemNames();
 
     // SFALL: Hero Appearance: the critter names again with "_", the hero's
     // own art (`artHeroFrmId`); art ids have room for 4096.
@@ -762,6 +765,53 @@ char* FrmId::buildPath(int fid, char* path)
     }
 
     return path;
+}
+
+// CE: Fallout: Sonora's Dayglow 1.16 comes without its "inven.lst" (1.11 had
+// it): the base game's list ends before the add-on's items, whose pictures are
+// in patchDLC.dat, and they showed as empty cells. The names of the missing
+// ones, only for that very list with that add-on.
+static void artAddDayglowItemNames()
+{
+    constexpr int kBaseCount = 300;
+    static const char* const kNames[] = {
+        "quest066.frm", // biogel
+        "wpneng14.frm", // shock spear
+        "wpneng15.frm", // improved shock spear
+        "quest067.frm", // microchips
+        "wpneng16.frm", // taser
+        "quest068.frm", // food processor
+        "quest069.frm", // howitzer shell
+        "key023.frm", // Coronado pass
+        "key024.frm", // Coronado pass
+        "", // no item has it
+        "", // no item has it
+        "wpnknf10.frm", // cleaver
+    };
+    constexpr int kAddedCount = sizeof(kNames) / sizeof(kNames[0]);
+
+    ArtListDescription* list = &(gArtListDescriptions[OBJ_TYPE_INVENTORY]);
+    if (list->fileNamesLength != kBaseCount
+        || compat_stricmp(list->fileNames + (kBaseCount - 1) * ART_NAME_SIZE, "wpnDiksn.frm") != 0) {
+        return;
+    }
+
+    int size;
+    if (dbGetFileSize("art\\inven\\wpnknf10.frm", &size) != 0) {
+        return;
+    }
+
+    char* names = (char*)internal_realloc(list->fileNames, ART_NAME_SIZE * (kBaseCount + kAddedCount));
+    if (names == nullptr) {
+        return;
+    }
+
+    for (int index = 0; index < kAddedCount; index++) {
+        strncpy(names + (kBaseCount + index) * ART_NAME_SIZE, kNames[index], ART_NAME_SIZE);
+    }
+    list->fileNames = names;
+    list->fileNamesLength = kBaseCount + kAddedCount;
+    debugPrint("Dayglow: %d item pictures added to inven.lst\n", kAddedCount);
 }
 
 // art_read_lst
